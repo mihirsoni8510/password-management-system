@@ -30,11 +30,6 @@ export default function CreateTenantModal({
     setLoading(true);
 
     try {
-      //   const res = await fetch("/api/tenants", {
-      //     method: "POST",
-      //     headers: { "Content-Type": "application/json" },
-      //     body: JSON.stringify({ name: tenantName }),
-      //   });
       const res = await fetch("/api/tenants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

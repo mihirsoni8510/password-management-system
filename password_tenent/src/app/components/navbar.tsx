@@ -1,10 +1,7 @@
 "use client";
 
 import Link from "next/link";
-
-
 import { Button } from "@/components/ui/button";
-import { TenantSwitcher } from "./tenant-switcher";
 import { supabase } from "../lib/supabase";
 
 export default function Navbar() {
@@ -15,7 +12,18 @@ export default function Navbar() {
       </Link>
 
       <div className="flex items-center gap-4">
-        <TenantSwitcher />
+        <Link href="/dashboard">
+          <Button variant="outline" className="text-white border-white hover:bg-gray-800">
+            Dashboard
+          </Button>
+        </Link>
+
+        <Link href="/settings">
+          <Button variant="outline" className="text-white border-white hover:bg-gray-800">
+            Settings
+          </Button>
+        </Link>
+
         <Button
           variant="destructive"
           onClick={async () => {
