@@ -19,19 +19,29 @@ export default function LoginPage() {
       return;
     }
 
-    // Fetch user's role info
-    const { data: userData, error: userError } = await supabase
+    // Fetch user's role info (handle multiple rows)
+    const { data: rolesData, error: rolesError } = await supabase
       .from("tenant_members")
       .select("role")
-      .eq("user_id", data.user.id)
-      .single();
+      .eq("user_id", data.user.id);
 
-    if (userError) {
-      alert("Could not get user role");
+    console.log("Logged in user id:", data.user.id);
+    console.log("Roles:", rolesData);
+
+    if (rolesError) {
+      alert(`Could not get user role: ${rolesError.message}`);
       return;
     }
 
-    const role = userData?.role?.toLowerCase();
+    if (!rolesData || rolesData.length === 0) {
+      alert("No tenant_members record for this user.");
+      return;
+    }
+
+    // Pick the highest role (super_admin > admin > user)
+    const role = rolesData.some((r) => r.role === "super_admin")
+      ? "super_admin"
+      : rolesData[0].role.toLowerCase();
 
     if (role === "super_admin" || role === "admin") {
       router.push("/admindashboard");
