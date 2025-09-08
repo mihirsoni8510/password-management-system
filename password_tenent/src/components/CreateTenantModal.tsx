@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,40 +10,56 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Tenant } from "@/app/dashboard/page";
 
 interface CreateTenantModalProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (tenant: { id: string; name: string }) => void;
+  onCreated: (tenant: Tenant) => void;
+  tenant?: Tenant | null;
 }
 
 export default function CreateTenantModal({
   open,
   onClose,
   onCreated,
+  tenant,
 }: CreateTenantModalProps) {
   const [tenantName, setTenantName] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleCreate() {
+  useEffect(() => {
+    setTenantName(tenant?.name || "");
+  }, [tenant]);
+
+  async function handleSave() {
     if (!tenantName.trim()) return;
     setLoading(true);
 
     try {
-      const res = await fetch("/api/tenants", {
-        method: "POST",
+      const method = tenant?.id ? "PATCH" : "POST";
+      const url = tenant?.id ? `/api/tenants/${tenant.id}` : "/api/tenants";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: tenantName }),
       });
 
       const data = await res.json();
 
-      if (res.ok) {
-        onCreated(data); 
-        setTenantName("");
-        onClose();
+      if (!res.ok) throw new Error(data.error || "Failed to save tenant");
+
+      onCreated(data);
+      setTenantName("");
+      onClose();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        console.error(err);
+        alert(err.message);
       } else {
-        alert(data.error || "Failed to create tenant");
+        console.error("Unexpected error:", err);
+        alert("Failed to save tenant");
       }
     } finally {
       setLoading(false);
@@ -54,7 +70,9 @@ export default function CreateTenantModal({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create New Tenant</DialogTitle>
+          <DialogTitle>
+            {tenant ? "Edit Tenant" : "Create New Tenant"}
+          </DialogTitle>
         </DialogHeader>
 
         <Input
@@ -68,8 +86,14 @@ export default function CreateTenantModal({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleCreate} disabled={loading}>
-            {loading ? "Creating..." : "Create"}
+          <Button onClick={handleSave} disabled={loading}>
+            {loading
+              ? tenant
+                ? "Saving..."
+                : "Creating..."
+              : tenant
+              ? "Save"
+              : "Create"}
           </Button>
         </DialogFooter>
       </DialogContent>

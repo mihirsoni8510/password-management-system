@@ -52,7 +52,7 @@ export default function Navbar() {
               variant="destructive"
               onClick={async () => {
                 await supabase.auth.signOut();
-                window.location.href = "/login"; // redirect to login after logout
+                window.location.href = "/login"; 
               }}
             >
               Logout

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import CreateTenantModal from "../../components/CreateTenantModal";
+import { Edit2, Trash2 } from "lucide-react";
 
 interface Project {
   id: string;
@@ -13,7 +14,7 @@ interface Project {
   created_at: string;
 }
 
-interface Tenant {
+export interface Tenant {
   id: string;
   name: string;
   role?: string;
@@ -24,15 +25,15 @@ export default function Dashboard() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
 
+  // Load tenants
   useEffect(() => {
     async function loadTenants() {
       try {
-        // Fetch tenants
         const res = await fetch("/api/tenants");
         if (!res.ok) throw new Error("Failed to load tenants");
         const tenantsData: Tenant[] = await res.json();
-
         setTenants(tenantsData);
       } catch (err) {
         console.error("Error loading tenants", err);
@@ -46,33 +47,93 @@ export default function Dashboard() {
 
   if (loading) return <p className="p-6">Loading...</p>;
 
+  // Open modal for editing
+  function handleEditTenant(tenant: Tenant) {
+    setEditingTenant(tenant);
+    setOpen(true);
+  }
+
+  // Delete tenant
+  async function handleDeleteTenant(id: string) {
+    if (!confirm("Are you sure you want to delete this tenant?")) return;
+
+    try {
+      const res = await fetch(`/api/tenants/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete tenant");
+      setTenants((prev) => prev.filter((t) => t.id !== id));
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete tenant");
+    }
+  }
+
+  // Update dashboard after create/edit
+  function handleTenantSaved(tenant: Tenant) {
+    setTenants((prev) => {
+      const index = prev.findIndex((t) => t.id === tenant.id);
+      if (index !== -1) {
+        // Edit
+        const updated = [...prev];
+        updated[index] = tenant;
+        return updated;
+      }
+      // Create
+      return [...prev, tenant];
+    });
+    setEditingTenant(null);
+  }
+
   return (
     <div className="p-6 space-y-6">
       <h1 className="text-2xl font-bold">My Tenants</h1>
 
-      <Button onClick={() => setOpen(true)}>Create New Tenant</Button>
+      <Button
+        onClick={() => {
+          setEditingTenant(null);
+          setOpen(true);
+        }}
+      >
+        Create New Tenant
+      </Button>
 
       <CreateTenantModal
         open={open}
+        tenant={editingTenant}
         onClose={() => setOpen(false)}
-        onCreated={(tenant) => setTenants((prev) => [...prev, tenant])}
+        onCreated={handleTenantSaved}
       />
 
-      {/* Tenant list with projects */}
+      {/* Tenant list */}
       <div className="space-y-3">
         {tenants.length === 0 ? (
           <p className="text-muted-foreground">No tenants found</p>
         ) : (
           tenants.map((t) =>
-            t?.name ? ( // check that t and t.name exist
+            t?.name ? (
               <Card key={t.id} className="w-full">
-                <CardHeader>
+                <CardHeader className="flex justify-between items-center">
                   <CardTitle>
                     <a className="text-blue-600 underline">{t.name}</a>
                   </CardTitle>
+
+                  <div className="flex space-x-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleEditTenant(t)}
+                    >
+                      <Edit2 size={16} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => handleDeleteTenant(t.id)}
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </div>
                 </CardHeader>
 
-                {/* Project list */}
                 <div className="px-6 pb-2">
                   <h2 className="text-sm font-semibold mb-2">Projects:</h2>
                   {t.projects && t.projects.length > 0 ? (
