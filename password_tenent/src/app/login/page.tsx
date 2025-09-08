@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -14,10 +16,27 @@ export default function LoginPage() {
 
     if (error) {
       alert(error.message);
+      return;
+    }
+
+    // Fetch user's role info
+    const { data: userData, error: userError } = await supabase
+      .from("tenant_members")
+      .select("role")
+      .eq("user_id", data.user.id)
+      .single();
+
+    if (userError) {
+      alert("Could not get user role");
+      return;
+    }
+
+    const role = userData?.role?.toLowerCase();
+
+    if (role === "super_admin" || role === "admin") {
+      router.push("/admindashboard");
     } else {
-      alert("Login successful!");
-      // Example: redirect to dashboard
-      window.location.href = "/dashboard";
+      router.push("/dashboard");
     }
   }
 
