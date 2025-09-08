@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Tenant } from "@/app/AdminDashboard/page";
+import { Tenant } from "@/types/types";
+
 
 interface CreateTenantModalProps {
   open: boolean;

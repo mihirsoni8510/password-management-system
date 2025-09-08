@@ -5,8 +5,12 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "../app/lib/supabase";
 import { useEffect, useState } from "react";
 import { User } from "@supabase/supabase-js";
+import { useRouter } from "next/navigation";
+
+
 
 export default function Navbar() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
@@ -19,7 +23,7 @@ export default function Navbar() {
 
     getUser();
 
-    // Optional: listen for auth changes (login/logout)
+    // Listen for auth changes (login/logout)
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
@@ -52,7 +56,7 @@ export default function Navbar() {
               variant="destructive"
               onClick={async () => {
                 await supabase.auth.signOut();
-                window.location.href = "/login"; 
+                router.push("/login");
               }}
             >
               Logout

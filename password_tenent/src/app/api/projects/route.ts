@@ -1,47 +1,107 @@
-// import { NextResponse } from "next/server";
-// import { createServerClient } from "@supabase/ssr";
-// import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { SupabaseClient } from "@supabase/supabase-js";
 
-// export async function POST(req: Request) {
-//   const cookieStore = await cookies();
+// Helper: create Supabase client with cookies
+export async function createSupabaseClient() {
+  const cookieStore = await cookies();
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        // Use async/await for cookieStore since Next 13 cookies() returns Promise
+        get: (name: string) => cookieStore.get(name)?.value,
+        set: () => {}, // No-op for set/remove in Edge runtime
+        remove: () => {},
+      },
+    }
+  );
+}
 
-//   const supabase = createServerClient(
-//     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-//     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-//     {
-//       cookies: {
-//         get(name: string) {
-//           return cookieStore.get(name)?.value;
-//         },
-//         set(name: string, value: string, options: any) {
-//           try {
-//             cookieStore.set({ name, value, ...options });
-//           } catch {
-//             // no-op in route handlers (Next may block setting cookies here)
-//           }
-//         },
-//         remove(name: string, options: any) {
-//           try {
-//             cookieStore.set({ name, value: "", ...options });
-//           } catch {
-//             // no-op
-//           }
-//         },
-//       },
-//     }
-//   );
+// Helper: get current user and role
+export async function getUserAndRole(supabase: SupabaseClient) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-//   const { tenant_id, name, description } = await req.json();
+  if (!user) return { user: null, role: null };
 
-//   const { data: project, error } = await supabase
-//     .from("projects")
-//     .insert([{ tenant_id, name, description }])
-//     .select()
-//     .single();
+  const { data: member } = await supabase
+    .from("tenant_members")
+    .select("role")
+    .eq("user_id", user.id)
+    .single();
 
-//   if (error) {
-//     return NextResponse.json({ error: error.message }, { status: 400 });
-//   }
+  return { user, role: member?.role?.toLowerCase() || null };
+}
 
-//   return NextResponse.json(project);
-// }
+// Authorization middleware
+export async function authorizeUser() {
+  const supabase = await  createSupabaseClient();
+  const { user, role } = await getUserAndRole(supabase);
+  if (!user || (role !== "super_admin" && role !== "admin")) {
+    return { authorized: false, supabase };
+  }
+  return { authorized: true, supabase };
+}
+
+export async function GET(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { data, error } = await supabase.from("projects").select("*");
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  return NextResponse.json(data);
+}
+
+export async function POST(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { tenant_id, name, description } = await req.json();
+
+  const { data: project, error } = await supabase
+    .from("projects")
+    .insert([{ tenant_id, name, description }])
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  return NextResponse.json(project);
+}
+
+export async function PATCH(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { id, name, description } = await req.json();
+
+  // Use maybeSingle() to avoid error if no matching project found
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ name, description })
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+
+  return NextResponse.json(data);
+}
+
+export async function DELETE(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { id } = await req.json();
+
+  const { error } = await supabase.from("projects").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  return NextResponse.json({ success: true });
+}
