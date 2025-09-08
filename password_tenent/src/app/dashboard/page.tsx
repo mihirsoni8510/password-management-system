@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import CreateTenantModal from "../components/CreateTenantModal";
+import CreateTenantModal from "../../components/CreateTenantModal";
 
 interface Project {
   id: string;
@@ -33,26 +33,7 @@ export default function Dashboard() {
         if (!res.ok) throw new Error("Failed to load tenants");
         const tenantsData: Tenant[] = await res.json();
 
-        // For each tenant, fetch its projects
-        const tenantsWithProjects = await Promise.all(
-          tenantsData.map(async (tenant) => {
-            try {
-              const projectRes = await fetch(
-                `/api/tenants/${tenant.id}/projects`
-              );
-              const projects = projectRes.ok ? await projectRes.json() : [];
-              return { ...tenant, projects };
-            } catch (err) {
-              console.error(
-                `Failed to load projects for tenant ${tenant.id}`,
-                err
-              );
-              return { ...tenant, projects: [] };
-            }
-          })
-        );
-
-        setTenants(tenantsWithProjects);
+        setTenants(tenantsData);
       } catch (err) {
         console.error("Error loading tenants", err);
       } finally {
@@ -82,40 +63,55 @@ export default function Dashboard() {
         {tenants.length === 0 ? (
           <p className="text-muted-foreground">No tenants found</p>
         ) : (
-          tenants.map((t) => (
-            <Card key={t.id} className="w-full">
-              <CardHeader>
-                <CardTitle>
-                  <a className="text-blue-600 underline">{t.name}</a>
-                </CardTitle>
-              </CardHeader>
+          tenants.map((t) =>
+            t?.name ? ( // check that t and t.name exist
+              <Card key={t.id} className="w-full">
+                <CardHeader>
+                  <CardTitle>
+                    <a className="text-blue-600 underline">{t.name}</a>
+                  </CardTitle>
+                </CardHeader>
 
-              {/* Project list */}
-              <div className="px-6 pb-2">
-                <h2 className="text-sm font-semibold mb-2">Projects:</h2>
-                {t.projects && t.projects.length > 0 ? (
-                  <ul className="text-sm list-disc list-inside space-y-1">
-                    {t.projects.map((p) => (
-                      <li key={p.id}>
-                        <strong>{p.name}</strong>
-                        {p.description && <span>: {p.description}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    No projects found.
+                {/* Project list */}
+                <div className="px-6 pb-2">
+                  <h2 className="text-sm font-semibold mb-2">Projects:</h2>
+                  {t.projects && t.projects.length > 0 ? (
+                    <div className="space-y-3">
+                      {t.projects.map((p) => (
+                        <div
+                          key={p.id}
+                          className="border rounded-lg p-3 shadow-sm bg-gray-50"
+                        >
+                          <div>
+                            <span className="font-semibold">Name:</span>{" "}
+                            {p.name}
+                          </div>
+                          {p.description && (
+                            <div>
+                              <span className="font-semibold">
+                                Description:
+                              </span>{" "}
+                              {p.description}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No projects found.
+                    </p>
+                  )}
+                </div>
+
+                <CardFooter>
+                  <p className="text-sm text-muted-foreground">
+                    Tenant ID: {t.id} {t.role ? `(${t.role})` : ""}
                   </p>
-                )}
-              </div>
-
-              <CardFooter>
-                <p className="text-sm text-muted-foreground">
-                  Tenant ID: {t.id} {t.role ? `(${t.role})` : ""}
-                </p>
-              </CardFooter>
-            </Card>
-          ))
+                </CardFooter>
+              </Card>
+            ) : null
+          )
         )}
       </div>
     </div>

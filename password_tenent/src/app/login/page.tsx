@@ -16,7 +16,6 @@ export default function LoginPage() {
       alert(error.message);
     } else {
       alert("Login successful!");
-      console.log("User:", data.user);
       // Example: redirect to dashboard
       window.location.href = "/dashboard";
     }

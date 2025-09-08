@@ -39,7 +39,7 @@ export default function CreateTenantModal({
       const data = await res.json();
 
       if (res.ok) {
-        onCreated(data.tenant);
+        onCreated(data); 
         setTenantName("");
         onClose();
       } else {
