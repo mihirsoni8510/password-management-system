@@ -38,15 +38,16 @@ export default function LoginPage() {
       return;
     }
 
-    // Pick the highest role (super_admin > admin > user)
+    // ✅ Pick the highest role (super_admin > admin > user)
     const role = rolesData.some((r) => r.role === "super_admin")
       ? "super_admin"
-      : rolesData[0].role.toLowerCase();
+      : rolesData.some((r) => r.role === "admin")
+      ? "admin"
+      : "user";
 
     if (role === "super_admin" || role === "admin") {
       router.push("/admindashboard");
-    } else {
-      router.push("/dashboard");
+
     }
   }
 

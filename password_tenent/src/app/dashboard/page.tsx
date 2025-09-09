@@ -1,5 +1,3 @@
-
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -42,11 +40,12 @@ export default function Dashboard() {
         .from("tenant_members")
         .select("role")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
 
       const role = tenantMember?.role?.toLowerCase() || "";
       if (role === "super_admin" || role === "admin") {
         router.push("/admindashboard");
+
         return;
       }
 
@@ -80,7 +79,9 @@ export default function Dashboard() {
             t?.name ? (
               <Card key={t.id} className="w-full">
                 <CardHeader>
-                  <CardTitle className="text-blue-600 underline">{t.name}</CardTitle>
+                  <CardTitle className="text-blue-600 underline">
+                    {t.name}
+                  </CardTitle>
                 </CardHeader>
 
                 <div className="px-6 pb-2">
@@ -93,18 +94,24 @@ export default function Dashboard() {
                           className="border rounded-lg p-3 shadow-sm bg-gray-50"
                         >
                           <div>
-                            <span className="font-semibold">Name:</span> {p.name}
+                            <span className="font-semibold">Name:</span>{" "}
+                            {p.name}
                           </div>
                           {p.description && (
                             <div>
-                              <span className="font-semibold">Description:</span> {p.description}
+                              <span className="font-semibold">
+                                Description:
+                              </span>{" "}
+                              {p.description}
                             </div>
                           )}
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">No projects found.</p>
+                    <p className="text-xs text-muted-foreground">
+                      No projects found.
+                    </p>
                   )}
                 </div>
 

@@ -8,7 +8,7 @@ import CreateTenantModal from "../../components/CreateTenantModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import { Edit2, Trash2 } from "lucide-react";
 import { supabase } from "@/app/lib/supabase";
-import {  Project, Tenant } from "@/types/types";
+import { Project, Tenant } from "@/types/types";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -27,25 +27,35 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     async function checkUserRoleAndLoad() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
         router.push("/login");
         return;
       }
 
-      const { data: tenantMember, error: memberError } = await supabase
+      // Fetch ALL tenant_member rows for this user (no .maybeSingle())
+      const { data: tenantMembers, error: memberError } = await supabase
         .from("tenant_members")
         .select("role")
-        .eq("user_id", user.id)
-        .single();
+        .eq("user_id", user.id);
 
-      const role = tenantMember?.role?.toLowerCase() || null;
-      setUserRole(role);
+      const roles = tenantMembers?.map((m) => m.role?.toLowerCase()) || [];
+      let role = "user";
+      if (roles.includes("super_admin")) {
+        role = "super_admin";
+      } else if (roles.includes("admin")) {
+        role = "admin";
+      }
+      console.log("All roles for current user:", roles, "Selected role:", role);
 
       if (memberError || (role !== "super_admin" && role !== "admin")) {
         router.push("/dashboard");
         return;
       }
+
+      setUserRole(role);
 
       try {
         const res = await fetch("/api/tenants");
@@ -133,7 +143,10 @@ export default function AdminDashboard() {
       setTenants((prev) =>
         prev.map((t) =>
           t.id === tenantId
-            ? { ...t, projects: t.projects?.filter((p) => p.id !== projectId) || [] }
+            ? {
+                ...t,
+                projects: t.projects?.filter((p) => p.id !== projectId) || [],
+              }
             : t
         )
       );
@@ -201,8 +214,14 @@ export default function AdminDashboard() {
               <Card key={t.id} className="w-full">
                 <CardHeader className="flex justify-between items-center">
                   <CardTitle>
-                    <a className="text-blue-600 underline">{t.name}</a>
+                    <a
+                      className="text-blue-600 underline cursor-pointer"
+                      onClick={() => router.push(`/dashboard/tenants/${t.id}`)}
+                    >
+                      {t.name}
+                    </a>
                   </CardTitle>
+
                   <div className="flex space-x-2">
                     {canManageTenants && (
                       <>
@@ -225,7 +244,7 @@ export default function AdminDashboard() {
                   </div>
                 </CardHeader>
 
-                <div className="px-6 pb-2">
+                {/* <div className="px-6 pb-2">
                   <h2 className="text-sm font-semibold mb-2 flex justify-between items-center">
                     Projects:
                     <Button
@@ -245,11 +264,14 @@ export default function AdminDashboard() {
                         >
                           <div>
                             <div>
-                              <span className="font-semibold">Name:</span> {p.name}
+                              <span className="font-semibold">Name:</span>{" "}
+                              {p.name}
                             </div>
                             {p.description && (
                               <div>
-                                <span className="font-semibold">Description:</span>{" "}
+                                <span className="font-semibold">
+                                  Description:
+                                </span>{" "}
                                 {p.description}
                               </div>
                             )}
@@ -274,9 +296,11 @@ export default function AdminDashboard() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">No projects found.</p>
+                    <p className="text-xs text-muted-foreground">
+                      No projects found.
+                    </p>
                   )}
-                </div>
+                </div> */}
 
                 <CardFooter>
                   <p className="text-sm text-muted-foreground">
