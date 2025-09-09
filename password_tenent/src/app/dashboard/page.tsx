@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/app/lib/supabase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [userName, setUserName] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -26,6 +27,11 @@ export default function Dashboard() {
         router.push("/login");
         return;
       }
+
+      // Save user name/email for display
+      setUserName(
+        user.user_metadata?.full_name || user.email || "Unknown User"
+      );
 
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
@@ -76,11 +82,17 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 space-y-6">
+      {/* Header */}
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">My Dashboard</h1>
-        <Button onClick={() => setModalOpen(true)}>+ Add Project</Button>
+
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-gray-600">Name:{userName}</span>
+          <Button onClick={() => setModalOpen(true)}>+ Add Project</Button>
+        </div>
       </div>
 
+      {/* Create Project Modal */}
       <CreateProjectModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -89,6 +101,7 @@ export default function Dashboard() {
         onSaved={handleSaved}
       />
 
+      {/* Projects List */}
       <div className="space-y-3">
         {projects.length === 0 ? (
           <p className="text-muted-foreground">No projects found</p>

@@ -4,10 +4,10 @@ import { createClient } from "@/utils/supabase/server";
 
 export async function GET(
   req: Request,
-  context: { params: Promise< { id: string }> }
+  { params }: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = await  context.params;
+  const { id } = params; // ✅ no await
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
@@ -19,7 +19,7 @@ export async function GET(
   if (authError || !user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Check if user is a member
+  // Check membership
   const { data: member, error: memberError } = await supabase
     .from("tenant_members")
     .select("role")
@@ -30,7 +30,7 @@ export async function GET(
   if (memberError || !member)
     return NextResponse.json({ error: "Access denied" }, { status: 403 });
 
-  // Fetch tenant with projects
+  // Fetch tenant with related projects
   const { data, error } = await supabase
     .from("tenants")
     .select(`id, name, metadata, created_at, projects(id, name, description, created_at)`)

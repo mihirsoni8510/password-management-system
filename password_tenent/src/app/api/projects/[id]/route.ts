@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { SupabaseClient } from "@supabase/supabase-js";
 
-// 🔹 Same helpers you already have
+// Create supabase client
 async function createSupabaseClient() {
   const cookieStore = await cookies();
   return createServerClient(
@@ -19,8 +19,11 @@ async function createSupabaseClient() {
   );
 }
 
+// Get user + role
 async function getUserAndRole(supabase: SupabaseClient) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return { user: null, role: null };
 
   const { data: member } = await supabase
@@ -32,22 +35,26 @@ async function getUserAndRole(supabase: SupabaseClient) {
   return { user, role: member?.role?.toLowerCase() || null };
 }
 
+// Authorize user (must be super_admin or admin)
 async function authorizeUser() {
   const supabase = await createSupabaseClient();
   const { user, role } = await getUserAndRole(supabase);
-  if (!user) return { authorized: false, supabase };
+
+  if (!user || (role !== "super_admin" && role !== "admin")) {
+    return { authorized: false, supabase };
+  }
   return { authorized: true, role, supabase };
 }
 
-// 🔹 GET a single project by ID
 export async function GET(
   req: Request,
-  context: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   const { authorized, supabase } = await authorizeUser();
-  if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!authorized)
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const { id } =await  context.params;
+  const { id } = params;
 
   const { data, error } = await supabase
     .from("projects")
@@ -55,7 +62,8 @@ export async function GET(
     .eq("id", id)
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error)
+    return NextResponse.json({ error: error.message }, { status: 400 });
 
   return NextResponse.json(data);
 }
