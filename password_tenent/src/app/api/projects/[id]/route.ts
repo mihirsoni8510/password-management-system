@@ -47,7 +47,7 @@ export async function GET(
   const { authorized, supabase } = await authorizeUser();
   if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const { id } = context.params;
+  const { id } =await  context.params;
 
   const { data, error } = await supabase
     .from("projects")

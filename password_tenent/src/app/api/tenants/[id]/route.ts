@@ -7,7 +7,7 @@ export async function GET(
   context: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = context.params;
+  const { id } = await  context.params;
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
@@ -48,7 +48,7 @@ export async function PATCH(
   context: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = context.params;
+  const { id } = await context.params;
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
@@ -89,7 +89,7 @@ export async function DELETE(
   context: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = context.params;
+  const { id } = await  context.params;
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import CreateProjectModal from "@/components/CreateProjectModal";
+
 
 interface Project {
   id: string;
@@ -13,31 +14,37 @@ interface Project {
   created_at: string;
 }
 
-export default function ProjectPage() {
-  const params = useParams();
+export default function ProjectDetails() {
+  const { id } = useParams();
   const router = useRouter();
-  const projectId = params?.id;
-
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     async function fetchProject() {
-      if (!projectId) return;
-      try {
-        const res = await fetch(`/api/projects/${projectId}`);
-        if (!res.ok) throw new Error("Failed to load project");
-        const projectData: Project = await res.json();
-        setProject(projectData);
-      } catch (err) {
-        console.error(err);
-        alert("Failed to load project");
-      } finally {
-        setLoading(false);
+      const res = await fetch(`/api/projects/${id}`);
+      if (res.ok) {
+        setProject(await res.json());
       }
+      setLoading(false);
     }
     fetchProject();
-  }, [projectId]);
+  }, [id]);
+
+  async function handleDelete() {
+    if (!confirm("Are you sure you want to delete this project?")) return;
+    const res = await fetch("/api/projects", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      router.push("/dashboard");
+    } else {
+      alert("Failed to delete project");
+    }
+  }
 
   if (loading) return <p className="p-6">Loading...</p>;
   if (!project) return <p className="p-6">Project not found</p>;
@@ -45,18 +52,33 @@ export default function ProjectPage() {
   return (
     <div className="p-6 space-y-6">
       <h1 className="text-2xl font-bold">{project.name}</h1>
-      <p className="text-muted-foreground">{project.description || "No description"}</p>
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardFooter>
-          <p>Project ID: {project.id}</p>
-          <p>Tenant ID: {project.tenant_id}</p>
-          <p>Created At: {new Date(project.created_at).toLocaleString()}</p>
-        </CardFooter>
-      </Card>
-      <Button onClick={() => router.back()}>Back</Button>
+      <p>{project.description || "No description"}</p>
+
+      <div className="space-x-2">
+        <Button onClick={() => setEditOpen(true)}>Edit</Button>
+        <Button variant="destructive" onClick={handleDelete}>
+          Delete
+        </Button>
+      </div>
+
+      <CreateProjectModal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        project={project}
+        tenantId={project.tenant_id}
+        onSaved={(updated) => setProject(updated)}
+      />
+
+      <div className="mt-4 border p-3 rounded">
+        <h2 className="font-semibold">Details</h2>
+        <p>Project ID: {project.id}</p>
+        <p>Tenant ID: {project.tenant_id}</p>
+        <p>Created At: {new Date(project.created_at).toLocaleString()}</p>
+      </div>
+
+      <Button variant="outline" onClick={() => router.back()}>
+        Back
+      </Button>
     </div>
   );
 }

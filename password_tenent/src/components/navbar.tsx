@@ -30,7 +30,7 @@ export default function Navbar() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
-
+console.log(user,"asdsadas")
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
       <Link href="/" className="text-lg font-bold">

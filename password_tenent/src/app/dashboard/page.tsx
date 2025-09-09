@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { supabase } from "@/app/lib/supabase";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import CreateProjectModal from "@/components/CreateProjectModal";
+
 
 interface Project {
   id: string;
@@ -17,6 +20,8 @@ interface Project {
 export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -30,7 +35,6 @@ export default function Dashboard() {
         return;
       }
 
-      // Get user's role and tenant for filtering
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
         .select("role, tenant_id")
@@ -42,54 +46,57 @@ export default function Dashboard() {
         return;
       }
 
-      const roles = tenantMembers?.map((m) => m.role?.toLowerCase()) || [];
-      let role = "user";
-      if (roles.includes("super_admin")) {
-        role = "super_admin";
-      } else if (roles.includes("admin")) {
-        role = "admin";
-      }
+      const tenantId =
+        tenantMembers && tenantMembers.length > 0
+          ? tenantMembers[0].tenant_id
+          : null;
+      setTenantId(tenantId);
 
-      // Redirect super_admin to their dashboard
-      if (role === "super_admin") {
-        router.push("/admindashboard");
-        return;
-      }
-
-      // Use the first tenant_id found
-      const tenantId = tenantMembers && tenantMembers.length > 0 ? tenantMembers[0].tenant_id : undefined;
       if (!tenantId) {
         setProjects([]);
         setLoading(false);
         return;
       }
 
-      // Fetch projects only for this tenant
-      try {
-        const { data: projectsData, error } = await supabase
-          .from("projects")
-          .select("*")
-          .eq("tenant_id", tenantId);
+      const { data: projectsData, error } = await supabase
+        .from("projects")
+        .select("*")
+        .eq("tenant_id", tenantId);
 
-        if (error) throw error;
-        setProjects(projectsData || []);
-      } catch (err) {
-        console.error("Error loading projects", err);
+      if (error) {
+        console.error("Error loading projects", error);
         setProjects([]);
-      } finally {
-        setLoading(false);
+      } else {
+        setProjects(projectsData || []);
       }
+
+      setLoading(false);
     }
 
     checkRoleAndLoad();
   }, [router]);
 
+  function handleSaved(project: Project) {
+    setProjects((prev) => [...prev, project]); // update list
+  }
+
   if (loading) return <p className="p-6">Loading...</p>;
 
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold">My Dashboard</h1>
-      {/* Project list */}
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">My Dashboard</h1>
+        <Button onClick={() => setModalOpen(true)}>+ Add Project</Button>
+      </div>
+
+      <CreateProjectModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        project={null}
+        tenantId={tenantId}
+        onSaved={handleSaved}
+      />
+
       <div className="space-y-3">
         {projects.length === 0 ? (
           <p className="text-muted-foreground">No projects found</p>
