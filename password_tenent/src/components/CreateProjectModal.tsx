@@ -1,6 +1,5 @@
 "use client";
-
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,10 +12,10 @@ import { Project } from "@/types/types";
 
 interface CreateProjectModalProps {
   open: boolean;
-  project: Project | null; // Full project for edit, null for create
+  project: Project | null;
   tenantId: string | null;
   onClose: () => void;
-  onSaved: (project: Project, tenantId: string) => void;
+  onSaved: (project: Project) => void;
 }
 
 export default function CreateProjectModal({
@@ -27,80 +26,80 @@ export default function CreateProjectModal({
   onSaved,
 }: CreateProjectModalProps) {
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [startDate, setStartDate] = useState(""); // always YYYY-MM-DD
+  const [clientName, setClientName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (project) {
-      setName(project.name);
-      setDescription(project.description || "");
+      setName(project.name || "");
+      setStartDate(
+        project.start_date
+          ? project.start_date.toString().substring(0, 10) // expects 'YYYY-MM-DD'
+          : ""
+      );
+      setClientName(project.client_name || "");
     } else {
       setName("");
-      setDescription("");
+      setStartDate("");
+      setClientName("");
     }
     setError(null);
   }, [project, open]);
 
   async function handleSave() {
-    if (!tenantId) {
-      setError("Tenant ID is missing.");
+    if (!name.trim()) {
+      setError("Project name is required");
       return;
     }
-    if (name.trim() === "") {
-      setError("Project name is required.");
-      return;
-    }
-
     setSaving(true);
     setError(null);
 
     try {
       const method = project?.id ? "PATCH" : "POST";
-      const body = project?.id
-        ? JSON.stringify({ id: project.id, name, description })
-        : JSON.stringify({ tenant_id: tenantId, name, description });
-
+      const payload = project?.id
+        ? {
+            id: project.id,
+            name: name.trim(),
+            start_date: startDate || null, // string 'YYYY-MM-DD' or null
+            client_name: clientName.trim() || null,
+          }
+        : {
+            tenant_id: tenantId,
+            name: name.trim(),
+            start_date: startDate || null,
+            client_name: clientName.trim() || null,
+          };
       const res = await fetch("/api/projects", {
         method,
         headers: { "Content-Type": "application/json" },
-        body,
+        body: JSON.stringify(payload),
       });
-
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || "Failed to save project");
       }
-
-      const savedProject = await res.json();
-      onSaved(savedProject, tenantId);
+      const saved = await res.json();
+      onSaved(saved);
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Unexpected error");
-      }
+      setError(err instanceof Error ? err.message : "Unexpected error");
     } finally {
       setSaving(false);
     }
   }
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            {project ? "Edit Project" : "Create Project"}
-          </DialogTitle>
+          <DialogTitle>{project ? "Edit Project" : "Add Project"}</DialogTitle>
         </DialogHeader>
-
-        <div className="space-y-4 mt-2">
+        <div className="space-y-3 mt-2">
           <div>
-            <label htmlFor="project-name" className="block font-medium mb-1">
-              Project Name
-            </label>
+            <label className="block font-medium mb-1">Project Name</label>
             <input
-              id="project-name"
               type="text"
               className="w-full rounded border px-3 py-2"
               value={name}
@@ -108,27 +107,28 @@ export default function CreateProjectModal({
               disabled={saving}
             />
           </div>
-
           <div>
-            <label
-              htmlFor="project-description"
-              className="block font-medium mb-1"
-            >
-              Description (optional)
-            </label>
-            <textarea
-              id="project-description"
+            <label className="block font-medium mb-1">Start Date</label>
+            <input
+              type="date"
               className="w-full rounded border px-3 py-2"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
               disabled={saving}
-              rows={4}
             />
           </div>
-
+          <div>
+            <label className="block font-medium mb-1">Client Name</label>
+            <input
+              type="text"
+              className="w-full rounded border px-3 py-2"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              disabled={saving}
+            />
+          </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
-
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancel

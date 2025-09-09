@@ -3,8 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { SupabaseClient } from "@supabase/supabase-js";
 
-// Create supabase client
-async function createSupabaseClient() {
+// Helper: create Supabase client with cookies
+export async function createSupabaseClient() {
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,37 +19,35 @@ async function createSupabaseClient() {
   );
 }
 
-// Get user + role
-async function getUserAndRole(supabase: SupabaseClient) {
+// Helper: get user and role
+export async function getUserAndRole(supabase: SupabaseClient) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
   if (!user) return { user: null, role: null };
 
   const { data: member } = await supabase
     .from("tenant_members")
     .select("role")
     .eq("user_id", user.id)
-    .maybeSingle();
+    .single();
 
   return { user, role: member?.role?.toLowerCase() || null };
 }
 
-// Authorize user (must be super_admin or admin)
-async function authorizeUser() {
+// Authorization middleware
+export async function authorizeUser() {
   const supabase = await createSupabaseClient();
   const { user, role } = await getUserAndRole(supabase);
-
   if (!user || (role !== "super_admin" && role !== "admin")) {
     return { authorized: false, supabase };
   }
-  return { authorized: true, role, supabase };
+  return { authorized: true, supabase };
 }
 
-export async function GET(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+// GET project details
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -58,12 +56,73 @@ export async function GET(
 
   const { data, error } = await supabase
     .from("projects")
-    .select("*")
+    .select("id, tenant_id, name,metadata, start_date, client_name")
     .eq("id", id)
     .single();
 
   if (error)
     return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data)
+    return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   return NextResponse.json(data);
+}
+
+// POST create project
+export async function POST(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized)
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  // Accept start_date as YYYY-MM-DD string or null
+  const { tenant_id, name, description, start_date, client_name } = await req.json();
+
+  const { data: project, error } = await supabase
+    .from("projects")
+    .insert([{ tenant_id, name, description, start_date, client_name }])
+    .select()
+    .single();
+
+  if (error)
+    return NextResponse.json({ error: error.message }, { status: 400 });
+
+  return NextResponse.json(project);
+}
+
+// PATCH update project
+export async function PATCH(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized)
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { id, name, start_date, client_name } = await req.json();
+
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ name, start_date, client_name })
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  if (error)
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data)
+    return NextResponse.json({ error: "Project not found" }, { status: 404 });
+
+  return NextResponse.json(data);
+}
+
+// DELETE project
+export async function DELETE(req: Request) {
+  const { authorized, supabase } = await authorizeUser();
+  if (!authorized)
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { id } = await req.json();
+
+  const { error } = await supabase.from("projects").delete().eq("id", id);
+  if (error)
+    return NextResponse.json({ error: error.message }, { status: 400 });
+
+  return NextResponse.json({ success: true });
 }

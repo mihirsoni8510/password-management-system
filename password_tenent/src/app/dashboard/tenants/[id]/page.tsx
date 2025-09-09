@@ -54,14 +54,6 @@ export default function TenantProjectsPage() {
               <CardHeader>
                 <CardTitle>{p.name}</CardTitle>
               </CardHeader>
-              <div className="px-6 pb-2">
-                {p.description && (
-                  <p>
-                    <span className="font-semibold">Description:</span>{" "}
-                    {p.description}
-                  </p>
-                )}
-              </div>
             </Card>
           ))
         ) : (

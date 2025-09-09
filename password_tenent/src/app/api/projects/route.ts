@@ -47,15 +47,23 @@ export async function authorizeUser() {
   return { authorized: true, supabase };
 }
 
-export async function GET(req: Request) {
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const { data, error } = await supabase.from("projects").select("*");
+  const { id } = await params;
+
+  const { data, error } = await supabase
+    .from("projects")
+    .select("*")
+    .eq("id", id)
+    .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   return NextResponse.json(data);
 }
+
 
 export async function POST(req: Request) {
   const { authorized, supabase } = await authorizeUser();
