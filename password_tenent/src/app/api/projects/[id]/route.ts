@@ -47,12 +47,15 @@ export async function authorizeUser() {
 }
 
 // GET project details
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const { id } = params;
+  const { id } = await params;
 
   const { data, error } = await supabase
     .from("projects")
@@ -75,11 +78,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   // Accept start_date as YYYY-MM-DD string or null
-  const { tenant_id, name, description, start_date, client_name } = await req.json();
+  const { tenant_id, name, start_date, client_name } = await req.json();
 
   const { data: project, error } = await supabase
     .from("projects")
-    .insert([{ tenant_id, name, description, start_date, client_name }])
+    .insert([{ tenant_id, name, start_date, client_name }])
     .select()
     .single();
 

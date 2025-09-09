@@ -26,7 +26,7 @@ export default function CreateProjectModal({
   onSaved,
 }: CreateProjectModalProps) {
   const [name, setName] = useState("");
-  const [startDate, setStartDate] = useState(""); // always YYYY-MM-DD
+  const [startDate, setStartDate] = useState("")
   const [clientName, setClientName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,7 @@ export default function CreateProjectModal({
   }, [project, open]);
 
   async function handleSave() {
+
     if (!name.trim()) {
       setError("Project name is required");
       return;
@@ -62,7 +63,7 @@ export default function CreateProjectModal({
         ? {
             id: project.id,
             name: name.trim(),
-            start_date: startDate || null, // string 'YYYY-MM-DD' or null
+            start_date: startDate || null, 
             client_name: clientName.trim() || null,
           }
         : {
@@ -71,6 +72,7 @@ export default function CreateProjectModal({
             start_date: startDate || null,
             client_name: clientName.trim() || null,
           };
+          console.log(payload,'payload')
       const res = await fetch("/api/projects", {
         method,
         headers: { "Content-Type": "application/json" },
@@ -83,12 +85,14 @@ export default function CreateProjectModal({
       const saved = await res.json();
       onSaved(saved);
       onClose();
+      console.log(saved,'savesave')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Unexpected error");
     } finally {
       setSaving(false);
     }
   }
+
 
   return (
     <Dialog open={open} onOpenChange={onClose}>

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-
 export async function GET(
   req: Request,
   { params }: { params: { id: string } }
@@ -33,27 +32,44 @@ export async function GET(
   // Fetch tenant with related projects
   const { data, error } = await supabase
     .from("tenants")
-    .select(`id, name, metadata, created_at, projects(id, name, description, created_at)`)
+    .select(
+      `
+  id,
+  name,
+  metadata,
+  created_at,
+  projects (
+    id,
+    name,
+    client_name,
+    start_date
+  )
+`
+    )
+
     .eq("id", id)
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error)
+    return NextResponse.json({ error: error.message }, { status: 500 });
 
   return NextResponse.json({ ...data, role: member.role });
 }
 
-// PATCH and DELETE remain unchanged
 export async function PATCH(
   req: Request,
-  context: { params: Promise< { id: string }> }
+  { params }: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = await context.params;
+  const { id } = params; // ✅ no Promise here
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
 
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
   if (authError || !user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -86,15 +102,18 @@ export async function PATCH(
 
 export async function DELETE(
   req: Request,
-  context: { params: Promise <{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = await  context.params;
+  const { id } = params; // ✅ fixed
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
 
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
   if (authError || !user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

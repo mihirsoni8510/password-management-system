@@ -21,7 +21,7 @@ export async function GET() {
       metadata,
       created_at,
       tenant_members!inner (role),
-      projects (id, name, description, created_at)
+      projects (id, name, created_at)
     `
     )
     .eq("tenant_members.user_id", user.id);
