@@ -100,11 +100,6 @@ export default function Dashboard() {
                   <Link href={`/projects/${p.id}`}>{p.name}</Link>
                 </CardTitle>
               </CardHeader>
-              <CardFooter>
-                <p className="text-sm text-muted-foreground">
-                  Project ID: {p.id} | Tenant ID: {p.tenant_id}
-                </p>
-              </CardFooter>
             </Card>
           ))
         )}

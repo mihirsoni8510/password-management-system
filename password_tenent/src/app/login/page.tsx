@@ -41,7 +41,7 @@ export default function LoginPage() {
       : "user";
 
     if (role === "super_admin") {
-      router.push("/admindashboard");
+      router.push("/admin");
     } else {
       router.push("/dashboard");
     }

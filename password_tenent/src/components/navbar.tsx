@@ -33,7 +33,7 @@ export default function Navbar() {
 
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
-      <Link href="/" className="text-lg font-bold">
+      <Link href="#" className="text-lg font-bold">
         Password System
       </Link>
 

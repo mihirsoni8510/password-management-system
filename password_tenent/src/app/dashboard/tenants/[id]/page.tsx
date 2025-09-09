@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Tenant } from "@/types/types";
-import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default function TenantProjectsPage() {
@@ -62,11 +62,6 @@ export default function TenantProjectsPage() {
                   </p>
                 )}
               </div>
-              <CardFooter>
-                <p className="text-sm text-muted-foreground">
-                  Project ID: {p.id}
-                </p>
-              </CardFooter>
             </Card>
           ))
         ) : (
