@@ -46,24 +46,33 @@ export default function TenantProjectsPage() {
       <div className="space-y-3 mt-4">
         {tenant.projects && tenant.projects.length > 0 ? (
           tenant.projects.map((p) => (
-            <Card key={p.id} className="w-full">
+            <Card
+              key={p.id}
+              className="w-full cursor-pointer"
+              onClick={() => router.push(`/projects/${p.id}`)}
+            >
               <CardHeader>
                 <CardTitle>{p.name}</CardTitle>
               </CardHeader>
               <div className="px-6 pb-2">
                 {p.description && (
                   <p>
-                    <span className="font-semibold">Description:</span> {p.description}
+                    <span className="font-semibold">Description:</span>{" "}
+                    {p.description}
                   </p>
                 )}
               </div>
               <CardFooter>
-                <p className="text-sm text-muted-foreground">Project ID: {p.id}</p>
+                <p className="text-sm text-muted-foreground">
+                  Project ID: {p.id}
+                </p>
               </CardFooter>
             </Card>
           ))
         ) : (
-          <p className="text-muted-foreground">No projects found for this tenant.</p>
+          <p className="text-muted-foreground">
+            No projects found for this tenant.
+          </p>
         )}
       </div>
     </div>

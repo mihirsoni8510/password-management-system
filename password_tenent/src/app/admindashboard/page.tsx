@@ -35,7 +35,6 @@ export default function AdminDashboard() {
         return;
       }
 
-      // Fetch ALL tenant_member rows for this user (no .maybeSingle())
       const { data: tenantMembers, error: memberError } = await supabase
         .from("tenant_members")
         .select("role")
@@ -50,7 +49,7 @@ export default function AdminDashboard() {
       }
       console.log("All roles for current user:", roles, "Selected role:", role);
 
-      if (memberError || (role !== "super_admin" && role !== "admin")) {
+      if (memberError || role !== "super_admin") {
         router.push("/dashboard");
         return;
       }
@@ -73,8 +72,10 @@ export default function AdminDashboard() {
 
   if (loading) return <p className="p-6">Loading...</p>;
 
-  // Role flag: only super_admin can manage tenants
+  // ✅ Only super_admin can manage tenants
   const canManageTenants = userRole === "super_admin";
+  // ✅ Both admin + super_admin can manage projects
+  const canManageProjects = userRole === "super_admin" || userRole === "admin";
 
   // Tenant handlers
   function handleEditTenant(tenant: Tenant) {
@@ -117,20 +118,23 @@ export default function AdminDashboard() {
     setOpenTenantModal(false);
   }
 
-  // Project CRUD Handlers (no role restriction in this example)
+  // Project CRUD Handlers
   function handleAddProject(tenantId: string) {
+    if (!canManageProjects) return;
     setEditingProject(null);
     setActiveTenantId(tenantId);
     setOpenProjectModal(true);
   }
 
   function handleEditProject(project: Project, tenantId: string) {
+    if (!canManageProjects) return;
     setEditingProject(project);
     setActiveTenantId(tenantId);
     setOpenProjectModal(true);
   }
 
   async function handleDeleteProject(projectId: string, tenantId: string) {
+    if (!canManageProjects) return;
     if (!confirm("Are you sure you want to delete this project?")) return;
 
     try {
@@ -243,64 +247,6 @@ export default function AdminDashboard() {
                     )}
                   </div>
                 </CardHeader>
-
-                {/* <div className="px-6 pb-2">
-                  <h2 className="text-sm font-semibold mb-2 flex justify-between items-center">
-                    Projects:
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleAddProject(t.id)}
-                    >
-                      + Add Project
-                    </Button>
-                  </h2>
-                  {t.projects && t.projects.length > 0 ? (
-                    <div className="space-y-3">
-                      {t.projects.map((p) => (
-                        <div
-                          key={p.id}
-                          className="border rounded-lg p-3 shadow-sm bg-gray-50 flex justify-between items-center"
-                        >
-                          <div>
-                            <div>
-                              <span className="font-semibold">Name:</span>{" "}
-                              {p.name}
-                            </div>
-                            {p.description && (
-                              <div>
-                                <span className="font-semibold">
-                                  Description:
-                                </span>{" "}
-                                {p.description}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex space-x-2">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleEditProject(p, t.id)}
-                            >
-                              <Edit2 size={14} />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="destructive"
-                              onClick={() => handleDeleteProject(p.id, t.id)}
-                            >
-                              <Trash2 size={14} />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      No projects found.
-                    </p>
-                  )}
-                </div> */}
 
                 <CardFooter>
                   <p className="text-sm text-muted-foreground">

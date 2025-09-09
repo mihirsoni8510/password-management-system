@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { supabase } from "@/app/lib/supabase";
+import Link from "next/link";
 
 interface Project {
   id: string;
@@ -13,15 +14,8 @@ interface Project {
   created_at: string;
 }
 
-export interface Tenant {
-  id: string;
-  name: string;
-  role?: string;
-  projects?: Project[];
-}
-
 export default function Dashboard() {
-  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -36,31 +30,57 @@ export default function Dashboard() {
         return;
       }
 
-      const { data: tenantMember } = await supabase
+      // Get user's role and tenant for filtering
+      const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
+        .select("role, tenant_id")
+        .eq("user_id", user.id);
 
-      const role = tenantMember?.role?.toLowerCase() || "";
-      if (role === "super_admin" || role === "admin") {
-        router.push("/admindashboard");
-
+      if (tenantError) {
+        console.error("Error loading tenant info", tenantError);
+        setLoading(false);
         return;
       }
 
-      // Fetch tenants for regular user
+      const roles = tenantMembers?.map((m) => m.role?.toLowerCase()) || [];
+      let role = "user";
+      if (roles.includes("super_admin")) {
+        role = "super_admin";
+      } else if (roles.includes("admin")) {
+        role = "admin";
+      }
+
+      // Redirect super_admin to their dashboard
+      if (role === "super_admin") {
+        router.push("/admindashboard");
+        return;
+      }
+
+      // Use the first tenant_id found
+      const tenantId = tenantMembers && tenantMembers.length > 0 ? tenantMembers[0].tenant_id : undefined;
+      if (!tenantId) {
+        setProjects([]);
+        setLoading(false);
+        return;
+      }
+
+      // Fetch projects only for this tenant
       try {
-        const res = await fetch("/api/tenants");
-        if (!res.ok) throw new Error("Failed to load tenants");
-        const tenantsData: Tenant[] = await res.json();
-        setTenants(tenantsData);
+        const { data: projectsData, error } = await supabase
+          .from("projects")
+          .select("*")
+          .eq("tenant_id", tenantId);
+
+        if (error) throw error;
+        setProjects(projectsData || []);
       } catch (err) {
-        console.error("Error loading tenants", err);
+        console.error("Error loading projects", err);
+        setProjects([]);
       } finally {
         setLoading(false);
       }
     }
+
     checkRoleAndLoad();
   }, [router]);
 
@@ -69,60 +89,25 @@ export default function Dashboard() {
   return (
     <div className="p-6 space-y-6">
       <h1 className="text-2xl font-bold">My Dashboard</h1>
-
-      {/* Tenant list */}
+      {/* Project list */}
       <div className="space-y-3">
-        {tenants.length === 0 ? (
-          <p className="text-muted-foreground">No tenants found</p>
+        {projects.length === 0 ? (
+          <p className="text-muted-foreground">No projects found</p>
         ) : (
-          tenants.map((t) =>
-            t?.name ? (
-              <Card key={t.id} className="w-full">
-                <CardHeader>
-                  <CardTitle className="text-blue-600 underline">
-                    {t.name}
-                  </CardTitle>
-                </CardHeader>
-
-                <div className="px-6 pb-2">
-                  <h2 className="text-sm font-semibold mb-2">Projects:</h2>
-                  {t.projects && t.projects.length > 0 ? (
-                    <div className="space-y-3">
-                      {t.projects.map((p) => (
-                        <div
-                          key={p.id}
-                          className="border rounded-lg p-3 shadow-sm bg-gray-50"
-                        >
-                          <div>
-                            <span className="font-semibold">Name:</span>{" "}
-                            {p.name}
-                          </div>
-                          {p.description && (
-                            <div>
-                              <span className="font-semibold">
-                                Description:
-                              </span>{" "}
-                              {p.description}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      No projects found.
-                    </p>
-                  )}
-                </div>
-
-                <CardFooter>
-                  <p className="text-sm text-muted-foreground">
-                    Tenant ID: {t.id} {t.role ? `(${t.role})` : ""}
-                  </p>
-                </CardFooter>
-              </Card>
-            ) : null
-          )
+          projects.map((p) => (
+            <Card key={p.id} className="w-full">
+              <CardHeader>
+                <CardTitle className="text-blue-600 underline">
+                  <Link href={`/projects/${p.id}`}>{p.name}</Link>
+                </CardTitle>
+              </CardHeader>
+              <CardFooter>
+                <p className="text-sm text-muted-foreground">
+                  Project ID: {p.id} | Tenant ID: {p.tenant_id}
+                </p>
+              </CardFooter>
+            </Card>
+          ))
         )}
       </div>
     </div>
