@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import type { SerializeOptions } from "cookie"; 
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -12,18 +13,18 @@ export async function createClient() {
         get(name: string) {
           return cookieStore.get(name)?.value;
         },
-        set(name: string, value: string, options: any) {
+        set(name: string, value: string, options?: SerializeOptions) {
           try {
             cookieStore.set({ name, value, ...options });
-          } catch {
-            // ignore in API routes
+          } catch (error) {
+            console.error("Error setting cookie:", error);
           }
         },
-        remove(name: string, options: any) {
+        remove(name: string, options?: SerializeOptions) {
           try {
             cookieStore.set({ name, value: "", ...options });
-          } catch {
-            // ignore in API routes
+          } catch (error) {
+            console.error("Error removing cookie:", error);
           }
         },
       },

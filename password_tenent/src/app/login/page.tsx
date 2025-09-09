@@ -19,7 +19,6 @@ export default function LoginPage() {
       return;
     }
 
-    // Fetch user's role info
     const { data: rolesData, error: rolesError } = await supabase
       .from("tenant_members")
       .select("role")
@@ -35,7 +34,6 @@ export default function LoginPage() {
       return;
     }
 
-    // ✅ Pick the highest role (super_admin > admin > user)
     const role = rolesData.some((r) => r.role === "super_admin")
       ? "super_admin"
       : rolesData.some((r) => r.role === "admin")
@@ -45,7 +43,6 @@ export default function LoginPage() {
     if (role === "super_admin") {
       router.push("/admindashboard");
     } else {
-      // ✅ admin + user both land on /dashboard
       router.push("/dashboard");
     }
   }

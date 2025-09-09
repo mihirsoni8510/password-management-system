@@ -42,7 +42,7 @@ async function authorizeUser() {
 // 🔹 GET a single project by ID
 export async function GET(
   req: Request,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

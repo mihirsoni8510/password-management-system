@@ -7,15 +7,7 @@ import { supabase } from "@/app/lib/supabase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-
-
-interface Project {
-  id: string;
-  tenant_id: string;
-  name: string;
-  description?: string;
-  created_at: string;
-}
+import { Project } from "@/types/types";
 
 export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -77,7 +69,7 @@ export default function Dashboard() {
   }, [router]);
 
   function handleSaved(project: Project) {
-    setProjects((prev) => [...prev, project]); // update list
+    setProjects((prev) => [...prev, project]);
   }
 
   if (loading) return <p className="p-6">Loading...</p>;

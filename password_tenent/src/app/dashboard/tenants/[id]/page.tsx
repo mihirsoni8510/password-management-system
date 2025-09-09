@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 
 export default function TenantProjectsPage() {
   const router = useRouter();
-  const params = useParams(); // Get route params
-  const tenantId = params?.id; // In App Router, [id] param is 'id'
+  const params = useParams();
+  const tenantId = params?.id;
 
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [loading, setLoading] = useState(true);
@@ -19,7 +19,7 @@ export default function TenantProjectsPage() {
       if (!tenantId) return;
 
       try {
-        const res = await fetch(`/api/tenants/${tenantId}`); // match your route.ts
+        const res = await fetch(`/api/tenants/${tenantId}`);
         if (!res.ok) throw new Error("Failed to load tenant");
 
         const tenantData: Tenant = await res.json();

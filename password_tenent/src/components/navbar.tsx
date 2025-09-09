@@ -7,8 +7,6 @@ import { useEffect, useState } from "react";
 import { User } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 
-
-
 export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -24,13 +22,15 @@ export default function Navbar() {
     getUser();
 
     // Listen for auth changes (login/logout)
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setUser(session?.user ?? null);
+      }
+    );
 
     return () => listener.subscription.unsubscribe();
   }, []);
-console.log(user,"asdsadas")
+
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
       <Link href="/" className="text-lg font-bold">

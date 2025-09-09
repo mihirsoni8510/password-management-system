@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-// GET single tenant by ID
+
 export async function GET(
   req: Request,
-  context: { params: { id: string } }
+  context: { params: Promise< { id: string }> }
 ) {
   const supabase = await createClient();
   const { id } = await  context.params;
@@ -45,7 +45,7 @@ export async function GET(
 // PATCH and DELETE remain unchanged
 export async function PATCH(
   req: Request,
-  context: { params: { id: string } }
+  context: { params: Promise< { id: string }> }
 ) {
   const supabase = await createClient();
   const { id } = await context.params;
@@ -86,7 +86,7 @@ export async function PATCH(
 
 export async function DELETE(
   req: Request,
-  context: { params: { id: string } }
+  context: { params: Promise <{ id: string }> }
 ) {
   const supabase = await createClient();
   const { id } = await  context.params;
