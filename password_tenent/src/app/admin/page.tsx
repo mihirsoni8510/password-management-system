@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import CreateTenantModal from "../../components/CreateTenantModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import { Edit2, Trash2 } from "lucide-react";
-import { supabase } from "@/app/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { Project, Tenant } from "@/types/types";
 
 export default function AdminDashboard() {

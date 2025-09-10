@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-
 interface Params {
   params: Promise<{ id: string }>;
 }

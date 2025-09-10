@@ -42,6 +42,15 @@ export async function GET(
     client_name,
     start_date
   )
+    tenant_members (
+      role,
+      user_id,
+      users:auth.users (
+        id,
+        email,
+        user_metadata
+      )
+    )
 `
     )
 
@@ -51,7 +60,7 @@ export async function GET(
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ ...data, role: member.role });
+  return NextResponse.json({ ...(typeof data === "object" && data !== null ? data : {}), role: member.role });
 }
 
 export async function PATCH(

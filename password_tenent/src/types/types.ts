@@ -22,3 +22,29 @@ export interface Credential {
   password?: string;
   created_at: string;
 }
+
+// src/types/index.ts
+export type TenantMember = {
+  id: string;
+  tenant_id: string;
+  user_id: string;
+  role: "super_admin" | "admin" | "user";
+};
+
+export type CredentialPermission = {
+  id: string;
+  credential_id: string;
+  user_id: string;
+  permission: string;
+  granted_by: string;
+};
+
+// NEW: Permission Modal component
+export interface Permission {
+  id: string;
+  user_id: string;
+  permission: string;
+  users?: {
+    email?: string;
+  };
+}

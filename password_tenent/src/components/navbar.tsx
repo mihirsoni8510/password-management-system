@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { supabase } from "../app/lib/supabase";
+import { supabase } from "../lib/supabase";
 import { useEffect, useState } from "react";
 import { User } from "@supabase/supabase-js";
 import { useRouter, usePathname } from "next/navigation";
