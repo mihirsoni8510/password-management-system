@@ -19,21 +19,19 @@ export async function createSupabaseClient() {
   );
 }
 
-// Helper: get user and role
 export async function getUserAndRole(supabase: SupabaseClient) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
   if (!user) return { user: null, role: null };
-
   const { data: member } = await supabase
     .from("tenant_members")
     .select("role")
     .eq("user_id", user.id)
     .single();
 
-  return { user, role: member?.role?.toLowerCase() || null };
+  const role = member?.role?.toLowerCase() || null;
+  return { user, role };
 }
 
 // Authorization middleware
@@ -49,17 +47,20 @@ export async function authorizeUser() {
 // GET project details
 export async function GET(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { authorized, supabase } = await authorizeUser();
-  if (!authorized)
+  const supabase = await createSupabaseClient();
+  const { user, role } = await getUserAndRole(supabase);
+
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { id } = await params;
 
   const { data, error } = await supabase
     .from("projects")
-    .select("id, tenant_id, name,metadata, start_date, client_name")
+    .select("id, tenant_id, name, metadata, start_date, client_name")
     .eq("id", id)
     .single();
 
@@ -77,12 +78,13 @@ export async function POST(req: Request) {
   if (!authorized)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  // Accept start_date as YYYY-MM-DD string or null
   const { tenant_id, name, start_date, client_name } = await req.json();
+
+  const insertTenantId = tenant_id || null;
 
   const { data: project, error } = await supabase
     .from("projects")
-    .insert([{ tenant_id, name, start_date, client_name }])
+    .insert([{ tenant_id: insertTenantId, name, start_date, client_name }])
     .select()
     .single();
 
@@ -93,12 +95,16 @@ export async function POST(req: Request) {
 }
 
 // PATCH update project
-export async function PATCH(req: Request) {
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const { id, name, start_date, client_name } = await req.json();
+  const { name, start_date, client_name } = await req.json();
+  const { id } = await params;
 
   const { data, error } = await supabase
     .from("projects")
@@ -116,16 +122,21 @@ export async function PATCH(req: Request) {
 }
 
 // DELETE project
-export async function DELETE(req: Request) {
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { authorized, supabase } = await authorizeUser();
-  if (!authorized)
+  if (!authorized) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
-  const { id } = await req.json();
+  const { id } = await params;
 
   const { error } = await supabase.from("projects").delete().eq("id", id);
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
 
   return NextResponse.json({ success: true });
 }

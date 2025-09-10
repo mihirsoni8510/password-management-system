@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-// The route handlers receive params as a Promise, so await before usage
+
 interface Params {
   params: Promise<{ id: string }>;
 }
@@ -12,7 +12,10 @@ export async function GET(req: Request, { params }: Params) {
     const { id: projectId } = await params;
 
     if (!projectId) {
-      return NextResponse.json({ error: "Project ID is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Project ID is required" },
+        { status: 400 }
+      );
     }
 
     const supabase = await createClient();
@@ -29,7 +32,10 @@ export async function GET(req: Request, { params }: Params) {
 
     return NextResponse.json(data);
   } catch (err) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }
 
@@ -68,7 +74,10 @@ export async function POST(req: Request, { params }: Params) {
     }
     return NextResponse.json(data);
   } catch (err) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }
 
@@ -79,7 +88,10 @@ export async function PATCH(req: Request) {
     const body = await req.json();
 
     if (!body.id) {
-      return NextResponse.json({ error: "Credential ID is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Credential ID is required" },
+        { status: 400 }
+      );
     }
 
     const { data, error } = await supabase
@@ -102,7 +114,10 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json(data);
   } catch (err) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }
 
@@ -113,10 +128,16 @@ export async function DELETE(req: Request) {
     const body = await req.json();
 
     if (!body.id) {
-      return NextResponse.json({ error: "Credential ID is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Credential ID is required" },
+        { status: 400 }
+      );
     }
 
-    const { error } = await supabase.from("credentials").delete().eq("id", body.id);
+    const { error } = await supabase
+      .from("credentials")
+      .delete()
+      .eq("id", body.id);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -124,6 +145,9 @@ export async function DELETE(req: Request) {
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }

@@ -79,8 +79,6 @@ export default function AdminDashboard() {
 
   // ✅ Only super_admin can manage tenants
   const canManageTenants = userRole === "super_admin";
-  // ✅ Both admin + super_admin can manage projects
-  const canManageProjects = userRole === "super_admin" || userRole === "admin";
 
   // Tenant handlers
   function handleEditTenant(tenant: Tenant) {
@@ -122,49 +120,6 @@ export default function AdminDashboard() {
     setEditingTenant(null);
     setOpenTenantModal(false);
   }
-
-  // // Project CRUD Handlers
-  // function handleAddProject(tenantId: string) {
-  //   if (!canManageProjects) return;
-  //   setEditingProject(null);
-  //   setActiveTenantId(tenantId);
-  //   setOpenProjectModal(true);
-  // }
-
-  // function handleEditProject(project: Project, tenantId: string) {
-  //   if (!canManageProjects) return;
-  //   setEditingProject(project);
-  //   setActiveTenantId(tenantId);
-  //   setOpenProjectModal(true);
-  // }
-
-  // async function handleDeleteProject(projectId: string, tenantId: string) {
-  //   if (!canManageProjects) return;
-  //   if (!confirm("Are you sure you want to delete this project?")) return;
-
-  //   try {
-  //     const res = await fetch("/api/projects", {
-  //       method: "DELETE",
-  //       body: JSON.stringify({ id: projectId }),
-  //     });
-  //     if (!res.ok) throw new Error("Failed to delete project");
-
-  //     setTenants((prev) =>
-  //       prev.map((t) =>
-  //         t.id === tenantId
-  //           ? {
-  //               ...t,
-  //               projects: t.projects?.filter((p) => p.id !== projectId) || [],
-  //             }
-  //           : t
-  //       )
-  //     );
-  //   } catch (err) {
-  //     console.error(err);
-  //     alert("Failed to delete project");
-  //   }
-  // }
-
   function handleProjectSaved(project: Project) {
     setTenants((prev) =>
       prev.map((t) => {
