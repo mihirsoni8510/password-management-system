@@ -71,16 +71,6 @@ export default function GrantPermissionModal({
           ))}
         </select>
 
-        <select
-          className="border rounded px-2 py-1"
-          value={permission}
-          onChange={(e) => setPermission(e.target.value)}
-        >
-          <option value="view">View</option>
-          <option value="use">Use</option>
-          <option value="manage">Manage</option>
-        </select>
-
         <Button onClick={handleGrant} disabled={loading}>
           {loading ? "Granting..." : "Grant"}
         </Button>

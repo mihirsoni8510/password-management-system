@@ -1,5 +1,4 @@
 "use client";
-
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from "../lib/supabase";
@@ -15,20 +14,32 @@ export default function Navbar() {
 
   useEffect(() => {
     async function getUserAndRole() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const { data: { user } } = await supabase.auth.getUser();
       setUser(user);
 
       if (user) {
         const { data, error } = await supabase
-          .from('tenant_members')
-          .select('role')
-          .eq('user_id', user.id)
-          .single();
+          .from("tenant_members")
+          .select("role")
+          .eq("user_id", user.id);
 
-        if (data?.role) {
-          setRole(data.role);
+        if (error) {
+          console.error("Error fetching tenant roles:", error);
+          setRole(null);
+          return;
+        }
+
+        if (data && Array.isArray(data)) {
+          // Prioritize highest role: super_admin > admin > others
+          if (data.some((m) => m.role === "super_admin")) {
+            setRole("super_admin");
+          } else if (data.some((m) => m.role === "admin")) {
+            setRole("admin");
+          } else if (data.length > 0) {
+            setRole(data[0].role);
+          } else {
+            setRole(null);
+          }
         } else {
           setRole(null);
         }
@@ -37,42 +48,50 @@ export default function Navbar() {
 
     getUserAndRole();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        const currentUser = session?.user ?? null;
-        setUser(currentUser);
-        // re-fetch role if user changes
-        if (currentUser) {
-          supabase
-            .from('tenant_members')
-            .select('role')
-            .eq('user_id', currentUser.id)
-            .single()
-            .then(({ data }) => setRole(data?.role || null));
-        } else {
-          setRole(null);
-        }
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+
+      if (currentUser) {
+        supabase
+          .from("tenant_members")
+          .select("role")
+          .eq("user_id", currentUser.id)
+          .then(({ data }) => {
+            if (data && Array.isArray(data)) {
+              if (data.some((m) => m.role === "super_admin")) {
+                setRole("super_admin");
+              } else if (data.some((m) => m.role === "admin")) {
+                setRole("admin");
+              } else if (data.length > 0) {
+                setRole(data[0].role);
+              } else {
+                setRole(null);
+              }
+            } else {
+              setRole(null);
+            }
+          });
+      } else {
+        setRole(null);
       }
-    );
+    });
 
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Condition: Show Home if role = SUPER_ADMIN and page is dashboard or settings
   const showHomeButton =
     role?.toLowerCase() === "super_admin" &&
     (pathname === "/dashboard" || pathname === "/settings");
 
-  // Condition: Show Settings button on dashboard or superadmin route (adjust as needed)
   const showSettingsButton =
-    pathname === "/superadmin" || pathname === "/dashboard";
+    role && (pathname.startsWith("/dashboard") || pathname.startsWith("/superadmin"));
 
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
-      <Link href="#" className="text-lg font-bold">
+      <Link href="/" className="text-lg font-bold">
         Password System
       </Link>
-
       <div className="flex items-center gap-4">
         {user ? (
           <>
@@ -83,13 +102,11 @@ export default function Navbar() {
                 </Button>
               </Link>
             )}
-
             <Link href="/dashboard">
               <Button variant="outline" className="text-black border-black">
                 Dashboard
               </Button>
             </Link>
-
             {showSettingsButton && (
               <Link href="/settings">
                 <Button variant="outline" className="text-black border-white">
@@ -97,7 +114,6 @@ export default function Navbar() {
                 </Button>
               </Link>
             )}
-
             <Button
               variant="destructive"
               onClick={async () => {

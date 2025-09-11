@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-import InviteUserModal from "@/components/InviteUserModal"; 
+
 import { Project } from "@/types/types";
 
 export default function Dashboard() {
@@ -15,7 +15,6 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
-  const [inviteModalOpen, setInviteModalOpen] = useState(false); // 👈 NEW
   const [userName, setUserName] = useState<string | null>(null);
   const router = useRouter();
 
@@ -30,7 +29,9 @@ export default function Dashboard() {
         return;
       }
 
-      setUserName(user.user_metadata?.full_name || user.email || "Unknown User");
+      setUserName(
+        user.user_metadata?.full_name || user.email || "Unknown User"
+      );
 
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
@@ -87,16 +88,11 @@ export default function Dashboard() {
 
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">Name: {userName}</span>
-          
-          {/* Add Project Button */}
-          <Button onClick={() => setProjectModalOpen(true)}>+ Add Project</Button>
 
-          {/* Invite User Button */}
-          {tenantId && (
-            <Button variant="outline" onClick={() => setInviteModalOpen(true)}>
-              Invite User
-            </Button>
-          )}
+          {/* Add Project Button */}
+          <Button onClick={() => setProjectModalOpen(true)}>
+            + Add Project
+          </Button>
         </div>
       </div>
 
@@ -108,15 +104,6 @@ export default function Dashboard() {
         tenantId={tenantId}
         onSaved={handleSaved}
       />
-
-      {/* Invite User Modal */}
-      {tenantId && (
-        <InviteUserModal
-          open={inviteModalOpen}
-          onClose={() => setInviteModalOpen(false)}
-          tenantId={tenantId}
-        />
-      )}
 
       {/* Projects List */}
       <div className="space-y-3">
