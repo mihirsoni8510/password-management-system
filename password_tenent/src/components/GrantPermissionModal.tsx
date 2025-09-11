@@ -1,100 +1,90 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase"; // adjust path if needed
-import { Permission } from "@/types/types";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
+import { Credential, Permission } from "@/types/types";
 
-type User = {
-  id: string;
-  name: string;
-};
+type User = { id: string; name: string };
 type GrantResult = Permission | { success: boolean; message?: string };
 
 type GrantPermissionModalProps = {
   credentialId: string;
+  credential: Credential;
   users: User[];
   onGrant: (result: GrantResult) => void;
 };
 
 export default function GrantPermissionModal({
   credentialId,
+  credential,
   users,
   onGrant,
 }: GrantPermissionModalProps) {
-  const [selectedUser, setSelectedUser] = useState("");
-  const [permission, setPermission] = useState("read");
-  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const [permission, setPermission] = useState<string>("read");
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setCurrentUserId(data.user.id);
-    });
-  }, []);
+  const handleGrant = async () => {
+    if (!selectedUserId) return alert("Please select a user");
 
-  async function handleGrant() {
-    if (!currentUserId) return alert("User not authenticated");
-    if (!selectedUser) return alert("Please select a user");
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/projects/${credential.project_id}/credentials/${credentialId}/permission`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ user_id: selectedUserId, permission }),
+        }
+      );
 
-    const res = await fetch(
-      `/api/credentials/${credentialId}/grant-permission`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-id": currentUserId,
-        },
-        body: JSON.stringify({ user_id: selectedUser, permission }),
+      const data = await res.json();
+      if (res.ok) {
+        onGrant(data);
+      } else {
+        onGrant({ success: false, message: data.error || "Failed to grant" });
       }
-    );
-
-    const json = await res.json();
-    onGrant(json);
-  }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to grant";
+      onGrant({ success: false, message });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <Card className="p-4 space-y-4">
-      <div className="space-y-2">
-        <Label>Select User</Label>
-        <Select value={selectedUser} onValueChange={setSelectedUser}>
-          <SelectTrigger>
-            <SelectValue placeholder="-- Select User --" />
-          </SelectTrigger>
-          <SelectContent>
-            {users.map((u) => (
-              <SelectItem key={u.id} value={u.id}>
-                {u.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="mt-2 border-t pt-4">
+      <h3 className="mb-2 font-semibold">Grant Permission</h3>
+      <div className="flex gap-2">
+        <select
+          className="border rounded px-2 py-1 flex-1"
+          value={selectedUserId}
+          onChange={(e) => setSelectedUserId(e.target.value)}
+        >
+          <option value="">Select user</option>
+          {users.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))}
+        </select>
 
-      <div className="space-y-2">
-        <Label>Permission Level</Label>
-        <Select value={permission} onValueChange={setPermission}>
-          <SelectTrigger>
-            <SelectValue placeholder="Select permission" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="read">Read</SelectItem>
-            <SelectItem value="write">Write</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+        <select
+          className="border rounded px-2 py-1"
+          value={permission}
+          onChange={(e) => setPermission(e.target.value)}
+        >
+          <option value="view">View</option>
+          <option value="use">Use</option>
+          <option value="manage">Manage</option>
+        </select>
 
-      <div className="flex justify-end">
-        <Button onClick={handleGrant}>Grant Permission</Button>
+        <Button onClick={handleGrant} disabled={loading}>
+          {loading ? "Granting..." : "Grant"}
+        </Button>
       </div>
-    </Card>
+    </div>
   );
 }

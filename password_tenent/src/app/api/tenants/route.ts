@@ -11,7 +11,6 @@ export async function GET() {
   if (authError || !user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // tenants joined with tenant_members to filter by user
   const { data, error } = await supabase
     .from("tenants")
     .select(

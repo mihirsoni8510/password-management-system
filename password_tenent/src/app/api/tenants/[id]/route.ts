@@ -60,7 +60,10 @@ export async function GET(
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ ...(typeof data === "object" && data !== null ? data : {}), role: member.role });
+  return NextResponse.json({
+    ...(typeof data === "object" && data !== null ? data : {}),
+    role: member.role,
+  });
 }
 
 export async function PATCH(
@@ -112,7 +115,7 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   const supabase = await createClient();
-  const { id } = params; // ✅ fixed
+  const { id } = params;
 
   if (!id)
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });

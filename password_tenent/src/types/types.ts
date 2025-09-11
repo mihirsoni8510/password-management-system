@@ -2,8 +2,8 @@ export interface Project {
   id: string;
   tenant_id: string;
   name: string;
-  client_name: string ;
-  start_date: string ;
+  client_name: string;
+  start_date: string;
 }
 
 export interface Tenant {
@@ -23,7 +23,6 @@ export interface Credential {
   created_at: string;
 }
 
-// src/types/index.ts
 export type TenantMember = {
   id: string;
   tenant_id: string;
@@ -39,7 +38,6 @@ export type CredentialPermission = {
   granted_by: string;
 };
 
-// NEW: Permission Modal component
 export interface Permission {
   id: string;
   user_id: string;
@@ -48,3 +46,13 @@ export interface Permission {
     email?: string;
   };
 }
+
+export type TenantMemberWithUser = {
+  user_id: string;
+  role: string;
+  "auth.users"?: {
+    id: string;
+    email: string | null;
+    user_metadata: Record<string, unknown>;
+  } | null;
+};
