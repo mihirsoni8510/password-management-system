@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Credential, Permission } from "@/types/types";
+import { supabase } from "@/lib/supabase";
 
 type User = { id: string; name: string };
 type GrantResult = Permission | { success: boolean; message?: string };
@@ -21,22 +22,34 @@ export default function GrantPermissionModal({
   onGrant,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const [permission, setPermission] = useState<string>("read");
+
   const [loading, setLoading] = useState(false);
 
   const handleGrant = async () => {
     if (!selectedUserId) return alert("Please select a user");
 
     setLoading(true);
+
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        alert("Not authenticated");
+        setLoading(false);
+        return;
+      }
+
       const res = await fetch(
         `/api/projects/${credential.project_id}/credentials/${credentialId}/permission`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "x-user-id": user.id, 
           },
-          body: JSON.stringify({ user_id: selectedUserId, permission }),
+          body: JSON.stringify({ user_id: selectedUserId, permission: "view" }),
         }
       );
 

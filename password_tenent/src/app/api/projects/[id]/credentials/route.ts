@@ -61,7 +61,7 @@ export async function POST(req: Request, { params }: Params) {
         url: body.url || null,
         email: body.email || null,
         password: body.password || null,
-        metadata: body.metadata || {},
+
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -69,8 +69,10 @@ export async function POST(req: Request, { params }: Params) {
       .single();
 
     if (error) {
+      console.error("Insert credential error:", error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+
     return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json(

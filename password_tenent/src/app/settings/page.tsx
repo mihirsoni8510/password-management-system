@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase"; 
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import InviteUserModal from "@/components/InviteUserModal";
 
@@ -28,7 +28,7 @@ export default function SettingsPage() {
         .eq("user_id", user.id);
 
       if (tenantMembers && tenantMembers.length > 0) {
-        setTenantId(tenantMembers[0].tenant_id); 
+        setTenantId(tenantMembers[0].tenant_id);
       }
 
       setLoading(false);

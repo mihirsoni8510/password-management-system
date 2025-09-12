@@ -14,7 +14,9 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [tenantId, setTenantId] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const router = useRouter();
 
@@ -29,9 +31,7 @@ export default function Dashboard() {
         return;
       }
 
-      setUserName(
-        user.user_metadata?.full_name || user.email || "Unknown User"
-      );
+      setUserName(user.user_metadata?.full_name || user.email || "Unknown User");
 
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
@@ -44,10 +44,20 @@ export default function Dashboard() {
         return;
       }
 
+      if (tenantMembers && tenantMembers.length > 0) {
+        if (tenantMembers.some((m) => m.role === "super_admin")) {
+          setRole("super_admin");
+        } else if (tenantMembers.some((m) => m.role === "admin")) {
+          setRole("admin");
+        } else {
+          setRole("user");
+        }
+      } else {
+        setRole("user");
+      }
+
       const tenantId =
-        tenantMembers && tenantMembers.length > 0
-          ? tenantMembers[0].tenant_id
-          : null;
+        tenantMembers && tenantMembers.length > 0 ? tenantMembers[0].tenant_id : null;
       setTenantId(tenantId);
 
       if (!tenantId) {
@@ -75,8 +85,18 @@ export default function Dashboard() {
   }, [router]);
 
   function handleSaved(project: Project) {
-    setProjects((prev) => [...prev, project]);
+    setProjects((prev) => {
+      const exists = prev.find((p) => p.id === project.id);
+      if (exists) {
+        return prev.map((p) => (p.id === project.id ? project : p));
+      } else {
+        return [...prev, project];
+      }
+    });
+    setProjectModalOpen(false);
+    setEditingProject(null);
   }
+
 
   if (loading) return <p className="p-6">Loading...</p>;
 
@@ -89,21 +109,31 @@ export default function Dashboard() {
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">Name: {userName}</span>
 
-          {/* Add Project Button */}
-          <Button onClick={() => setProjectModalOpen(true)}>
-            + Add Project
-          </Button>
+          {/* Only show Add Project button for admin and super_admin */}
+          {(role === "admin" || role === "super_admin") && (
+            <Button onClick={() => {
+              setEditingProject(null);
+              setProjectModalOpen(true);
+            }}>
+              + Add Project
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Create Project Modal */}
-      <CreateProjectModal
-        open={projectModalOpen}
-        onClose={() => setProjectModalOpen(false)}
-        project={null}
-        tenantId={tenantId}
-        onSaved={handleSaved}
-      />
+      {/* Create/Edit Project Modal */}
+      {(role === "admin" || role === "super_admin") && (
+        <CreateProjectModal
+          open={projectModalOpen}
+          onClose={() => {
+            setProjectModalOpen(false);
+            setEditingProject(null);
+          }}
+          project={editingProject}
+          tenantId={tenantId}
+          onSaved={handleSaved}
+        />
+      )}
 
       {/* Projects List */}
       <div className="space-y-3">
@@ -112,10 +142,11 @@ export default function Dashboard() {
         ) : (
           projects.map((p) => (
             <Card key={p.id} className="w-full">
-              <CardHeader>
+              <CardHeader className="flex justify-between items-center">
                 <CardTitle className="text-blue-600 underline">
                   <Link href={`/projects/${p.id}`}>{p.name}</Link>
                 </CardTitle>
+
               </CardHeader>
             </Card>
           ))

@@ -51,7 +51,9 @@ export default function CredentialsPage({ params }: Props) {
       {loading && <p>Loading credentials...</p>}
       {error && <p style={{ color: "red" }}>{error}</p>}
 
-      {!loading && !error && credentials.length === 0 && <p>No credentials found.</p>}
+      {!loading && !error && credentials.length === 0 && (
+        <p>No credentials found.</p>
+      )}
 
       <ul>
         {credentials.map((cred) => (

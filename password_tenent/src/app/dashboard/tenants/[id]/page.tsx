@@ -1,67 +1,67 @@
-// "use client";
+"use client";
 
-// import { useEffect, useState } from "react";
-// import { useParams, useRouter } from "next/navigation";
-// import { Tenant } from "@/types/types";
-// import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-// import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Tenant } from "@/types/types";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
-// export default function TenantProjectsPage() {
-//   const router = useRouter();
-//   const params = useParams();
-//   const tenantId = params?.id;
+export default function TenantProjectsPage() {
+  const router = useRouter();
+  const params = useParams();
+  const tenantId = params?.id;
 
-//   const [tenant, setTenant] = useState<Tenant | null>(null);
-//   const [loading, setLoading] = useState(true);
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [loading, setLoading] = useState(true);
 
-//   useEffect(() => {
-//     async function fetchTenant() {
-//       if (!tenantId) return;
+  useEffect(() => {
+    async function fetchTenant() {
+      if (!tenantId) return;
 
-//       try {
-//         const res = await fetch(`/api/tenants/${tenantId}`);
-//         if (!res.ok) throw new Error("Failed to load tenant");
+      try {
+        const res = await fetch(`/api/tenants/${tenantId}`);
+        if (!res.ok) throw new Error("Failed to load tenant");
 
-//         const tenantData: Tenant = await res.json();
-//         setTenant(tenantData);
-//       } catch (err) {
-//         console.error(err);
-//         alert("Failed to load tenant");
-//       } finally {
-//         setLoading(false);
-//       }
-//     }
+        const tenantData: Tenant = await res.json();
+        setTenant(tenantData);
+      } catch (err) {
+        console.error(err);
+        alert("Failed to load tenant");
+      } finally {
+        setLoading(false);
+      }
+    }
 
-//     fetchTenant();
-//   }, [tenantId]);
+    fetchTenant();
+  }, [tenantId]);
 
-//   if (loading) return <p className="p-6">Loading...</p>;
-//   if (!tenant) return <p className="p-6">Tenant not found.</p>;
+  if (loading) return <p className="p-6">Loading...</p>;
+  if (!tenant) return <p className="p-6">Tenant not found.</p>;
 
-//   return (
-//     <div className="p-6 space-y-6">
-//       <h1 className="text-2xl font-bold">{tenant.name} Projects</h1>
-//       <Button onClick={() => router.back()}>Back to Tenants</Button>
+  return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-bold">{tenant.name} Projects</h1>
+      <Button onClick={() => router.back()}>Back to Tenants</Button>
 
-//       <div className="space-y-3 mt-4">
-//         {tenant.projects && tenant.projects.length > 0 ? (
-//           tenant.projects.map((p) => (
-//             <Card
-//               key={p.id}
-//               className="w-full cursor-pointer"
-//               onClick={() => router.push(`/projects/${p.id}`)}
-//             >
-//               <CardHeader>
-//                 <CardTitle>{p.name}</CardTitle>
-//               </CardHeader>
-//             </Card>
-//           ))
-//         ) : (
-//           <p className="text-muted-foreground">
-//             No projects found for this tenant.
-//           </p>
-//         )}
-//       </div>
-//     </div>
-//   );
-// }
+      <div className="space-y-3 mt-4">
+        {tenant.projects && tenant.projects.length > 0 ? (
+          tenant.projects.map((p) => (
+            <Card
+              key={p.id}
+              className="w-full cursor-pointer"
+              onClick={() => router.push(`/projects/${p.id}`)}
+            >
+              <CardHeader>
+                <CardTitle>{p.name}</CardTitle>
+              </CardHeader>
+            </Card>
+          ))
+        ) : (
+          <p className="text-muted-foreground">
+            No projects found for this tenant.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

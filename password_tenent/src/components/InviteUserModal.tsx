@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -27,15 +26,15 @@ export default function InviteUserModal({
   const [permission, setPermission] = useState("view");
   const [loading, setLoading] = useState(false);
 
-  const [availablePermissions, setAvailablePermissions] = useState(["view"]);
+  const [availablePermissions, setAvailablePermissions] = useState<string[]>(["view"]);
 
   useEffect(() => {
     if (role === "user") {
       setAvailablePermissions(["view"]);
-      setPermission("view");
-    } else if (role === "admin" || role === "super_admin") {
-      setAvailablePermissions(["view", "use", "manage"]);
-      setPermission("use"); // default permission for admin/super_admin
+      setPermission("view"); // default for user
+    } else if (role === "admin") {
+      setAvailablePermissions([ "manage"]);
+      setPermission("manage"); // default for admin
     }
   }, [role]);
 
@@ -143,3 +142,4 @@ export default function InviteUserModal({
     </Dialog>
   );
 }
+

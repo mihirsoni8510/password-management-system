@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { Copy, Shield, X } from "lucide-react";
+import { Copy, Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function ProjectDetails() {
@@ -30,6 +30,7 @@ export default function ProjectDetails() {
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [loading, setLoading] = useState(true);
   const [credLoading, setCredLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
@@ -37,6 +38,39 @@ export default function ProjectDetails() {
 
   // NEW: permission modal state
   const [permissionCred, setPermissionCred] = useState<Credential | null>(null);
+
+  // Fetch current user role
+  useEffect(() => {
+    async function fetchUserRole() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setRole(null);
+        return;
+      }
+
+      const { data: tenantMembers, error } = await supabase
+        .from("tenant_members")
+        .select("role")
+        .eq("user_id", user.id);
+
+      if (error || !tenantMembers) {
+        setRole(null);
+        return;
+      }
+
+      if (tenantMembers.some((m) => m.role === "super_admin")) {
+        setRole("super_admin");
+      } else if (tenantMembers.some((m) => m.role === "admin")) {
+        setRole("admin");
+      } else {
+        setRole("user");
+      }
+    }
+    fetchUserRole();
+  }, []);
 
   // Load project details
   useEffect(() => {
@@ -51,19 +85,88 @@ export default function ProjectDetails() {
     fetchProject();
   }, [id]);
 
-  // Load credentials for this project
-  useEffect(() => {
-    async function fetchCredentials() {
-      setCredLoading(true);
+  // Load credentials for this project, filtered by permission
+  // useEffect(() => {
+  //   async function fetchCredentials() {
+  //     setCredLoading(true);
+
+  //     const {
+  //       data: { user },
+  //     } = await supabase.auth.getUser();
+
+  //     if (!user) {
+  //       setCredentials([]);
+  //       setCredLoading(false);
+  //       return;
+  //     }
+
+  //     if (role === "admin" || role === "super_admin") {
+  //       // Admins: fetch all credentials for this project (same as before)
+  //       const res = await fetch(`/api/projects/${id}/credentials`, {
+  //         credentials: "include",
+  //       });
+        
+  //       if (res.ok) setCredentials(await res.json());
+  //     } else {
+       
+  //       const res = await fetch("/api/projects/[id]/users/cred", {
+  //         credentials: "include",
+  //       });
+       
+  //       if (!res.ok) {
+  //         setCredentials([]);
+  //       } else {
+  //         const creds: Credential[] = await res.json();
+
+  //         // Filter credentials by current project ID
+  //         const filtered = creds.filter((cred) => cred.project_id === id);
+  //         setCredentials(filtered);
+  //       }
+  //     }
+      
+  //     setCredLoading(false);
+  //   }
+
+  //   if (id && role !== null) fetchCredentials();
+  // }, [id, role]);
+useEffect(() => {
+  async function fetchCredentials() {
+    setCredLoading(true);
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setCredentials([]);
+      setCredLoading(false);
+      return;
+    }
+
+    if (role === "admin" || role === "super_admin") {
       const res = await fetch(`/api/projects/${id}/credentials`, {
         credentials: "include",
       });
-
       if (res.ok) setCredentials(await res.json());
-      setCredLoading(false);
+    } else {
+      const res = await fetch(`/api/projects/${id}/users/cred`, {
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        setCredentials([]);
+      } else {
+        const creds: Credential[] = await res.json();
+        setCredentials(creds);
+      }
     }
-    if (id) fetchCredentials();
-  }, [id]);
+
+    setCredLoading(false);
+  }
+
+  if (id && role !== null) fetchCredentials();
+}, [id, role]);
+
 
   async function handleDeleteProject() {
     if (!confirm("Are you sure you want to delete this project?")) return;
@@ -107,10 +210,15 @@ export default function ProjectDetails() {
       <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
 
       <div className="space-x-2">
-        <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
-        <Button variant="destructive" onClick={handleDeleteProject}>
-          Delete Project
-        </Button>
+        {/* Show Edit and Delete Project only for admin and super_admin */}
+        {(role === "admin" || role === "super_admin") && (
+          <>
+            <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
+            <Button variant="destructive" onClick={handleDeleteProject}>
+              Delete Project
+            </Button>
+          </>
+        )}
       </div>
 
       <CreateProjectModal
@@ -128,9 +236,7 @@ export default function ProjectDetails() {
         <p>Client Name: {project.client_name}</p>
         <p>
           Start Date:{" "}
-          {project.start_date
-            ? new Date(project.start_date).toLocaleDateString()
-            : "N/A"}
+          {project.start_date ? new Date(project.start_date).toLocaleDateString() : "N/A"}
         </p>
       </div>
 
@@ -138,14 +244,17 @@ export default function ProjectDetails() {
       <div className="mt-6">
         <div className="flex justify-between items-center mb-3">
           <h2 className="text-xl font-semibold">Credentials</h2>
-          <Button
-            onClick={() => {
-              setEditingCred(null);
-              setCredOpen(true);
-            }}
-          >
-            Add Credential
-          </Button>
+          {/* Show Add Credential button only for admin and super_admin */}
+          {(role === "admin" || role === "super_admin") && (
+            <Button
+              onClick={() => {
+                setEditingCred(null);
+                setCredOpen(true);
+              }}
+            >
+              Add Credential
+            </Button>
+          )}
         </div>
 
         {credLoading ? (
@@ -167,9 +276,7 @@ export default function ProjectDetails() {
               <TableBody>
                 {credentials.map((cred) => (
                   <TableRow key={cred.id}>
-                    <TableCell className="font-medium">
-                      {cred.service_name}
-                    </TableCell>
+                    <TableCell className="font-medium">{cred.service_name}</TableCell>
                     <TableCell className="break-all">
                       {cred.url ? (
                         <a
@@ -184,7 +291,6 @@ export default function ProjectDetails() {
                         "-"
                       )}
                     </TableCell>
-
                     <TableCell>{cred.email || "-"}</TableCell>
                     <TableCell className="flex items-center gap-2">
                       <span>{cred.password || "-"}</span>
@@ -199,23 +305,28 @@ export default function ProjectDetails() {
                       )}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setEditingCred(cred);
-                          setCredOpen(true);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDeleteCred(cred.id)}
-                      >
-                        Delete
-                      </Button>
-                      {/* Manage Permissions with Icon */}
+                      {/* Show Edit/Delete buttons only for admin and super_admin */}
+                      {(role === "admin" || role === "super_admin") && (
+                        <>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setEditingCred(cred);
+                              setCredOpen(true);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleDeleteCred(cred.id)}
+                          >
+                            Delete
+                          </Button>
+                        </>
+                      )}
+                      {/* Manage Permissions Icon Button always visible */}
                       <Button
                         size="sm"
                         variant="outline"
@@ -240,21 +351,16 @@ export default function ProjectDetails() {
         onClose={() => setCredOpen(false)}
         onSaved={(cred) => {
           if (editingCred) {
-            setCredentials((prev) =>
-              prev.map((c) => (c.id === cred.id ? cred : c))
-            );
+            setCredentials((prev) => prev.map((c) => (c.id === cred.id ? cred : c)));
           } else {
             setCredentials((prev) => [cred, ...prev]);
           }
         }}
       />
 
-      {/* NEW: Permission Modal */}
+      {/* Permission Modal */}
       {permissionCred && (
-        <PermissionModal
-          credential={permissionCred}
-          onClose={() => setPermissionCred(null)}
-        />
+        <PermissionModal credential={permissionCred} onClose={() => setPermissionCred(null)} />
       )}
 
       <Button variant="outline" onClick={() => router.back()}>
@@ -263,6 +369,7 @@ export default function ProjectDetails() {
     </div>
   );
 }
+
 function PermissionModal({
   credential,
   onClose,

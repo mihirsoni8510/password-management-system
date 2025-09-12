@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
+
+
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -11,20 +13,30 @@ export async function GET() {
   if (authError || !user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data, error } = await supabase
-    .from("tenants")
-    .select(
-      `
-      id,
-      name,
-      metadata,
-      created_at,
-      tenant_members!inner (role),
-      projects (id, name, created_at)
-    `
-    )
-    .eq("tenant_members.user_id", user.id);
+  // 1. Find roles
+  const { data: rolesData } = await supabase
+    .from("tenant_members")
+    .select("role")
+    .eq("user_id", user.id);
 
+  const roles = rolesData?.map(r => r.role) || [];
+  const isSuperAdmin = roles.includes("super_admin");
+
+  let query = supabase.from("tenants").select(`
+    id,
+    name,
+    metadata,
+    created_at,
+    tenant_members (role),
+    projects (id, name, created_at)
+  `);
+
+  // 2. Apply filter only if NOT super_admin
+  if (!isSuperAdmin) {
+    query = query.eq("tenant_members.user_id", user.id);
+  }
+
+  const { data, error } = await query;
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
 
@@ -33,7 +45,7 @@ export async function GET() {
     name: t.name,
     metadata: t.metadata,
     created_at: t.created_at,
-    role: t.tenant_members[0]?.role,
+    role: t.tenant_members[0]?.role ?? (isSuperAdmin ? "super_admin" : null),
     projects: t.projects || [],
   }));
 

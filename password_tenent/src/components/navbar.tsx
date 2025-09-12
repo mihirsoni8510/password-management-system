@@ -14,7 +14,9 @@ export default function Navbar() {
 
   useEffect(() => {
     async function getUserAndRole() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       setUser(user);
 
       if (user) {
@@ -48,34 +50,36 @@ export default function Navbar() {
 
     getUserAndRole();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        const currentUser = session?.user ?? null;
+        setUser(currentUser);
 
-      if (currentUser) {
-        supabase
-          .from("tenant_members")
-          .select("role")
-          .eq("user_id", currentUser.id)
-          .then(({ data }) => {
-            if (data && Array.isArray(data)) {
-              if (data.some((m) => m.role === "super_admin")) {
-                setRole("super_admin");
-              } else if (data.some((m) => m.role === "admin")) {
-                setRole("admin");
-              } else if (data.length > 0) {
-                setRole(data[0].role);
+        if (currentUser) {
+          supabase
+            .from("tenant_members")
+            .select("role")
+            .eq("user_id", currentUser.id)
+            .then(({ data }) => {
+              if (data && Array.isArray(data)) {
+                if (data.some((m) => m.role === "super_admin")) {
+                  setRole("super_admin");
+                } else if (data.some((m) => m.role === "admin")) {
+                  setRole("admin");
+                } else if (data.length > 0) {
+                  setRole(data[0].role);
+                } else {
+                  setRole(null);
+                }
               } else {
                 setRole(null);
               }
-            } else {
-              setRole(null);
-            }
-          });
-      } else {
-        setRole(null);
+            });
+        } else {
+          setRole(null);
+        }
       }
-    });
+    );
 
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -85,7 +89,8 @@ export default function Navbar() {
     (pathname === "/dashboard" || pathname === "/settings");
 
   const showSettingsButton =
-    role && (pathname.startsWith("/dashboard") || pathname.startsWith("/superadmin"));
+    (role === "admin" || role === "super_admin") &&
+    (pathname.startsWith("/dashboard") || pathname.startsWith("/superadmin"));
 
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">

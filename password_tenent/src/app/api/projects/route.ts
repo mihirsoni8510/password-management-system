@@ -29,6 +29,7 @@ export async function getUserAndRole(supabase: SupabaseClient) {
     .select("role")
     .eq("user_id", user.id)
     .single();
+
   const role = member?.role?.toLowerCase() || null;
   return { user, role };
 }

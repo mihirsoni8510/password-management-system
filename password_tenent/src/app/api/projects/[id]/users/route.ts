@@ -4,10 +4,12 @@ import { createClient } from "@/utils/supabase/server";
 export async function GET(req: Request, context: { params: { id: string } }) {
   const supabase = await createClient({ useServiceRole: true });
   const { id: projectId } = await context.params;
+
   if (!projectId) {
     return NextResponse.json({ error: "Project ID required" }, { status: 400 });
   }
 
+  // Validate project exists + get tenant_id
   const { data: project, error: projectError } = await supabase
     .from("projects")
     .select("tenant_id")
@@ -18,38 +20,47 @@ export async function GET(req: Request, context: { params: { id: string } }) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
 
-  const { data: members, error: membersError } = await supabase
-    .from("tenant_members")
-    .select("user_id, role");
-  // .eq("tenant_id", project.tenant_id);
-  console.log(members, "datadata");
-  if (membersError || !members) {
-    return NextResponse.json({ users: [] });
-  }
-
+  // Fetch all users from Supabase Auth
   const { data: allUsers, error: usersError } =
     await supabase.auth.admin.listUsers();
   if (usersError) {
     return NextResponse.json({ error: usersError.message }, { status: 500 });
   }
 
-  const userIds = members.map((m) => m.user_id);
-  const usersData = allUsers.users.filter((u) => userIds.includes(u.id));
-  console.log({ userIds, allUsers: allUsers.users });
+  // Fetch the role for each user in this tenant
+  const { data: members, error: membersError } = await supabase
+    .from("tenant_members")
+    .select("user_id, role")
+    .eq("tenant_id", project.tenant_id);
 
-  const users = members.map((m) => {
-    const u = usersData.find((user) => user.id === m.user_id);
-    return {
-      id: m.user_id,
-      name:
-        u?.user_metadata?.full_name ||
-        u?.user_metadata?.name ||
-        u?.email ||
-        "Unknown",
-      email: u?.email || "Unknown",
-      role: m.role,
-    };
+  // If tenant_members is empty, return no users
+  if (membersError || !members) {
+    return NextResponse.json([]);
+  }
+
+  // Build a map of user_id -> role for this tenant
+  const userRoles: Record<string, string> = {};
+  members.forEach((m) => {
+    userRoles[m.user_id] = m.role;
   });
+
+  // Filter out users with role 'admin' or 'super_admin'
+  const users = allUsers.users
+    .filter((u) => {
+      const role = userRoles[u.id];
+      return role !== "admin" && role !== "super_admin";
+    })
+    .map((u) => ({
+      id: u.id,
+      name:
+        u.user_metadata?.full_name ||
+        u.user_metadata?.name ||
+        u.email ||
+        "Unknown",
+      email: u.email || "Unknown",
+      // Optionally return their role, or omit
+      role: userRoles[u.id] || "",
+    }));
 
   return NextResponse.json(users);
 }
