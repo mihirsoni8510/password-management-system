@@ -32,7 +32,6 @@ export default function Navbar() {
         }
 
         if (data && Array.isArray(data)) {
-          // Prioritize highest role: super_admin > admin > others
           if (data.some((m) => m.role === "super_admin")) {
             setRole("super_admin");
           } else if (data.some((m) => m.role === "admin")) {
@@ -107,11 +106,13 @@ export default function Navbar() {
                 </Button>
               </Link>
             )}
-            <Link href="/dashboard">
-              <Button variant="outline" className="text-black border-black">
-                Dashboard
-              </Button>
-            </Link>
+            {pathname !== "/admin" && (
+              <Link href="/dashboard">
+                <Button variant="outline" className="text-black border-black">
+                  Dashboard
+                </Button>
+              </Link>
+            )}
             {showSettingsButton && (
               <Link href="/settings">
                 <Button variant="outline" className="text-black border-white">

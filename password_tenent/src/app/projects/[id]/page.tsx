@@ -85,88 +85,43 @@ export default function ProjectDetails() {
     fetchProject();
   }, [id]);
 
-  // Load credentials for this project, filtered by permission
-  // useEffect(() => {
-  //   async function fetchCredentials() {
-  //     setCredLoading(true);
+  useEffect(() => {
+    async function fetchCredentials() {
+      setCredLoading(true);
 
-  //     const {
-  //       data: { user },
-  //     } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-  //     if (!user) {
-  //       setCredentials([]);
-  //       setCredLoading(false);
-  //       return;
-  //     }
-
-  //     if (role === "admin" || role === "super_admin") {
-  //       // Admins: fetch all credentials for this project (same as before)
-  //       const res = await fetch(`/api/projects/${id}/credentials`, {
-  //         credentials: "include",
-  //       });
-        
-  //       if (res.ok) setCredentials(await res.json());
-  //     } else {
-       
-  //       const res = await fetch("/api/projects/[id]/users/cred", {
-  //         credentials: "include",
-  //       });
-       
-  //       if (!res.ok) {
-  //         setCredentials([]);
-  //       } else {
-  //         const creds: Credential[] = await res.json();
-
-  //         // Filter credentials by current project ID
-  //         const filtered = creds.filter((cred) => cred.project_id === id);
-  //         setCredentials(filtered);
-  //       }
-  //     }
-      
-  //     setCredLoading(false);
-  //   }
-
-  //   if (id && role !== null) fetchCredentials();
-  // }, [id, role]);
-useEffect(() => {
-  async function fetchCredentials() {
-    setCredLoading(true);
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      setCredentials([]);
-      setCredLoading(false);
-      return;
-    }
-
-    if (role === "admin" || role === "super_admin") {
-      const res = await fetch(`/api/projects/${id}/credentials`, {
-        credentials: "include",
-      });
-      if (res.ok) setCredentials(await res.json());
-    } else {
-      const res = await fetch(`/api/projects/${id}/users/cred`, {
-        credentials: "include",
-      });
-
-      if (!res.ok) {
+      if (!user) {
         setCredentials([]);
-      } else {
-        const creds: Credential[] = await res.json();
-        setCredentials(creds);
+        setCredLoading(false);
+        return;
       }
+
+      if (role === "admin" || role === "super_admin") {
+        const res = await fetch(`/api/projects/${id}/credentials`, {
+          credentials: "include",
+        });
+        if (res.ok) setCredentials(await res.json());
+      } else {
+        const res = await fetch(`/api/projects/${id}/users/cred`, {
+          credentials: "include",
+        });
+
+        if (!res.ok) {
+          setCredentials([]);
+        } else {
+          const creds: Credential[] = await res.json();
+          setCredentials(creds);
+        }
+      }
+
+      setCredLoading(false);
     }
 
-    setCredLoading(false);
-  }
-
-  if (id && role !== null) fetchCredentials();
-}, [id, role]);
-
+    if (id && role !== null) fetchCredentials();
+  }, [id, role]);
 
   async function handleDeleteProject() {
     if (!confirm("Are you sure you want to delete this project?")) return;
@@ -236,7 +191,9 @@ useEffect(() => {
         <p>Client Name: {project.client_name}</p>
         <p>
           Start Date:{" "}
-          {project.start_date ? new Date(project.start_date).toLocaleDateString() : "N/A"}
+          {project.start_date
+            ? new Date(project.start_date).toLocaleDateString()
+            : "N/A"}
         </p>
       </div>
 
@@ -244,7 +201,7 @@ useEffect(() => {
       <div className="mt-6">
         <div className="flex justify-between items-center mb-3">
           <h2 className="text-xl font-semibold">Credentials</h2>
-          {/* Show Add Credential button only for admin and super_admin */}
+          {/* 🔹 Add Credential only for admin and super_admin */}
           {(role === "admin" || role === "super_admin") && (
             <Button
               onClick={() => {
@@ -270,13 +227,21 @@ useEffect(() => {
                   <TableHead>URL</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Password</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  {/* 🔹 Actions & Manage column */}
+                  {(role === "admin" || role === "super_admin") && (
+                    <>
+                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="text-right">Manage</TableHead>
+                    </>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {credentials.map((cred) => (
                   <TableRow key={cred.id}>
-                    <TableCell className="font-medium">{cred.service_name}</TableCell>
+                    <TableCell className="font-medium">
+                      {cred.service_name}
+                    </TableCell>
                     <TableCell className="break-all">
                       {cred.url ? (
                         <a
@@ -294,48 +259,52 @@ useEffect(() => {
                     <TableCell>{cred.email || "-"}</TableCell>
                     <TableCell className="flex items-center gap-2">
                       <span>{cred.password || "-"}</span>
-                      {cred.password && (
-                        <Copy
-                          className="w-4 h-4 cursor-pointer text-gray-500 hover:text-gray-700"
-                          onClick={() => {
-                            navigator.clipboard.writeText(cred.password!);
-                            alert("Password copied!");
-                          }}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right space-x-2">
-                      {/* Show Edit/Delete buttons only for admin and super_admin */}
-                      {(role === "admin" || role === "super_admin") && (
-                        <>
-                          <Button
-                            size="sm"
+                      {/* 🔹 Copy only for admin/super_admin */}
+                      {cred.password &&
+                        (role === "admin" || role === "super_admin") && (
+                          <Copy
+                            className="w-4 h-4 cursor-pointer text-gray-500 hover:text-gray-700"
                             onClick={() => {
-                              setEditingCred(cred);
-                              setCredOpen(true);
+                              navigator.clipboard.writeText(cred.password!);
+                              alert("Password copied!");
                             }}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteCred(cred.id)}
-                          >
-                            Delete
-                          </Button>
-                        </>
-                      )}
-                      {/* Manage Permissions Icon Button always visible */}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setPermissionCred(cred)}
-                      >
-                        <Shield className="w-4 h-4 mr-1" />
-                        Manage
-                      </Button>
+                          />
+                        )}
                     </TableCell>
+                    {/* 🔹 Edit/Delete column */}
+                    {(role === "admin" || role === "super_admin") && (
+                      <TableCell className="text-right space-x-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setEditingCred(cred);
+                            setCredOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleDeleteCred(cred.id)}
+                        >
+                          Delete
+                        </Button>
+                      </TableCell>
+                    )}
+                    {/* 🔹 Manage column */}
+                    {(role === "admin" || role === "super_admin") && (
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPermissionCred(cred)}
+                        >
+                          <Shield className="w-4 h-4 mr-1" />
+                          Manage
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -351,7 +320,9 @@ useEffect(() => {
         onClose={() => setCredOpen(false)}
         onSaved={(cred) => {
           if (editingCred) {
-            setCredentials((prev) => prev.map((c) => (c.id === cred.id ? cred : c)));
+            setCredentials((prev) =>
+              prev.map((c) => (c.id === cred.id ? cred : c))
+            );
           } else {
             setCredentials((prev) => [cred, ...prev]);
           }
@@ -360,7 +331,10 @@ useEffect(() => {
 
       {/* Permission Modal */}
       {permissionCred && (
-        <PermissionModal credential={permissionCred} onClose={() => setPermissionCred(null)} />
+        <PermissionModal
+          credential={permissionCred}
+          onClose={() => setPermissionCred(null)}
+        />
       )}
 
       <Button variant="outline" onClick={() => router.back()}>
@@ -424,7 +398,6 @@ function PermissionModal({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <Card className="p-6 w-[500px] max-h-[80vh] overflow-y-auto">
-        {/* You can show a loading state if needed */}
         {loading && <p>Loading permissions...</p>}
 
         <div className="mt-4">
@@ -445,6 +418,7 @@ function PermissionModal({
                 }
               }
             }}
+            onCancel={onClose}
           />
         </div>
       </Card>

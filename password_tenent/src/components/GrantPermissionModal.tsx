@@ -13,6 +13,7 @@ type GrantPermissionModalProps = {
   credential: Credential;
   users: User[];
   onGrant: (result: GrantResult) => void;
+  onCancel?: () => void; 
 };
 
 export default function GrantPermissionModal({
@@ -20,9 +21,9 @@ export default function GrantPermissionModal({
   credential,
   users,
   onGrant,
+  onCancel,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-
   const [loading, setLoading] = useState(false);
 
   const handleGrant = async () => {
@@ -47,7 +48,7 @@ export default function GrantPermissionModal({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-user-id": user.id, 
+            "x-user-id": user.id,
           },
           body: JSON.stringify({ user_id: selectedUserId, permission: "view" }),
         }
@@ -83,6 +84,14 @@ export default function GrantPermissionModal({
             </option>
           ))}
         </select>
+
+        <Button
+          variant="outline"
+          onClick={onCancel ? onCancel : () => setSelectedUserId("")}
+          disabled={loading}
+        >
+          Cancel
+        </Button>
 
         <Button onClick={handleGrant} disabled={loading}>
           {loading ? "Granting..." : "Grant"}

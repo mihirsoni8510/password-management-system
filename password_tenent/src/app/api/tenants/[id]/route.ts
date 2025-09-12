@@ -37,7 +37,7 @@ export async function GET(
     .eq("tenant_id", id)
     .eq("user_id", user.id)
     .maybeSingle();
-
+console.log(memberData,'datatatatat')
   let member = memberData;
 
   if (memberError) {
