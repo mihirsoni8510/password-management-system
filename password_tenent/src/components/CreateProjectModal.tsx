@@ -8,15 +8,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Project } from "@/types/types";
+import { CreateProjectModalProps, Project } from "@/types/types";
 
-interface CreateProjectModalProps {
-  open: boolean;
-  project: Project | null;
-  tenantId: string | null;
-  onClose: () => void;
-  onSaved: (project: Project) => void;
-}
+
 
 export default function CreateProjectModal({
   open,

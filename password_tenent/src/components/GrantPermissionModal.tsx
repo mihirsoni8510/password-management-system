@@ -2,19 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Credential, Permission } from "@/types/types";
+import { GrantPermissionModalProps } from "@/types/types";
 import { supabase } from "@/lib/supabase";
-
-type User = { id: string; name: string };
-type GrantResult = Permission | { success: boolean; message?: string };
-
-type GrantPermissionModalProps = {
-  credentialId: string;
-  credential: Credential;
-  users: User[];
-  onGrant: (result: GrantResult) => void;
-  onCancel?: () => void; 
-};
 
 export default function GrantPermissionModal({
   credentialId,

@@ -11,7 +11,7 @@ type Credential = {
 };
 
 type Props = {
-  params: { id: string }; // project id
+  params: { id: string }; 
 };
 
 export default function CredentialsPage({ params }: Props) {

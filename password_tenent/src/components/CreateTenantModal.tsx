@@ -10,15 +10,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Tenant } from "@/types/types";
+import { CreateTenantModalProps } from "@/types/types";
 
 
-interface CreateTenantModalProps {
-  open: boolean;
-  onClose: () => void;
-  onCreated: (tenant: Tenant) => void;
-  tenant?: Tenant | null;
-}
+
 
 export default function CreateTenantModal({
   open,

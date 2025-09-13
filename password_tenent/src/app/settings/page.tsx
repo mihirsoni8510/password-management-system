@@ -52,7 +52,7 @@ export default function SettingsPage() {
       <InviteUserModal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        tenantId={tenantId ?? undefined} // ✅ pass actual tenantId if available
+        tenantId={tenantId ?? undefined} 
       />
     </div>
   );

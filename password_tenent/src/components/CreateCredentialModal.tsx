@@ -9,15 +9,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Credential } from "@/types/types";
-
-interface CreateCredentialsModalProps {
-  open: boolean;
-  credential: Credential | null;
-  projectId: string;
-  onClose: () => void;
-  onSaved: (credential: Credential) => void;
-}
+import { CreateCredentialsModalProps, Credential } from "@/types/types";
 
 export default function CreateCredentialsModal({
   open,
