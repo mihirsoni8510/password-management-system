@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-
-
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -19,7 +17,7 @@ export async function GET() {
     .select("role")
     .eq("user_id", user.id);
 
-  const roles = rolesData?.map(r => r.role) || [];
+  const roles = rolesData?.map((r) => r.role) || [];
   const isSuperAdmin = roles.includes("super_admin");
 
   let query = supabase.from("tenants").select(`

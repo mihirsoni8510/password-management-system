@@ -34,7 +34,7 @@ export default function InviteUserModal({
       email,
       role,
       permission,
-      invitedByRole: "super_admin", // assume current user is super_admin
+      invitedByRole: "super_admin", 
     };
 
     if (tenantId && role === "user") {

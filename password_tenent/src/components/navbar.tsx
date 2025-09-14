@@ -87,9 +87,13 @@ export default function Navbar() {
     role?.toLowerCase() === "super_admin" &&
     (pathname === "/dashboard" || pathname === "/settings");
 
+ 
   const showSettingsButton =
-    (role === "admin" || role === "super_admin") &&
-    (pathname.startsWith("/dashboard") || pathname.startsWith("/superadmin"));
+  (role === "admin" || role === "super_admin") &&
+  (pathname.startsWith("/dashboard") ||
+   pathname.startsWith("/superadmin") ||
+   pathname.startsWith("/projects/"));
+
 
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
