@@ -148,6 +148,7 @@ export default function GrantPermissionModal({
               {u.name}
             </option>
           ))}
+          
         </select>
 
         <Button
