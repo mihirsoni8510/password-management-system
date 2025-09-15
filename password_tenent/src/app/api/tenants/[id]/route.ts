@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { SupabaseClient } from "@supabase/supabase-js";
 
@@ -13,23 +13,26 @@ async function isSuperAdmin(supabase: SupabaseClient, userId: string) {
   return !error && data != null;
 }
 
+// ✅ GET tenant by id
 export async function GET(
-  req: Request,
-  { params }: { params: { id: string } }
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
 ) {
   const supabase = await createClient();
-  const { id } =await params;
+  const { id } = await context.params;
 
-  if (!id)
+  if (!id) {
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
+  }
 
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user)
+  if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const { data: memberData, error: memberError } = await supabase
     .from("tenant_members")
@@ -37,7 +40,7 @@ export async function GET(
     .eq("tenant_id", id)
     .eq("user_id", user.id)
     .maybeSingle();
-console.log(memberData,'datatatatat')
+
   let member = memberData;
 
   if (memberError) {
@@ -52,29 +55,32 @@ console.log(memberData,'datatatatat')
     member = { role: "super_admin" };
   }
 
- const { data, error } = await supabase
-  .from("tenants")
-  .select(`
-    id,
-    name,
-    metadata,
-    created_at,
-    projects (
+  const { data, error } = await supabase
+    .from("tenants")
+    .select(
+      `
       id,
       name,
-      client_name,
-      start_date
-    ),
-    tenant_members (
-      role,
-      user_id
+      metadata,
+      created_at,
+      projects (
+        id,
+        name,
+        client_name,
+        start_date
+      ),
+      tenant_members (
+        role,
+        user_id
+      )
+    `
     )
-  `)
-  .eq("id", id)
-  .single();
+    .eq("id", id)
+    .single();
 
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({
     ...(typeof data === "object" && data !== null ? data : {}),
@@ -82,23 +88,26 @@ console.log(memberData,'datatatatat')
   });
 }
 
+// ✅ PATCH tenant by id
 export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } }
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
 ) {
   const supabase = await createClient();
-  const { id } =await params;
+  const { id } = await context.params;
 
-  if (!id)
+  if (!id) {
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
+  }
 
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user)
+  if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const { name, metadata } = await req.json();
 
@@ -123,8 +132,9 @@ export async function PATCH(
     member = { role: "super_admin" };
   }
 
-  if (!["super_admin", "admin"].includes(member.role))
+  if (!["super_admin", "admin"].includes(member.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { data, error } = await supabase
     .from("tenants")
@@ -133,29 +143,33 @@ export async function PATCH(
     .select()
     .single();
 
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json(data);
 }
 
+// ✅ DELETE tenant by id
 export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } }
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
 ) {
   const supabase = await createClient();
-  const { id } =await params;
+  const { id } = await context.params;
 
-  if (!id)
+  if (!id) {
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
+  }
 
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user)
+  if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const { data: memberData, error: memberError } = await supabase
     .from("tenant_members")
@@ -178,13 +192,15 @@ export async function DELETE(
     member = { role: "super_admin" };
   }
 
-  if (!["super_admin", "admin"].includes(member.role))
+  if (!["super_admin", "admin"].includes(member.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { error } = await supabase.from("tenants").delete().eq("id", id);
 
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({ success: true });
 }

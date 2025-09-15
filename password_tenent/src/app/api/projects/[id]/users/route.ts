@@ -64,13 +64,15 @@
 
 //   return NextResponse.json(users);
 // }
-
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
-export async function GET(req: Request, context: { params: { id: string } }) {
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id: projectId } = await context.params; // ✅ await params
   const supabase = await createClient({ useServiceRole: true });
-  const { id: projectId } = context.params;
 
   if (!projectId) {
     return NextResponse.json({ error: "Project ID required" }, { status: 400 });
@@ -104,10 +106,11 @@ export async function GET(req: Request, context: { params: { id: string } }) {
 
   // 4. Fetch user info for those tenant members
   const users: { id: string; name: string; email: string; role: string }[] = [];
+
   for (const m of filteredMembers) {
-    const { data: user, error: userError } = await supabase.auth.admin.getUserById(
-      m.user_id
-    );
+    const { data: user, error: userError } =
+      await supabase.auth.admin.getUserById(m.user_id);
+
     if (!userError && user) {
       users.push({
         id: user.user.id,

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { SupabaseClient } from "@supabase/supabase-js";
@@ -23,7 +23,9 @@ export async function getUserAndRole(supabase: SupabaseClient) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
   if (!user) return { user: null, role: null };
+
   const { data: member } = await supabase
     .from("tenant_members")
     .select("role")
@@ -38,44 +40,39 @@ export async function getUserAndRole(supabase: SupabaseClient) {
 export async function authorizeUser() {
   const supabase = await createSupabaseClient();
   const { user, role } = await getUserAndRole(supabase);
+
   if (!user || (role !== "super_admin" && role !== "admin")) {
     return { authorized: false, supabase };
   }
   return { authorized: true, supabase };
 }
 
-// GET project details
-export async function GET(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+// ✅ GET all projects
+export async function GET(request: NextRequest) {
   const { authorized, supabase } = await authorizeUser();
-  if (!authorized)
+  if (!authorized) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const { id } = params;
+  }
 
   const { data, error } = await supabase
     .from("projects")
-    .select("id, tenant_id, name,metadata, start_date, client_name")
-    .eq("id", id)
-    .single();
+    .select("id, tenant_id, name, metadata, start_date, client_name");
 
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
-  if (!data)
-    return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  }
 
-  return NextResponse.json(data);
+  return NextResponse.json(data ?? []);
 }
 
-// POST create project
-export async function POST(req: Request) {
+// ✅ POST create project
+export async function POST(request: NextRequest) {
   const { authorized, supabase } = await authorizeUser();
-  if (!authorized)
+  if (!authorized) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
-  const { tenant_id, name, start_date, client_name } = await req.json();
+  const { tenant_id, name, start_date, client_name } = await request.json();
 
   const { data: project, error } = await supabase
     .from("projects")
@@ -83,8 +80,9 @@ export async function POST(req: Request) {
     .select()
     .single();
 
-  if (error)
+  if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
 
   return NextResponse.json(project);
 }

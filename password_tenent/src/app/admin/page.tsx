@@ -52,7 +52,7 @@ export default function AdminDashboard() {
       } else if (roles.includes("admin")) {
         role = "admin";
       }
-      console.log("All roles for current user:", roles, "Selected role:", role);
+    
 
       if (memberError || role !== "super_admin") {
         router.push("/dashboard");

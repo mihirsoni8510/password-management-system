@@ -160,8 +160,6 @@ export default function CreateTenantModal({
       const method = tenant?.id ? "PATCH" : "POST";
       const url = tenant?.id ? `/api/tenants/${tenant.id}` : "/api/tenants";
 
-      console.log(`Starting tenant ${method} request to ${url}`);
-
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -172,7 +170,7 @@ export default function CreateTenantModal({
 
       if (!res.ok) throw new Error(data.error || "Failed to save tenant");
 
-      console.log("Tenant saved successfully:", data);
+   
 
       onCreated(data);
       setTenantName("");

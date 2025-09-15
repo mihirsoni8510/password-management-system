@@ -12,7 +12,7 @@ export async function verifyAdminOrSuperAdmin(
     .select("project_id")
     .eq("id", credential_id)
     .single();
-  console.log(credData, "datataat");
+
   if (credError || !credData) return false;
 
   const { data: projectData, error: projError } = await supabase
@@ -20,7 +20,7 @@ export async function verifyAdminOrSuperAdmin(
     .select("tenant_id")
     .eq("id", credData.project_id)
     .single();
-  console.log(projectData, "datatata");
+
   if (projError || !projectData) return false;
 
   const tenantId = projectData.tenant_id;
@@ -32,7 +32,7 @@ export async function verifyAdminOrSuperAdmin(
     .eq("user_id", user_id)
     .eq("tenant_id", tenantId)
     .single();
-  console.log(memberData, "dadadada");
+
   if (memberError || !memberData) return false;
 
   return ["admin", "manager", "super_admin"].includes(memberData.role);

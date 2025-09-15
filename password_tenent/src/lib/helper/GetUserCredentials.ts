@@ -1,20 +1,20 @@
-export async function getUserCredentials(supabase: any, userId: string) {
-  const { data: permitted, error: permError } = await supabase
-    .from("credential_permissions")
-    .select("credential_id")
-    .eq("user_id", userId);
+// export async function getUserCredentials(supabase: any, userId: string) {
+//   const { data: permitted, error: permError } = await supabase
+//     .from("credential_permissions")
+//     .select("credential_id")
+//     .eq("user_id", userId);
 
-  if (permError) throw new Error(permError.message);
+//   if (permError) throw new Error(permError.message);
 
-  const ids = permitted?.map(p => p.credential_id) ?? [];
-  if (!ids.length) return [];
+//   const ids = permitted?.map(p => p.credential_id) ?? [];
+//   if (!ids.length) return [];
 
-  const { data, error } = await supabase
-    .from("credentials")
-    .select("*")
-    .in("id", ids)
-    .order("created_at", { ascending: false });
+//   const { data, error } = await supabase
+//     .from("credentials")
+//     .select("*")
+//     .in("id", ids)
+//     .order("created_at", { ascending: false });
 
-  if (error) throw new Error(error.message);
-  return data;
-}
+//   if (error) throw new Error(error.message);
+//   return data;
+// }

@@ -83,17 +83,12 @@ export default function Navbar() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const showHomeButton =
-    role?.toLowerCase() === "super_admin" &&
-    (pathname === "/dashboard" || pathname === "/settings");
-
- 
+  // remove Home button logic completely
   const showSettingsButton =
-  (role === "admin" || role === "super_admin") &&
-  (pathname.startsWith("/dashboard") ||
-   pathname.startsWith("/superadmin") ||
-   pathname.startsWith("/projects/"));
-
+    (role === "admin" || role === "super_admin") &&
+    (pathname.startsWith("/dashboard") ||
+      pathname.startsWith("/superadmin") ||
+      pathname.startsWith("/projects/"));
 
   return (
     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
@@ -103,15 +98,9 @@ export default function Navbar() {
       <div className="flex items-center gap-4">
         {user ? (
           <>
-            {showHomeButton && (
-              <Link href="/admin">
-                <Button variant="outline" className="text-black border-black">
-                  Home
-                </Button>
-              </Link>
-            )}
+            {/* Dashboard button → for super_admin goes to /admin, others go to /dashboard */}
             {pathname !== "/admin" && (
-              <Link href="/dashboard">
+              <Link href={role === "super_admin" ? "/admin" : "/dashboard"}>
                 <Button variant="outline" className="text-black border-black">
                   Dashboard
                 </Button>
