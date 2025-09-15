@@ -74,7 +74,7 @@ export default function GrantPermissionModal({
 
       const data = await res.json();
       if (res.ok) {
-        setPermissions((prev) => [data, ...prev]); // add to table
+        setPermissions((prev) => [data, ...prev]); 
         onGrant(data);
       } else {
         onGrant({ success: false, message: data.error || "Failed to grant" });
