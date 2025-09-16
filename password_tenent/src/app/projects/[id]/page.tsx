@@ -132,7 +132,7 @@ export default function ProjectDetails() {
     });
 
     if (res.ok) {
-      router.push("/dashboard");
+      router.push("/admin");
     } else {
       alert("Failed to delete project");
     }
@@ -242,13 +242,16 @@ export default function ProjectDetails() {
                     <TableCell className="font-medium">
                       {cred.service_name}
                     </TableCell>
-                    <TableCell className="break-all">
+
+                    {/* URL with ellipsis */}
+                    <TableCell className="max-w-[200px] truncate">
                       {cred.url ? (
                         <a
                           href={cred.url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-blue-600 hover:underline"
+                          title={cred.url} // show full url on hover
                         >
                           {cred.url}
                         </a>
@@ -256,21 +259,21 @@ export default function ProjectDetails() {
                         "-"
                       )}
                     </TableCell>
+
                     <TableCell>{cred.email || "-"}</TableCell>
-                    <TableCell className="flex items-center gap-2">
-                      <span>{cred.password || "-"}</span>
-                      {/* 🔹 Copy only for admin/super_admin */}
-                      {cred.password &&
-                        (role === "admin" || role === "super_admin") && (
-                          <Copy
-                            className="w-4 h-4 cursor-pointer text-gray-500 hover:text-gray-700"
-                            onClick={() => {
-                              navigator.clipboard.writeText(cred.password!);
-                              alert("Password copied!");
-                            }}
-                          />
-                        )}
+                    {/* Password cell - show actual password and click to copy */}
+                    <TableCell
+                      className="cursor-pointer text-gray-700 hover:text-black"
+                      onClick={() => {
+                        if (cred.password) {
+                          navigator.clipboard.writeText(cred.password);
+                          alert("Password copied!");
+                        }
+                      }}
+                    >
+                      {cred.password || "-"}
                     </TableCell>
+
                     {/* 🔹 Edit/Delete column */}
                     {(role === "admin" || role === "super_admin") && (
                       <TableCell className="text-right space-x-2">
@@ -292,6 +295,7 @@ export default function ProjectDetails() {
                         </Button>
                       </TableCell>
                     )}
+
                     {/* 🔹 Manage column */}
                     {(role === "admin" || role === "super_admin") && (
                       <TableCell className="text-right">

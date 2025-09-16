@@ -105,7 +105,7 @@ export async function GET() {
 // }
 
 export async function POST(req: Request) {
-  const supabase = await createClient({ useServiceRole: true }); // ✅ Need service role to list users
+  const supabase = await createClient({ useServiceRole: true }); 
   const {
     data: { user },
     error: authError,
@@ -133,9 +133,9 @@ export async function POST(req: Request) {
   }
 
   // 2. Add creator as admin
-  await supabase.from("tenant_members").insert([
-    { tenant_id: tenant.id, user_id: user.id, role: "admin" },
-  ]);
+  // await supabase.from("tenant_members").insert([
+  //   { tenant_id: tenant.id, user_id: user.id, role: "admin" },
+  // ]);
 
   // 3. If adminEmail provided and is different from creator email → assign as admin
   if (adminEmail && adminEmail.toLowerCase() !== user.email?.toLowerCase()) {
