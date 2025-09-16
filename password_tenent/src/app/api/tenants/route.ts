@@ -48,113 +48,107 @@ export async function GET() {
   return NextResponse.json(tenants);
 }
 
-// export async function POST(req: Request) {
-//   const supabase = await createClient({ useServiceRole: true }); // ✅ Need service role to list users
-//   const {
-//     data: { user },
-//     error: authError,
-//   } = await supabase.auth.getUser();
-
-//   if (authError || !user)
-//     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-//   const body = await req.json();
-//   const { name, metadata, adminEmail } = body;
-
-//   if (!name)
-//     return NextResponse.json({ error: "Name is required" }, { status: 400 });
-
-//   // 1. Create tenant
-//   const { data: tenant, error } = await supabase
-//     .from("tenants")
-//     .insert([{ name, metadata: metadata || {} }])
-//     .select()
-//     .single();
-
-//   if (error) {
-//     console.error("Tenant insert failed:", error);
-//     return NextResponse.json({ error: error.message }, { status: 500 });
-//   }
-
-//   // 2. Add super_admin (current user)
-//   await supabase.from("tenant_members").insert([
-//     { tenant_id: tenant.id, user_id: user.id, role: "admin" },
-//   ]);
-
-//   // 3. If adminEmail provided → assign as admin
-//   if (adminEmail) {
-//     const { data: users, error: listError } =
-//       await supabase.auth.admin.listUsers();
-
-//     if (listError) {
-//       console.error("Admin lookup failed:", listError);
-//     } else {
-//       const adminUser = users.users.find((u) => u.email === adminEmail);
-
-//       if (adminUser) {
-//         await supabase.from("tenant_members").insert([
-//           { tenant_id: tenant.id, user_id: adminUser.id, role: "admin" },
-//         ]);
-//       } else {
-//         console.warn(`Admin user with email ${adminEmail} not found`);
-//       }
-//     }
-//   }
-
-//   return NextResponse.json(tenant);
-// }
-
 export async function POST(req: Request) {
-  const supabase = await createClient({ useServiceRole: true }); 
+  const supabase = await createClient({ useServiceRole: true });
+
+  // Get current authenticated user
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user)
+  if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const body = await req.json();
   const { name, metadata, adminEmail } = body;
 
-  if (!name)
+  if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
+  }
 
-  // 1. Create tenant
-  const { data: tenant, error } = await supabase
+  // 1️⃣ Create tenant
+  const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
     .insert([{ name, metadata: metadata || {} }])
     .select()
     .single();
 
-  if (error) {
-    console.error("Tenant insert failed:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  if (tenantError) {
+    console.error("Tenant insert failed:", tenantError);
+    return NextResponse.json({ error: tenantError.message }, { status: 500 });
   }
 
-  // 2. Add creator as admin
-  // await supabase.from("tenant_members").insert([
-  //   { tenant_id: tenant.id, user_id: user.id, role: "admin" },
-  // ]);
-
-  // 3. If adminEmail provided and is different from creator email → assign as admin
+  // 2️⃣ Invite admin if email provided
   if (adminEmail && adminEmail.toLowerCase() !== user.email?.toLowerCase()) {
-    const { data: users, error: listError } = await supabase.auth.admin.listUsers();
+    const { data: users, error: listError } =
+      await supabase.auth.admin.listUsers();
+    if (listError) console.error("Admin lookup failed:", listError);
 
-    if (listError) {
-      console.error("Admin lookup failed:", listError);
+    let adminUser = users?.users.find(
+      (u) => u.email?.toLowerCase() === adminEmail.toLowerCase()
+    );
+
+    if (!adminUser) {
+      // First-time invite
+      const { data: invitedUser, error: inviteError } =
+        await supabase.auth.admin.inviteUserByEmail(adminEmail, {
+          redirectTo: "http://localhost:3000/set-password",
+        });
+
+      if (inviteError) console.error("Invite failed:", inviteError);
+      else adminUser = invitedUser?.user;
     } else {
-      const adminUser = users.users.find((u) => u.email?.toLowerCase() === adminEmail.toLowerCase());
+      // Resend invite if pending
+      const { data: member } = await supabase
+        .from("tenant_members")
+        .select("status")
+        .eq("user_id", adminUser.id)
+        .eq("tenant_id", tenant.id)
+        .single();
 
-      if (adminUser) {
-        await supabase.from("tenant_members").insert([
-          { tenant_id: tenant.id, user_id: adminUser.id, role: "admin" },
-        ]);
-      } else {
-        console.warn(`Admin user with email ${adminEmail} not found`);
+      if (member?.status === "pending") {
+        const { error: resendError } =
+          await supabase.auth.admin.inviteUserByEmail(adminEmail, {
+            redirectTo: "http://localhost:3000/set-password",
+          });
+        if (resendError) console.error("Resend invite failed:", resendError);
       }
     }
+
+    // 3️⃣ Upsert tenant member
+
+  //  const{ data ,error } = await supabase
+  //  .from("tenant_members").upsert(
+  //     [
+  //       {
+  //         tenant_id: tenant.id,
+  //         user_id: adminUser?.id || null, // NULL if not created yet
+  //         role: "admin",
+  //         status: adminUser ? "active" : "pending",
+  //         email: adminEmail.toLowerCase(), // ✅ Always store email
+  //       },
+  //     ],
+  //     { onConflict: "tenant_id,email" } // conflict check includes email
+  //   );
+  const { data: memberData, error: memberError } = await supabase
+  .from("tenant_members")
+  .upsert(
+    [
+      {
+        tenant_id: tenant.id,
+        user_id: adminUser?.id || null, // NULL if not created yet
+        role: "admin",
+        status: adminUser ? "active" : "pending",
+        email: adminEmail.toLowerCase(), // ✅ Always store email
+      },
+    ],
+  );
+  console.log(memberError,'memberErrormemberError')
+console.log(memberData,'memberDatamemberData')
   }
+
 
   return NextResponse.json(tenant);
 }

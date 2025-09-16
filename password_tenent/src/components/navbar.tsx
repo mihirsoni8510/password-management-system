@@ -98,13 +98,23 @@ export default function Navbar() {
       <div className="flex items-center gap-4">
         {user ? (
           <>
-            {/* Dashboard button → for super_admin goes to /admin, others go to /dashboard */}
-            {pathname !== "/admin" && (
-              <Link href={role === "super_admin" ? "/admin" : "/dashboard"}>
-                <Button variant="outline" className="text-black border-black">
-                  Dashboard
-                </Button>
-              </Link>
+            {/* Super Admin → show Projects button, Others → show Dashboard button */}
+            {role === "super_admin" ? (
+              pathname !== "/projects" && (
+                <Link href="/admin">
+                  <Button variant="outline" className="text-black border-black">
+                    Projects
+                  </Button>
+                </Link>
+              )
+            ) : (
+              pathname !== "/dashboard" && (
+                <Link href="/dashboard">
+                  <Button variant="outline" className="text-black border-black">
+                    Dashboard
+                  </Button>
+                </Link>
+              )
             )}
             {showSettingsButton && (
               <Link href="/settings">

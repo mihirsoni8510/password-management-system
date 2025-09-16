@@ -64,12 +64,13 @@
 
 //   return NextResponse.json(users);
 // }
+
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
 export async function GET(
   request: NextRequest,
-  context: { params: Promise<{ id: string }> }
+  context: { params: { id: string } }
 ) {
   const { id: projectId } = await context.params; // ✅ await params
   const supabase = await createClient({ useServiceRole: true });
