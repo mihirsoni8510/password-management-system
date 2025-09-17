@@ -6,7 +6,7 @@ export async function POST(req: Request) {
   const supabase = await createClient({ useServiceRole: true });
 
   try {
-    const { email, role, invitedByRole, tenantId, permission } = await req.json();
+    const { email, role, invitedByRole, tenantId } = await req.json();
 
     if (!email || !role || !invitedByRole) {
       return NextResponse.json(
@@ -15,16 +15,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // Find user
-    const { data: users, error: listError } = await supabase.auth.admin.listUsers();
-    if (listError) throw listError;
-
-    const user = users.users.find((u) => u.email === email);
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
     let targetTenantId = tenantId;
+    let status: "active" | "pending" = "pending"; // default
 
     // Super admin invites admin → create new tenant
     if (invitedByRole === "super_admin" && role === "admin") {
@@ -32,9 +24,10 @@ export async function POST(req: Request) {
       const { error: tenantError } = await supabase
         .from("tenants")
         .insert([{ id: newTenantId, name: `${email.split("@")[0]}'s Tenant` }]);
-
       if (tenantError) throw tenantError;
+
       targetTenantId = newTenantId;
+      status = "active"; // admin invited by super_admin is immediately active
     }
 
     // Admins cannot invite admins
@@ -52,23 +45,31 @@ export async function POST(req: Request) {
       );
     }
 
-    // Add tenant member with permission
-    const { error: insertError } = await supabase
-      .from("tenant_members")
-      .insert([
-        {
-          tenant_id: targetTenantId,
-          user_id: user.id,
-          role,
-         
-        },
-      ]);
+    // Invite user via Supabase (creates user if needed and sends email)
+    const { data: invitedUser, error: inviteError } =
+      await supabase.auth.admin.inviteUserByEmail(email, {
+        redirectTo: "http://localhost:3000/set-password", // ✅ send them to set-password page
+      });
+
+    if (inviteError) throw inviteError;
+
+    // Add tenant member
+    const { error: insertError } = await supabase.from("tenant_members").insert([
+      {
+        tenant_id: targetTenantId,
+        user_id: invitedUser?.user?.id || null, // may be null until user accepts
+        role,
+        email,
+        status, // active for admins, pending for normal users
+       
+      },
+    ]);
 
     if (insertError) throw insertError;
 
     return NextResponse.json({
       success: true,
-      message: `User ${email} invited to tenant ${targetTenantId} as ${role} with ${permission || "view"} permission`,
+      message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${role} with ${status} status.`,
     });
   } catch (error: unknown) {
     console.error("Invite error:", error);

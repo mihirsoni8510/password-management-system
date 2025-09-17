@@ -34,7 +34,7 @@ export default function InviteUserModal({
       email,
       role,
       permission,
-      invitedByRole: "super_admin", 
+      invitedByRole: "super_admin", // TODO: pass actual current user role dynamically
     };
 
     if (tenantId && role === "user") {
@@ -100,7 +100,7 @@ export default function InviteUserModal({
             <option value="user">User</option>
           </select>
 
-          {/* Show permission as text, not dropdown */}
+          {/* Show permission as text */}
           <div className="border p-2 rounded bg-gray-50">
             <span className="font-medium capitalize">{permission}</span>
           </div>
@@ -118,3 +118,4 @@ export default function InviteUserModal({
     </Dialog>
   );
 }
+
