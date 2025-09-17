@@ -70,9 +70,9 @@ import { createClient } from "@/utils/supabase/server";
 
 export async function GET(
   request: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
-  const { id: projectId } = await context.params; // ✅ await params
+  const { id: projectId } = await context.params; 
   const supabase = await createClient({ useServiceRole: true });
 
   if (!projectId) {
