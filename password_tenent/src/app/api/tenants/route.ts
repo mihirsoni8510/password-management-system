@@ -95,6 +95,10 @@ export async function POST(req: Request) {
       const { data: invitedUser, error: inviteError } =
         await supabase.auth.admin.inviteUserByEmail(adminEmail, {
           redirectTo: "http://localhost:3000/set-password",
+           data: {
+              tenant_id: tenant.id,
+              role: "admin",
+            }
         });
 
       if (inviteError) console.error("Invite failed:", inviteError);
@@ -112,43 +116,28 @@ export async function POST(req: Request) {
         const { error: resendError } =
           await supabase.auth.admin.inviteUserByEmail(adminEmail, {
             redirectTo: "http://localhost:3000/set-password",
+            data: {
+              tenant_id: tenant.id,
+              role: "admin",
+            }
           });
         if (resendError) console.error("Resend invite failed:", resendError);
       }
     }
 
     // 3️⃣ Upsert tenant member
-
-  //  const{ data ,error } = await supabase
-  //  .from("tenant_members").upsert(
-  //     [
-  //       {
-  //         tenant_id: tenant.id,
-  //         user_id: adminUser?.id || null, // NULL if not created yet
-  //         role: "admin",
-  //         status: adminUser ? "active" : "pending",
-  //         email: adminEmail.toLowerCase(), // ✅ Always store email
-  //       },
-  //     ],
-  //     { onConflict: "tenant_id,email" } // conflict check includes email
-  //   );
-  const { data: memberData, error: memberError } = await supabase
-  .from("tenant_members")
-  .upsert(
-    [
-      {
-        tenant_id: tenant.id,
-        user_id: adminUser?.id || null, // NULL if not created yet
-        role: "admin",
-        status: adminUser ? "active" : "pending",
-        email: adminEmail.toLowerCase(), // ✅ Always store email
-      },
-    ],
-  );
-  console.log(memberError,'memberErrormemberError')
-console.log(memberData,'memberDatamemberData')
+    const { data: memberData, error: memberError } = await supabase
+      .from("tenant_members")
+      .upsert([
+        {
+          tenant_id: tenant.id,
+          user_id: adminUser?.id || null, // NULL if not created yet
+          role: "admin",
+          status: adminUser ? "active" : "pending",
+          email: adminEmail.toLowerCase(), 
+        },
+      ]);
   }
-
 
   return NextResponse.json(tenant);
 }

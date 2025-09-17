@@ -220,16 +220,6 @@ export default function GrantPermissionModal({
                       <>
                         <Button
                           size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditing(p.id);
-                            setEditPermission(p.permission);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
                           variant="destructive"
                           onClick={() => handleDelete(p.id)}
                         >
