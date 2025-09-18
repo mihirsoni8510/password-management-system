@@ -52,7 +52,6 @@ export default function AdminDashboard() {
       } else if (roles.includes("admin")) {
         role = "admin";
       }
-    
 
       if (memberError || role !== "super_admin") {
         router.push("/dashboard");
@@ -64,7 +63,15 @@ export default function AdminDashboard() {
       try {
         const res = await fetch("/api/tenants");
         if (!res.ok) throw new Error("Failed to load tenants");
-        const tenantsData: Tenant[] = await res.json();
+        let tenantsData: Tenant[] = await res.json();
+
+        // 🔹 Pin super_admin tenants at top
+        tenantsData = tenantsData.sort((a, b) => {
+          if (a.role === "super_admin" && b.role !== "super_admin") return -1;
+          if (b.role === "super_admin" && a.role !== "super_admin") return 1;
+          return a.name.localeCompare(b.name);
+        });
+
         setTenants(tenantsData);
       } catch (err) {
         console.error("Error loading tenants", err);
@@ -89,6 +96,13 @@ export default function AdminDashboard() {
 
   async function handleDeleteTenant(id: string) {
     if (!canManageTenants) return;
+
+    const tenantToDelete = tenants.find((t) => t.id === id);
+    if (tenantToDelete?.role === "super_admin") {
+      alert("❌ Super Admin tenant cannot be deleted.");
+      return;
+    }
+
     if (!confirm("Are you sure you want to delete this tenant?")) return;
 
     try {
@@ -161,7 +175,7 @@ export default function AdminDashboard() {
                 setOpenTenantModal(true);
               }}
             >
-              Create New Tenant
+              Create New Workspace
             </Button>
           </>
         )}
@@ -182,7 +196,6 @@ export default function AdminDashboard() {
         onSaved={handleProjectSaved}
       />
 
-
       <div className="space-y-3">
         {tenants.length === 0 ? (
           <p className="text-muted-foreground">No tenants found</p>
@@ -197,11 +210,16 @@ export default function AdminDashboard() {
                       onClick={() => router.push(`/dashboard/${t.id}`)}
                     >
                       {t.name}
+                      {t.role === "super_admin" && (
+                        <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
+                          SUPER ADMIN
+                        </span>
+                      )}
                     </a>
                   </CardTitle>
 
                   <div className="flex space-x-2">
-                    {canManageTenants && (
+                    {canManageTenants && t.role !== "super_admin" && (
                       <>
                         <Button
                           size="sm"

@@ -26,25 +26,33 @@ export async function getUserAndRole(supabase: SupabaseClient) {
 
   if (!user) return { user: null, role: null };
 
-  const { data: member } = await supabase
+  const { data: members, error } = await supabase
     .from("tenant_members")
     .select("role")
-    .eq("user_id", user.id)
-    .single();
+    .eq("user_id", user.id);
 
-  const role = member?.role?.toLowerCase() || null;
+  if (error || !members) return { user, role: null };
+
+  // If user has multiple roles, prefer super_admin
+  const role =
+    members
+      .find((m) => m.role.toLowerCase() === "super_admin")
+      ?.role?.toLowerCase() ||
+    members[0]?.role?.toLowerCase() ||
+    null;
+
   return { user, role };
 }
 
-// Authorization middleware
 export async function authorizeUser() {
   const supabase = await createSupabaseClient();
-  const { user, role } = await getUserAndRole(supabase);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!user || (role !== "super_admin" && role !== "admin")) {
-    return { authorized: false, supabase };
-  }
-  return { authorized: true, supabase };
+  if (!user) return { authorized: false, supabase };
+
+  return { authorized: true, supabase }; // trust RLS to enforce role checks
 }
 
 // ✅ GET all projects
@@ -69,7 +77,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "Forbidden post" }, { status: 403 });
   }
 
   const { tenant_id, name, start_date, client_name } = await request.json();

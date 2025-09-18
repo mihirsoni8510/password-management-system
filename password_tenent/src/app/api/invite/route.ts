@@ -30,13 +30,13 @@ export async function POST(req: Request) {
       status = "active"; // admin invited by super_admin is immediately active
     }
 
-    // Admins cannot invite admins
-    if (invitedByRole === "admin" && role === "admin") {
-      return NextResponse.json(
-        { error: "Admins cannot invite other admins" },
-        { status: 403 }
-      );
-    }
+    // // Admins cannot invite admins
+    // if (invitedByRole === "admin" && role === "admin") {
+    //   return NextResponse.json(
+    //     { error: "Admins cannot invite other admins" },
+    //     { status: 403 }
+    //   );
+    // }
 
     if (!targetTenantId) {
       return NextResponse.json(
