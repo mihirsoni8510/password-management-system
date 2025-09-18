@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { Copy, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function ProjectDetails() {
@@ -38,6 +38,12 @@ export default function ProjectDetails() {
 
   // NEW: permission modal state
   const [permissionCred, setPermissionCred] = useState<Credential | null>(null);
+
+  // NEW: Delete confirmation modal state
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteProjectName, setDeleteProjectName] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Fetch current user role
   useEffect(() => {
@@ -123,8 +129,31 @@ export default function ProjectDetails() {
     if (id && role !== null) fetchCredentials();
   }, [id, role]);
 
+  function openDeleteModal() {
+    setDeleteModalOpen(true);
+    setDeleteProjectName("");
+    setDeleteConfirmText("");
+  }
+
+  function closeDeleteModal() {
+    setDeleteModalOpen(false);
+    setDeleteProjectName("");
+    setDeleteConfirmText("");
+    setDeleteLoading(false);
+  }
+
   async function handleDeleteProject() {
-    if (!confirm("Are you sure you want to delete this project?")) return;
+    if (!project) return;
+
+    // Check if both confirmations are correct
+    if (
+      deleteProjectName !== project.name ||
+      deleteConfirmText !== "delete my project"
+    ) {
+      return;
+    }
+
+    setDeleteLoading(true);
 
     const res = await fetch(`/api/projects/${id}`, {
       method: "DELETE",
@@ -135,6 +164,7 @@ export default function ProjectDetails() {
       router.push("/admin");
     } else {
       alert("Failed to delete project");
+      setDeleteLoading(false);
     }
   }
 
@@ -159,6 +189,11 @@ export default function ProjectDetails() {
   if (loading) return <p className="p-6">Loading...</p>;
   if (!project) return <p className="p-6">Project not found</p>;
 
+  const isDeleteEnabled =
+    project &&
+    deleteProjectName === project.name &&
+    deleteConfirmText === "delete my project";
+
   return (
     <div className="p-6 space-y-6">
       {/* Project Info */}
@@ -169,7 +204,7 @@ export default function ProjectDetails() {
         {(role === "admin" || role === "super_admin") && (
           <>
             <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
-            <Button variant="destructive" onClick={handleDeleteProject}>
+            <Button variant="destructive" onClick={openDeleteModal}>
               Delete Project
             </Button>
           </>
@@ -183,6 +218,73 @@ export default function ProjectDetails() {
         tenantId={project.tenant_id}
         onSaved={(updated) => setProject(updated)}
       />
+
+      {/* Delete Confirmation Modal */}
+      {deleteModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="p-6 w-[500px] max-w-[90vw]">
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Delete Project
+                </h2>
+                <p className="text-gray-600 mt-2">
+                  This will permanently delete the project and related resources
+                  like Deployments, Domains and Environment Variables.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    To confirm, type &quot;{project?.name}&quot;
+                  </label>
+                  <input
+                    type="text"
+                    value={deleteProjectName}
+                    onChange={(e) => setDeleteProjectName(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    placeholder=""
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    To confirm, type &quot;delete my project&quot;
+                  </label>
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    placeholder=""
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-3 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={closeDeleteModal}
+                  disabled={deleteLoading}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={handleDeleteProject}
+                  disabled={!isDeleteEnabled || deleteLoading}
+                  className={`${
+                    !isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
+                  }`}
+                >
+                  {deleteLoading ? "Deleting..." : "Delete Project"}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* Project Metadata */}
       <div className="mt-4 border p-3 rounded">
