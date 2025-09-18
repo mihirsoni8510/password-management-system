@@ -151,14 +151,6 @@ export default function GrantPermissionModal({
           
         </select>
 
-        <Button
-          variant="outline"
-          onClick={onCancel ? onCancel : () => setSelectedUserId("")}
-          disabled={loading}
-        >
-          Cancel
-        </Button>
-
         <Button onClick={handleGrant} disabled={loading}>
           {loading ? "Granting..." : "Grant"}
         </Button>

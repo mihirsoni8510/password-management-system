@@ -16,7 +16,7 @@ interface Tenant {
 }
 
 export default function DashboardItemPage() {
-  const { id } = useParams();
+  const { id, } = useParams();
   const router = useRouter();
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);
@@ -103,12 +103,6 @@ export default function DashboardItemPage() {
         <p>
           <span className="font-semibold">Name:</span> {item.name}
         </p>
-        {"description" in item && item.description && (
-          <p>
-            <span className="font-semibold">Description:</span>{" "}
-            {item.description}
-          </p>
-        )}
       </div>
 
       {/* Projects under tenant */}
@@ -126,15 +120,20 @@ export default function DashboardItemPage() {
               <p className="text-gray-500">No projects found.</p>
             ) : (
               projects.map((p: Project) => (
-                <Card key={p.id} className="bg-gray-50">
-                  <CardHeader>
-                    <CardTitle
-                      className="cursor-pointer text-blue-600 hover:underline"
-                      onClick={() => router.push(`/projects/${p.id}`)}
-                    >
-                      {p.name}
+                <Card key={p.id} className="w-full bg-gray-50">
+                  <CardHeader className="flex justify-between items-center">
+                    <CardTitle>
+                      <a
+                        className="text-blue-600 underline cursor-pointer"
+                        onClick={() =>
+                          router.push(`/dashboard/${item.id}/projects/${p.id}`)
+                        }
+                      >
+                        {p.name}
+                      </a>
                     </CardTitle>
                   </CardHeader>
+
                   <CardContent className="space-y-1">
                     {p.client_name && (
                       <p>

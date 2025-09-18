@@ -1,19 +1,28 @@
+
+
+
+
+
 // "use client";
+
 // import Link from "next/link";
-// import { Button } from "@/components/ui/button";
 // import { supabase } from "../lib/supabase";
 // import { useEffect, useState } from "react";
-// import { User } from "@supabase/supabase-js";
 // import { useRouter, usePathname } from "next/navigation";
+// import { User } from "@supabase/supabase-js";
 
 // export default function Navbar() {
 //   const router = useRouter();
 //   const pathname = usePathname();
+//   console.log(pathname,'path')
 //   const [user, setUser] = useState<User | null>(null);
-//   const [role, setRole] = useState<string | null>(null);
+//   const [tenantId, setTenantId] = useState<string | null>(null);
+//   const [projectId, setProjectId] = useState<string | null>(null);
+//   // ADD THIS STATE: This should be updated when SuperAdmin selects a tenant
+//   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
 
 //   useEffect(() => {
-//     async function getUserAndRole() {
+//     async function fetchUserAndTenant() {
 //       const {
 //         data: { user },
 //       } = await supabase.auth.getUser();
@@ -22,120 +31,97 @@
 //       if (user) {
 //         const { data, error } = await supabase
 //           .from("tenant_members")
-//           .select("role")
+//           .select("tenant_id")
 //           .eq("user_id", user.id);
 
-//         if (error) {
-//           console.error("Error fetching tenant roles:", error);
-//           setRole(null);
-//           return;
+//         if (!error && data && data.length > 0) {
+//           setTenantId(data[0].tenant_id);
 //         }
 
-//         if (data && Array.isArray(data)) {
-//           if (data.some((m) => m.role === "super_admin")) {
-//             setRole("super_admin");
-//           } else if (data.some((m) => m.role === "admin")) {
-//             setRole("admin");
-//           } else if (data.length > 0) {
-//             setRole(data[0].role);
-//           } else {
-//             setRole(null);
-//           }
-//         } else {
-//           setRole(null);
+//         const pathParts = pathname.split("/");
+//         const projIndex = pathParts.indexOf("projects");
+//         if (projIndex !== -1 && pathParts[projIndex + 1]) {
+//           setProjectId(pathParts[projIndex + 1]);
 //         }
 //       }
+//       // Optionally, update selectedTenantId from localStorage/context on load
+//       // setSelectedTenantId(localStorage.getItem("selectedTenantId")); // Example
 //     }
 
-//     getUserAndRole();
+//     fetchUserAndTenant();
 
 //     const { data: listener } = supabase.auth.onAuthStateChange(
 //       (_event, session) => {
-//         const currentUser = session?.user ?? null;
-//         setUser(currentUser);
-
-//         if (currentUser) {
-//           supabase
-//             .from("tenant_members")
-//             .select("role")
-//             .eq("user_id", currentUser.id)
-//             .then(({ data }) => {
-//               if (data && Array.isArray(data)) {
-//                 if (data.some((m) => m.role === "super_admin")) {
-//                   setRole("super_admin");
-//                 } else if (data.some((m) => m.role === "admin")) {
-//                   setRole("admin");
-//                 } else if (data.length > 0) {
-//                   setRole(data[0].role);
-//                 } else {
-//                   setRole(null);
-//                 }
-//               } else {
-//                 setRole(null);
-//               }
-//             });
-//         } else {
-//           setRole(null);
-//         }
+//         setUser(session?.user ?? null);
 //       }
 //     );
 
 //     return () => listener.subscription.unsubscribe();
-//   }, []);
+//   }, [pathname]);
 
-//   // remove Home button logic completely
-//   const showSettingsButton =
-//     (role === "admin" || role === "super_admin") &&
-//     (pathname.startsWith("/dashboard") ||
-//       pathname.startsWith("/superadmin") ||
-//       pathname.startsWith("/projects/"));
+//   const linkClasses = (path: string) =>
+//     `hover:text-blue-400 transition ${
+//       pathname.startsWith(path) ? "text-blue-400 font-semibold" : ""
+//     }`;
 
 //   return (
 //     <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
 //       <Link href="/" className="text-lg font-bold">
 //         Password System
 //       </Link>
-//       <div className="flex items-center gap-4">
+
+//       <div className="flex items-center gap-6">
 //         {user ? (
-//           <>
-//             {/* Super Admin → show Projects button, Others → show Dashboard button */}
-//             {role === "super_admin" ? (
-//               pathname !== "/projects" && (
-//                 <Link href="/admin">
-//                   <Button variant="outline" className="text-black border-black">
-//                     Projects
-//                   </Button>
-//                 </Link>
-//               )
-//             ) : (
-//               pathname !== "/dashboard" && (
-//                 <Link href="/dashboard">
-//                   <Button variant="outline" className="text-black border-black">
-//                     Dashboard
-//                   </Button>
-//                 </Link>
-//               )
-//             )}
-//             {showSettingsButton && (
-//               <Link href="/settings">
-//                 <Button variant="outline" className="text-black border-white">
-//                   Settings
-//                 </Button>
-//               </Link>
-//             )}
-//             <Button
-//               variant="destructive"
+//           pathname === "/superadmin" ? (
+//             <button
+//               className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
 //               onClick={async () => {
 //                 await supabase.auth.signOut();
 //                 router.push("/login");
 //               }}
 //             >
 //               Logout
-//             </Button>
-//           </>
+//             </button>
+//           ) : (
+//             <>
+//               {/* Use selectedTenantId for dashboard navigation */}
+//               <Link
+//                 href={
+//                   selectedTenantId
+//                     ? `/dashboard/${selectedTenantId}`
+//                     : "/dashboard"
+//                 }
+//                 className={linkClasses("/dashboard")}
+//               >
+//                 Dashboard
+//               </Link>
+
+//               <Link href="/superadmin" className={linkClasses("/superadmin")}>
+//                 SuperAdmin
+//               </Link>
+              
+//               {tenantId && (
+//                 <Link
+//                   href={`/dashboard/${tenantId}/settings`}
+//                   className={linkClasses(`/dashboard/${tenantId}/settings`)}
+//                 >
+//                   Settings
+//                 </Link>
+//               )}
+//               <button
+//                 className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+//                 onClick={async () => {
+//                   await supabase.auth.signOut();
+//                   router.push("/login");
+//                 }}
+//               >
+//                 Logout
+//               </button>
+//             </>
+//           )
 //         ) : (
-//           <Link href="/login">
-//             <Button variant="default">Login</Button>
+//           <Link href="/login" className={linkClasses("/login")}>
+//             Login
 //           </Link>
 //         )}
 //       </div>
@@ -148,17 +134,23 @@
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
 import { useEffect, useState } from "react";
-import { User } from "@supabase/supabase-js";
 import { useRouter, usePathname } from "next/navigation";
+import { User } from "@supabase/supabase-js";
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
+  console.log(pathname, "path");
   const [user, setUser] = useState<User | null>(null);
+  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
+
+  // ✅ role state
   const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
-    async function getUserAndRole() {
+    async function fetchUserAndTenant() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -167,76 +159,36 @@ export default function Navbar() {
       if (user) {
         const { data, error } = await supabase
           .from("tenant_members")
-          .select("role")
+          .select("tenant_id, role") // ✅ fetch role too
           .eq("user_id", user.id);
 
-        if (error) {
-          console.error("Error fetching tenant roles:", error);
-          setRole(null);
-          return;
+        if (!error && data && data.length > 0) {
+          setTenantId(data[0].tenant_id);
+          setRole(data[0].role); // ✅ store role
         }
 
-        if (data && Array.isArray(data)) {
-          if (data.some((m) => m.role === "super_admin")) {
-            setRole("super_admin");
-          } else if (data.some((m) => m.role === "admin")) {
-            setRole("admin");
-          } else if (data.length > 0) {
-            setRole(data[0].role);
-          } else {
-            setRole(null);
-          }
-        } else {
-          setRole(null);
+        const pathParts = pathname.split("/");
+        const projIndex = pathParts.indexOf("projects");
+        if (projIndex !== -1 && pathParts[projIndex + 1]) {
+          setProjectId(pathParts[projIndex + 1]);
         }
       }
     }
 
-    getUserAndRole();
+    fetchUserAndTenant();
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        const currentUser = session?.user ?? null;
-        setUser(currentUser);
-
-        if (currentUser) {
-          supabase
-            .from("tenant_members")
-            .select("role")
-            .eq("user_id", currentUser.id)
-            .then(({ data }) => {
-              if (data && Array.isArray(data)) {
-                if (data.some((m) => m.role === "super_admin")) {
-                  setRole("super_admin");
-                } else if (data.some((m) => m.role === "admin")) {
-                  setRole("admin");
-                } else if (data.length > 0) {
-                  setRole(data[0].role);
-                } else {
-                  setRole(null);
-                }
-              } else {
-                setRole(null);
-              }
-            });
-        } else {
-          setRole(null);
-        }
+        setUser(session?.user ?? null);
       }
     );
 
     return () => listener.subscription.unsubscribe();
-  }, []);
-
-  const showSettingsLink =
-    (role === "admin" || role === "super_admin") &&
-    (pathname.startsWith("/dashboard") ||
-      pathname.startsWith("/superadmin") ||
-      pathname.startsWith("/projects/"));
+  }, [pathname]);
 
   const linkClasses = (path: string) =>
     `hover:text-blue-400 transition ${
-      pathname === path ? "text-blue-400 font-semibold" : ""
+      pathname.startsWith(path) ? "text-blue-400 font-semibold" : ""
     }`;
 
   return (
@@ -247,34 +199,7 @@ export default function Navbar() {
 
       <div className="flex items-center gap-6">
         {user ? (
-          <>
-            {/* Dashboard for non-super admins */}
-            {role !== "super_admin" && (
-              <Link href="/dashboard" className={linkClasses("/dashboard")}>
-                Dashboard
-              </Link>
-            )}
-
-            {/* Admin link only for super_admin */}
-            {role === "super_admin" && (
-              <Link href="/superadmin" className={linkClasses("/admin")}>
-                SuperAdmin
-              </Link>
-            )}
-
-            {/* ✅ Projects link for both admins and super_admins */}
-            {(role === "admin" || role === "super_admin") && (
-              <Link href="/projects" className={linkClasses("/projects")}>
-                Projects
-              </Link>
-            )}
-
-            {showSettingsLink && (
-              <Link href="/settings" className={linkClasses("/settings")}>
-                Settings
-              </Link>
-            )}
-
+          pathname === "/superadmin" ? (
             <button
               className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
               onClick={async () => {
@@ -284,7 +209,77 @@ export default function Navbar() {
             >
               Logout
             </button>
-          </>
+          ) : (
+            <>
+              {/* ✅ Admin sees Dashboard + Settings */}
+              {role === "admin" && (
+                <>
+                  <Link
+                    href={
+                      selectedTenantId
+                        ? `/dashboard/${selectedTenantId}`
+                        : "/dashboard"
+                    }
+                    className={linkClasses("/dashboard")}
+                  >
+                    Dashboard
+                  </Link>
+                  {tenantId && (
+                    <Link
+                      href={`/dashboard/${tenantId}/settings`}
+                      className={linkClasses(
+                        `/dashboard/${tenantId}/settings`
+                      )}
+                    >
+                      Settings
+                    </Link>
+                  )}
+                </>
+              )}
+
+              {/* ✅ Super Admin sees Dashboard + Settings + SuperAdmin */}
+              {role === "super_admin" && (
+                <>
+                  <Link
+                    href={
+                      selectedTenantId
+                        ? `/dashboard/${selectedTenantId}`
+                        : "/dashboard"
+                    }
+                    className={linkClasses("/dashboard")}
+                  >
+                    Dashboard
+                  </Link>
+                  {tenantId && (
+                    <Link
+                      href={`/dashboard/${tenantId}/settings`}
+                      className={linkClasses(
+                        `/dashboard/${tenantId}/settings`
+                      )}
+                    >
+                      Settings
+                    </Link>
+                  )}
+                  <Link
+                    href="/superadmin"
+                    className={linkClasses("/superadmin")}
+                  >
+                    SuperAdmin
+                  </Link>
+                </>
+              )}
+
+              <button
+                className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  router.push("/login");
+                }}
+              >
+                Logout
+              </button>
+            </>
+          )
         ) : (
           <Link href="/login" className={linkClasses("/login")}>
             Login

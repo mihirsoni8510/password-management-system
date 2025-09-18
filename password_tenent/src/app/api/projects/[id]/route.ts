@@ -52,22 +52,23 @@ export async function authorizeUser() {
 
   if (!user) return { authorized: false, supabase };
 
-  return { authorized: true, supabase }; // trust RLS to enforce role checks
+  return { authorized: true, supabase };
 }
 
 // GET project details
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   const supabase = await createSupabaseClient();
-  const { user, role } = await getUserAndRole(supabase);
+  const { user } = await getUserAndRole(supabase);
 
   if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { id } = await params;
+  // ✅ Await params
+  const { id } = await context.params;
 
   const { data, error } = await supabase
     .from("projects")
@@ -105,17 +106,16 @@ export async function POST(req: Request) {
   return NextResponse.json(project);
 }
 
-// PATCH update project
 export async function PATCH(
   req: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { name, start_date, client_name } = await req.json();
-  const { id } = await params;
+  const { id } = await context.params; // ✅ await here
 
   const { data, error } = await supabase
     .from("projects")
@@ -132,17 +132,16 @@ export async function PATCH(
   return NextResponse.json(data);
 }
 
-// DELETE project
 export async function DELETE(
   req: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   const { authorized, supabase } = await authorizeUser();
   if (!authorized) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { id } = await params;
+  const { id } = await context.params; // ✅ await here
 
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) {
