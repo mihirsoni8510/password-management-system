@@ -30,7 +30,7 @@ export default function SettingsPage() {
         return;
       }
 
-      // ✅ check membership of this tenant (not just any tenant)
+      // ✅ check membership of this tenant
       const { data: membership, error: memberError } = await supabase
         .from("tenant_members")
         .select("role")
@@ -55,21 +55,32 @@ export default function SettingsPage() {
         return;
       }
 
-      // ✅ fetch permissions
+      // ✅ fetch permissions for these users
       const memberIds = members.map((m) => m.user_id);
       const { data: permissions } = await supabase
         .from("credential_permissions")
         .select("user_id, permission")
         .in("user_id", memberIds);
 
-        console.log(permissions,'datadata')
+      console.log(permissions, "datadata");
+
+      // ✅ map users + permissions
       const mapped = members.map((m) => {
         const userPerms =
           permissions?.filter((p) => p.user_id === m.user_id) || [];
+
+        // collect permission names
+        const perms = userPerms.map((p) => p.permission);
+
+        // ✅ default permission for Admins
+        if (m.role.toLowerCase() === "admin" && perms.length === 0) {
+          perms.push("manage");
+        }
+
         return {
           user_id: m.user_id,
           role: m.role,
-          permission: userPerms.map((p) => p.permission).join(", "),
+          permission: perms.join(", "),
           email: m.email || "Unknown",
         };
       });
@@ -89,6 +100,7 @@ export default function SettingsPage() {
       <div className="flex gap-4 mb-6">
         <Button onClick={() => setIsModalOpen(true)}>Invite User</Button>
       </div>
+
       {/* Users Table */}
       <div className="overflow-x-auto">
         <table className="w-full border border-gray-200 rounded">
@@ -117,7 +129,7 @@ export default function SettingsPage() {
       <InviteUserModal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        tenantId={id as string} 
+        tenantId={id as string}
       />
     </div>
   );

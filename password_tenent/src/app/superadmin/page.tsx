@@ -61,7 +61,7 @@ export default function AdminDashboard() {
       setUserRole(role);
 
       try {
-        const res = await fetch("/api/tenants");
+        const res = await fetch("/api/tenants/GET");
         if (!res.ok) throw new Error("Failed to load tenants");
         let tenantsData: Tenant[] = await res.json();
 

@@ -88,67 +88,67 @@ export async function GET(
   });
 }
 
-// ✅ PATCH tenant by id
-export async function PATCH(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  const supabase = await createClient();
-  const { id } = await context.params;
+// // ✅ PATCH tenant by id
+// export async function PATCH(
+//   req: NextRequest,
+//   context: { params: Promise<{ id: string }> }
+// ) {
+//   const supabase = await createClient();
+//   const { id } = await context.params;
 
-  if (!id) {
-    return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
-  }
+//   if (!id) {
+//     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
+//   }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+//   const {
+//     data: { user },
+//     error: authError,
+//   } = await supabase.auth.getUser();
 
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+//   if (authError || !user) {
+//     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+//   }
 
-  const { name, metadata } = await req.json();
+//   const { name, metadata } = await req.json();
 
-  const { data: memberData, error: memberError } = await supabase
-    .from("tenant_members")
-    .select("role")
-    .eq("tenant_id", id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+//   const { data: memberData, error: memberError } = await supabase
+//     .from("tenant_members")
+//     .select("role")
+//     .eq("tenant_id", id)
+//     .eq("user_id", user.id)
+//     .maybeSingle();
 
-  let member = memberData;
+//   let member = memberData;
 
-  if (memberError) {
-    return NextResponse.json({ error: "Access denied" }, { status: 403 });
-  }
+//   if (memberError) {
+//     return NextResponse.json({ error: "Access denied" }, { status: 403 });
+//   }
 
-  if (!member) {
-    const superAdmin = await isSuperAdmin(supabase, user.id);
-    if (!superAdmin) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
-    }
-    member = { role: "super_admin" };
-  }
+//   if (!member) {
+//     const superAdmin = await isSuperAdmin(supabase, user.id);
+//     if (!superAdmin) {
+//       return NextResponse.json({ error: "Access denied" }, { status: 403 });
+//     }
+//     member = { role: "super_admin" };
+//   }
 
-  if (!["super_admin", "admin"].includes(member.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+//   if (!["super_admin", "admin"].includes(member.role)) {
+//     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+//   }
 
-  const { data, error } = await supabase
-    .from("tenants")
-    .update({ name, metadata })
-    .eq("id", id)
-    .select()
-    .single();
+//   const { data, error } = await supabase
+//     .from("tenants")
+//     .update({ name, metadata })
+//     .eq("id", id)
+//     .select()
+//     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+//   if (error) {
+//     return NextResponse.json({ error: error.message }, { status: 500 });
+//   }
 
-  return NextResponse.json(data);
-}
+//   return NextResponse.json(data);
+// }
 
 // ✅ DELETE tenant by id
 export async function DELETE(

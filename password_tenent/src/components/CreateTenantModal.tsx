@@ -45,7 +45,7 @@ export default function CreateTenantModal({
 
     try {
       const method = tenant?.id ? "PATCH" : "POST";
-      const url = tenant?.id ? `/api/tenants/${tenant.id}` : "/api/tenants";
+      const url = tenant?.id ? `/api/tenants/${tenant.id}/PATCH` : "/api/tenants/POST";
 
       const res = await fetch(url, {
         method,
