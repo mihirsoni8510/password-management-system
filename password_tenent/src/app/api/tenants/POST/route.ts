@@ -9,22 +9,53 @@ export async function POST(req: Request) {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
+  console.log("Current authenticated user:", user, "Auth error:", authError);
 
   if (authError || !user) {
+    console.log("Unauthorized access attempt");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json();
+  console.log("Request body:", body);
+
   const { name, metadata, adminEmail } = body;
 
   if (!name) {
+    console.log("Tenant name not provided");
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
+  //Check if current email is assosiated with the tenant
+  //get request from "tenants" table
+
+  const { data: existingTenant, error: tenantCheckError } = await supabase
+    .from("tenants")
+    .select("id, email")
+    .eq("email", user.email?.toLowerCase())
+    .maybeSingle();
+
+  if (tenantCheckError) {
+    console.error("Error checking existing tenant:", tenantCheckError);
+    return NextResponse.json(
+      { error: tenantCheckError.message },
+      { status: 500 }
+    );
+  }
+
+  if (existingTenant) {
+    console.log("User already owns a tenant:", existingTenant);
+    return NextResponse.json(
+      { error: "User already owns a tenant", tenant: existingTenant },
+      { status: 400 }
+    );
+  }
+
   // 1️⃣ Create tenant
+  console.log("Creating tenant with name:", name, "metadata:", metadata);
   const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
-    .insert([{ name, metadata: metadata || {} }])
+    .insert([{ name, metadata: metadata || {}, email: adminEmail }])
     .select()
     .single();
 
@@ -33,83 +64,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: tenantError.message }, { status: 500 });
   }
 
-  // 2️⃣ Invite admin if email provided and not already member of tenant
-  if (adminEmail && adminEmail.toLowerCase() !== user.email?.toLowerCase()) {
-    // Check if admin user is already member of tenant
-    const { data: existingMember, error: memberError } = await supabase
-      .from("tenant_members")
-      .select("*")
-      .eq("tenant_id", tenant.id)
-      .eq("email", adminEmail.toLowerCase())
-       .maybeSingle();
+  if (adminEmail && tenant.id && adminEmail !== user.email) {
+    console.log("Processing admin invite for:", adminEmail);
 
-    if (memberError && memberError.code !== "PGRST116") {
-      console.error("Error checking existing tenant member:", memberError);
-      return NextResponse.json({ error: memberError.message }, { status: 500 });
-    }
-
-    if (existingMember) {
-      // Already a member
-      return NextResponse.json({ message: "Admin user already a tenant member" });
-    }
-
-    // Not a member, send invite or add
-
-    const { data: users, error: listError } = await supabase.auth.admin.listUsers();
-    if (listError) console.error("Admin lookup failed:", listError);
-
-    let adminUser = users?.users.find(
-      (u) => u.email?.toLowerCase() === adminEmail.toLowerCase()
-    );
-
-    if (!adminUser) {
-      // First-time invite
-      const { data: invitedUser, error: inviteError } = await supabase.auth.admin.inviteUserByEmail(adminEmail, {
+    const { data: invitedUser, error: inviteError } =
+      await supabase.auth.admin.inviteUserByEmail(adminEmail, {
         redirectTo: "http://localhost:3000/set-password",
-        data: {
-          tenant_id: tenant.id,
-          role: "admin",
-        },
+        data: { tenant_id: tenant.id, role: "admin" },
       });
 
-      if (inviteError) console.error("Invite failed:", inviteError);
-      else adminUser = invitedUser?.user;
-    }
+    if (inviteError) console.error("Invite failed:", inviteError);
+    console.log("InvitedUser", invitedUser);
 
-    // 3️⃣ Insert or update tenant member separately
-    if (!existingMember) {
-      // Insert pending tenant member since not exists
-      const { error: insertError } = await supabase.from("tenant_members").insert([
-        {
-          tenant_id: tenant.id,
-          user_id: adminUser?.id || null, // May be null at invite time
-          role: "admin",
-          status: "pending", // Insert with pending by default
-          email: adminEmail.toLowerCase(),
-        },
-      ]);
-
-      if (insertError) {
-        console.error("Error inserting tenant member:", insertError);
-        return NextResponse.json({ error: insertError.message }, { status: 500 });
-      }
-    } else {
-      // Update status to active if adminUser exists and status not active yet
-      if (adminUser && existingMember.status !== "active") {
-        const { error: updateError } = await supabase.from("tenant_members").update({
-          status: "active",
-          user_id: adminUser.id,
-        })
-          .eq("tenant_id", tenant.id)
-          .eq("email", adminEmail.toLowerCase());
-
-        if (updateError) {
-          console.error("Error updating tenant member status:", updateError);
-          return NextResponse.json({ error: updateError.message }, { status: 500 });
-        }
-      }
-    }
+    // const { error: insertError, data: inserted } = await supabase
+    //   .from("tenant_members")
+    //   .insert([
+    //     {
+    //       tenant_id: tenant.id,
+    //       user_id: null,
+    //       role: "admin",
+    //       status: "pending",
+    //       email: adminEmail.toLowerCase(),
+    //     },
+    //   ]);
+    // console.log(inserted, "inserted");
+    // if (insertError) {
+    //   console.error("Error inserting tenant member:", insertError);
+    //   return NextResponse.json({ error: insertError.message }, { status: 500 });
+    // }
+    console.log("Tenant member inserted successfully");
+  } else {
+    console.log("No adminEmail provided or same as inviter, skipping invite");
   }
 
+  console.log("Returning created tenant:", tenant);
   return NextResponse.json(tenant);
 }

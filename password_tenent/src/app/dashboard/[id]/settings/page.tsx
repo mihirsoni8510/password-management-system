@@ -65,25 +65,25 @@ export default function SettingsPage() {
       console.log(permissions, "datadata");
 
       // ✅ map users + permissions
-      const mapped = members.map((m) => {
-        const userPerms =
-          permissions?.filter((p) => p.user_id === m.user_id) || [];
+      const mapped = members
+        .filter((m) => m.email) // remove rows without email
+        .map((m) => {
+          const userPerms =
+            permissions?.filter((p) => p.user_id === m.user_id) || [];
 
-        // collect permission names
-        const perms = userPerms.map((p) => p.permission);
+          const perms = userPerms.map((p) => p.permission);
 
-        // ✅ default permission for Admins
-        if (m.role.toLowerCase() === "admin" && perms.length === 0) {
-          perms.push("manage");
-        }
+          if (m.role.toLowerCase() === "admin" && perms.length === 0) {
+            perms.push("manage");
+          }
 
-        return {
-          user_id: m.user_id,
-          role: m.role,
-          permission: perms.join(", "),
-          email: m.email || "Unknown",
-        };
-      });
+          return {
+            user_id: m.user_id,
+            role: m.role,
+            permission: perms.join(", "),
+            email: m.email,
+          };
+        });
 
       setUsers(mapped);
       setLoading(false);
@@ -116,9 +116,7 @@ export default function SettingsPage() {
               <tr key={u.user_id}>
                 <td className="p-2 border">{u.email}</td>
                 <td className="p-2 border capitalize">{u.role}</td>
-                <td className="p-2 border capitalize">
-                  {u.permission || "—"}
-                </td>
+                <td className="p-2 border capitalize">{u.permission || "—"}</td>
               </tr>
             ))}
           </tbody>

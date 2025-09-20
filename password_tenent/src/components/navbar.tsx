@@ -98,9 +98,11 @@ export default function Navbar() {
                   </Link>
                   {selectedTenantId && (
                     <Link
-                      href={`/dashboard/${selectedTenantId}/settings`}
+                      href={`/dashboard/${
+                        selectedTenantId || tenantId
+                      }/settings`}
                       className={linkClasses(
-                        `/dashboard/${selectedTenantId}/settings`
+                        `/dashboard/${selectedTenantId || tenantId}/settings`
                       )}
                     >
                       Settings
