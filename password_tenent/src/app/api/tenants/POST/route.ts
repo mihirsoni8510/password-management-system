@@ -76,22 +76,24 @@ export async function POST(req: Request) {
     if (inviteError) console.error("Invite failed:", inviteError);
     console.log("InvitedUser", invitedUser);
 
-    // const { error: insertError, data: inserted } = await supabase
-    //   .from("tenant_members")
-    //   .insert([
-    //     {
-    //       tenant_id: tenant.id,
-    //       user_id: null,
-    //       role: "admin",
-    //       status: "pending",
-    //       email: adminEmail.toLowerCase(),
-    //     },
-    //   ]);
-    // console.log(inserted, "inserted");
-    // if (insertError) {
-    //   console.error("Error inserting tenant member:", insertError);
-    //   return NextResponse.json({ error: insertError.message }, { status: 500 });
-    // }
+    const {
+      error: insertError,
+      data: inserted,
+    } = await supabase.from("tenant_members").insert([
+      {
+        tenant_id: tenant.id,
+        user_id: null,
+        role: "admin",
+        status: "pending",
+        email: adminEmail.toLowerCase(),
+      },
+    ]);
+
+   
+    if (insertError) {
+      console.error("Error inserting tenant member:", insertError);
+      return NextResponse.json({ error: insertError.message }, { status: 500 });
+    }
     console.log("Tenant member inserted successfully");
   } else {
     console.log("No adminEmail provided or same as inviter, skipping invite");
