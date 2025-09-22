@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   //Check if current email is assosiated with the tenant
   //get request from "tenants" table
 
-  const { data: existingTenant, error: tenantCheckError } = await supabase
+  const { error: tenantCheckError } = await supabase
     .from("tenants")
     .select("id, email")
     .eq("email", user.email?.toLowerCase())
@@ -40,14 +40,6 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: tenantCheckError.message },
       { status: 500 }
-    );
-  }
-
-  if (existingTenant) {
-    console.log("User already owns a tenant:", existingTenant);
-    return NextResponse.json(
-      { error: "User already owns a tenant", tenant: existingTenant },
-      { status: 400 }
     );
   }
 
@@ -76,20 +68,18 @@ export async function POST(req: Request) {
     if (inviteError) console.error("Invite failed:", inviteError);
     console.log("InvitedUser", invitedUser);
 
-    const {
-      error: insertError,
-      data: inserted,
-    } = await supabase.from("tenant_members").insert([
-      {
-        tenant_id: tenant.id,
-        user_id: null,
-        role: "admin",
-        status: "pending",
-        email: adminEmail.toLowerCase(),
-      },
-    ]);
+    const { error: insertError } = await supabase
+      .from("tenant_members")
+      .insert([
+        {
+          tenant_id: tenant.id,
+          user_id: null,
+          role: "admin",
+          status: "pending",
+          email: adminEmail.toLowerCase(),
+        },
+      ]);
 
-   
     if (insertError) {
       console.error("Error inserting tenant member:", insertError);
       return NextResponse.json({ error: insertError.message }, { status: 500 });
