@@ -21,14 +21,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
-  // 🔑 Build app URL safely
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    (process.env.VERCEL_URL
-      ? `https://${process.env.NEXT_PUBLIC_APP_URL}`
-      : "http://localhost:3000");
+  // 🔑 Use only NEXT_PUBLIC_APP_URL
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) {
+    throw new Error(
+      "App URL not defined. Please set NEXT_PUBLIC_APP_URL in your environment."
+    );
+  }
 
-  //Check if current email is assosiated with the tenant
+  // Check if current email is associated with the tenant
   const { error: tenantCheckError } = await supabase
     .from("tenants")
     .select("id, email")

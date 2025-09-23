@@ -145,17 +145,17 @@
 //     );
 //   }
 // }
-
-
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { randomUUID } from "crypto";
 
 function getAppUrl() {
-  return (
-    process.env.NEXT_PUBLIC_APP_URL ||
-    (process.env.NEXT_PUBLIC_APP_URL ? `https://${process.env.NEXT_PUBLIC_APP_URL}` : "http://localhost:3000")
-  );
+  if (!process.env.NEXT_PUBLIC_APP_URL) {
+    throw new Error(
+      "App URL not defined. Please set NEXT_PUBLIC_APP_URL in your environment."
+    );
+  }
+  return process.env.NEXT_PUBLIC_APP_URL;
 }
 
 export async function POST(req: Request) {
@@ -236,7 +236,7 @@ export async function POST(req: Request) {
       permission = role === "admin" ? "manage" : "view";
     }
 
-    // ✅ Use safe app URL
+    // ✅ Use only NEXT_PUBLIC_APP_URL
     const appUrl = getAppUrl();
 
     // Invite user via Supabase
