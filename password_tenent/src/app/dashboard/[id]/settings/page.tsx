@@ -62,7 +62,7 @@ export default function SettingsPage() {
         .select("user_id, permission")
         .in("user_id", memberIds);
 
-      console.log(permissions, "datadata");
+  
 
       // ✅ map users + permissions
       const mapped = members

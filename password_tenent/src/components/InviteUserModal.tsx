@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { InvitePayload, InviteUserModalProps } from "@/types/types";
+import { supabase } from "@/lib/supabase";
 
 export default function InviteUserModal({
   open,
@@ -30,11 +31,21 @@ export default function InviteUserModal({
   }, [role]);
 
   async function inviteUser(email: string, role: string, tenantId?: string) {
+    // ✅ Get current logged-in user directly from Supabase
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !user) {
+      throw new Error("You must be logged in to invite users.");
+    }
+
     const payload: InvitePayload = {
       email,
       role,
       permission,
-      invitedByRole: "super_admin",
+      invitedById: user.id, // ✅ send user_id instead of role
     };
 
     if (tenantId && role === "user") {

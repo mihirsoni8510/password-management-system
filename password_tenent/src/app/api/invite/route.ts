@@ -1,89 +1,3 @@
-// import { NextResponse } from "next/server";
-// import { createClient } from "@/utils/supabase/server";
-// import { randomUUID } from "crypto";
-
-// export async function POST(req: Request) {
-//   const supabase = await createClient({ useServiceRole: true });
-
-//   try {
-//     const { email, role, invitedByRole, tenantId } = await req.json();
-
-//     if (!email || !role || !invitedByRole) {
-//       return NextResponse.json(
-//         { error: "Email, role and invitedByRole are required" },
-//         { status: 400 }
-//       );
-//     }
-
-//     let targetTenantId = tenantId;
-//     let status: "active" | "pending" = "pending"; // default
-
-//     // Super admin invites admin → create new tenant
-//     if (invitedByRole === "super_admin" && role === "admin") {
-//       const newTenantId = randomUUID();
-//       const { error: tenantError } = await supabase
-//         .from("tenants")
-//         .insert([{ id: newTenantId, name: `${email.split("@")[0]}'s Tenant` }]);
-
-//       if (tenantError) throw tenantError;
-
-//       targetTenantId = newTenantId;
-//       status = "active"; // admin invited by super_admin is immediately active
-//     }
-
-//     // Admin invites admin → use current tenant (do NOT create a new tenant)
-//     if (invitedByRole === "admin" && role === "admin") {
-//       if (!tenantId) {
-//         return NextResponse.json(
-//           { error: "TenantId is required when admin invites admin" },
-//           { status: 400 }
-//         );
-//       }
-//       targetTenantId = tenantId;
-//       status = "active"; // new admin becomes active immediately
-//     }
-
-//     if (!targetTenantId) {
-//       return NextResponse.json(
-//         { error: "TenantId is required for this invitation" },
-//         { status: 400 }
-//       );
-//     }
-
-//     // Invite user via Supabase (creates user if needed and sends email)
-//     const { data: invitedUser, error: inviteError } =
-//       await supabase.auth.admin.inviteUserByEmail(email, {
-//         redirectTo: "http://localhost:3000/set-password", // ✅ send them to set-password page
-//       });
-
-//     if (inviteError) throw inviteError;
-
-//     // Add tenant member
-//     const { error: insertError } = await supabase.from("tenant_members").insert([
-//       {
-//         tenant_id: targetTenantId,
-//         user_id: invitedUser?.user?.id || null, // may be null until user accepts
-//         role,
-//         email,
-//         status,
-//       },
-//     ]);
-
-//     if (insertError) throw insertError;
-
-//     return NextResponse.json({
-//       success: true,
-//       message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${role} with ${status} status.`,
-//     });
-//   } catch (error: unknown) {
-//     console.error("Invite error:", error);
-//     return NextResponse.json(
-//       { error: error instanceof Error ? error.message : "Something went wrong" },
-//       { status: 500 }
-//     );
-//   }
-// }
-
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { randomUUID } from "crypto";
@@ -92,22 +6,37 @@ export async function POST(req: Request) {
   const supabase = await createClient({ useServiceRole: true });
 
   try {
-    const { email, role, invitedByRole, tenantId } = await req.json();
+    const { email, role, tenantId, invitedById } = await req.json();
 
-    if (!email || !role || !invitedByRole) {
+    if (!email || !role || !invitedById) {
       return NextResponse.json(
-        { error: "Email, role and invitedByRole are required" },
+        { error: "Email, role and invitedById are required" },
         { status: 400 }
       );
     }
 
-    let targetTenantId = tenantId;
-    let status: "active" | "pending" = "pending"; // default status
-    let actualRole = role; // This will allow us to override only for certain conditions
+    // ✅ Get inviter role directly from DB
+    const { data: inviterMember, error: inviterError } = await supabase
+      .from("tenant_members")
+      .select("role, tenant_id")
+      .eq("user_id", invitedById)
+      .single();
 
-    // Super admin invites admin → create a new tenant
+    if (inviterError || !inviterMember) {
+      return NextResponse.json(
+        { error: "Inviter not found or invalid" },
+        { status: 400 }
+      );
+    }
+
+    const invitedByRole = inviterMember.role;
+    let targetTenantId = tenantId;
+    let status: "active" | "pending" = "pending";
+    let actualRole: "admin" | "user" = role as "admin" | "user";
+    let permission: "view" | "manage" = "view";
+
+    // 🟢 Super admin invites admin → create new tenant + manage permission
     if (invitedByRole === "super_admin" && role === "admin") {
-      // create new tenant for invited admin
       const newTenantId = randomUUID();
       const { error: tenantError } = await supabase
         .from("tenants")
@@ -115,32 +44,37 @@ export async function POST(req: Request) {
       if (tenantError) throw tenantError;
       targetTenantId = newTenantId;
       status = "active";
+      permission = "manage";
     }
 
-    // Admin invites admin → use current tenant (do NOT create a new tenant, assign only view permission)
-    if (invitedByRole === "admin" && role === "admin") {
-      if (!tenantId) {
+    // 🟢 Admin invites admin → same tenant, force "view"
+    else if (invitedByRole === "admin" && role === "admin") {
+      targetTenantId = inviterMember.tenant_id;
+      status = "active";
+      actualRole = "user"; // still admin role
+      permission = "view"; // but only view permission
+    }
+
+    // 🟢 Admin invites user → same tenant, "view"
+    else if (invitedByRole === "admin" && role === "user") {
+      targetTenantId = inviterMember.tenant_id;
+      status = "active";
+      actualRole = "user";
+      permission = "view";
+    }
+
+    // 🟢 Other cases → tenantId must exist
+    else {
+      if (!targetTenantId) {
         return NextResponse.json(
-          { error: "TenantId is required when admin invites admin" },
+          { error: "TenantId is required for this invitation" },
           { status: 400 }
         );
       }
-      targetTenantId = tenantId;
-      status = "active"; // new admin is immediately active
-
-      // Assign view-only permission instead of admin
-      actualRole = "view"; // Change this label as per your app's policy for view-only users
+      permission = role === "admin" ? "manage" : "view";
     }
 
-    // For other roles, tenantId must be provided
-    if (!targetTenantId) {
-      return NextResponse.json(
-        { error: "TenantId is required for this invitation" },
-        { status: 400 }
-      );
-    }
-
-    // Invite user via Supabase (creates user if needed and sends email)
+    // Invite user via Supabase
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(email, {
         redirectTo: "http://localhost:3000/set-password",
@@ -148,13 +82,15 @@ export async function POST(req: Request) {
 
     if (inviteError) throw inviteError;
 
-    // Add tenant member
+    const userId = invitedUser?.user?.id || null;
+
+    // ✅ Step 1: Add tenant member
     const { error: insertError } = await supabase
       .from("tenant_members")
       .insert([
         {
           tenant_id: targetTenantId,
-          user_id: invitedUser?.user?.id || null, // null until user accepts
+          user_id: userId,
           role: actualRole,
           email,
           status,
@@ -163,9 +99,34 @@ export async function POST(req: Request) {
 
     if (insertError) throw insertError;
 
+    // ✅ Step 2: Fetch all credentials of this tenant
+    const { data: credentials, error: credError } = await supabase
+      .from("credentials")
+      .select("id")
+      .eq("project_id", targetTenantId);
+
+    if (credError) throw credError;
+
+    // ✅ Step 3: Add credential permissions (default view)
+    if (credentials && credentials.length > 0 && userId) {
+      const permissionsData = credentials.map((cred) => ({
+        id: randomUUID(),
+        credential_id: cred.id,
+        user_id: userId,
+        permission,
+        granted_at: new Date().toISOString(),
+      }));
+
+      const { error: permError } = await supabase
+        .from("credential_permissions")
+        .insert(permissionsData);
+
+      if (permError) throw permError;
+    }
+
     return NextResponse.json({
       success: true,
-      message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${status} status.`,
+      message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${permission} permission and ${status} status.`,
     });
   } catch (error: unknown) {
     console.error("Invite error:", error);

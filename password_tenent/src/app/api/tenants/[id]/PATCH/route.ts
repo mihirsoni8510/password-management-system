@@ -30,7 +30,7 @@ export async function PATCH(
       .update({ user_id, status: "active" })
       .eq("email", email.toLowerCase())
       .eq("tenant_id", id)
-  
+
       .select()
       .maybeSingle();
     console.log(data, "datatatatat");
@@ -51,7 +51,7 @@ export async function PATCH(
 
   // Case 2: Handle tenant update (name + metadata)
   const supabase = await createClient();
-  const { id } =await   params;
+  const { id } = await params;
 
   if (!id) {
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });

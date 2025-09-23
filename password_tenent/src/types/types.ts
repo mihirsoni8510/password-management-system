@@ -65,7 +65,7 @@ export  type InvitePayload = {
     email: string;
     role: string;
     permission: string;
-    invitedByRole: string;
+    invitedById: string;
     tenantId?: string;
   };
 
