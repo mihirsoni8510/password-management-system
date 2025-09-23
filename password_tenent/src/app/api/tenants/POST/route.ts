@@ -15,16 +15,20 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json();
-
   const { name, metadata, adminEmail } = body;
 
   if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
-  //Check if current email is assosiated with the tenant
-  //get request from "tenants" table
+  // 🔑 Build app URL safely
+  const appUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_URL
+      ? `https://${process.env.NEXT_PUBLIC_APP_URL}`
+      : "http://localhost:3000");
 
+  //Check if current email is assosiated with the tenant
   const { error: tenantCheckError } = await supabase
     .from("tenants")
     .select("id, email")
@@ -40,7 +44,6 @@ export async function POST(req: Request) {
   }
 
   // 1️⃣ Create tenant
-
   const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
     .insert([{ name, metadata: metadata || {}, email: adminEmail }])
@@ -52,10 +55,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: tenantError.message }, { status: 500 });
   }
 
+  // 2️⃣ Invite admin if email is different
   if (adminEmail && tenant.id && adminEmail !== user.email) {
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(adminEmail, {
-        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/set-password`,
+        redirectTo: `${appUrl}/set-password`,
         data: { tenant_id: tenant.id, role: "admin" },
       });
 
