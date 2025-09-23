@@ -9,20 +9,16 @@ export async function POST(req: Request) {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
-  console.log("Current authenticated user:", user, "Auth error:", authError);
 
   if (authError || !user) {
-    console.log("Unauthorized access attempt");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json();
-  console.log("Request body:", body);
 
   const { name, metadata, adminEmail } = body;
 
   if (!name) {
-    console.log("Tenant name not provided");
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
 
@@ -44,7 +40,7 @@ export async function POST(req: Request) {
   }
 
   // 1️⃣ Create tenant
-  console.log("Creating tenant with name:", name, "metadata:", metadata);
+
   const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
     .insert([{ name, metadata: metadata || {}, email: adminEmail }])
@@ -57,16 +53,13 @@ export async function POST(req: Request) {
   }
 
   if (adminEmail && tenant.id && adminEmail !== user.email) {
-    console.log("Processing admin invite for:", adminEmail);
-
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(adminEmail, {
-        redirectTo: "http://localhost:3000/set-password",
+        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/set-password`,
         data: { tenant_id: tenant.id, role: "admin" },
       });
 
     if (inviteError) console.error("Invite failed:", inviteError);
-    console.log("InvitedUser", invitedUser);
 
     const { error: insertError } = await supabase
       .from("tenant_members")
@@ -84,11 +77,9 @@ export async function POST(req: Request) {
       console.error("Error inserting tenant member:", insertError);
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
-    console.log("Tenant member inserted successfully");
   } else {
     console.log("No adminEmail provided or same as inviter, skipping invite");
   }
 
-  console.log("Returning created tenant:", tenant);
   return NextResponse.json(tenant);
 }

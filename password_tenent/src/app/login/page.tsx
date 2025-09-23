@@ -24,7 +24,7 @@ export default function LoginPage() {
       .select("tenant_id, role")
       .eq("email", email.toLowerCase())
       .maybeSingle();
-    console.log(tenantRow, "tenantRow");
+
     if (tenantError || !tenantRow) {
       alert("Tenant not found for this email.");
       return;

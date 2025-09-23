@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "crypto";
 
 async function isSuperAdmin(supabase: SupabaseClient, userId: string) {
   const { data, error } = await supabase
@@ -15,44 +16,71 @@ async function isSuperAdmin(supabase: SupabaseClient, userId: string) {
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> } // No await here
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const body = await req.json();
+  const supabase = await createClient({ useServiceRole: true });
+  const { id } = await params;
 
   // Case 1: Handle pending member activation (email + user_id present)
   if (body.email && body.user_id) {
-    const supabase = await createClient({ useServiceRole: true });
     const { email, user_id } = body;
-    const { id } = await params; // Await the params promise to get the id
 
-    const { data, error } = await supabase
+    // 1️⃣ Update tenant_members: assign user_id + set status active
+    const { data: updatedMember, error: updateError } = await supabase
       .from("tenant_members")
       .update({ user_id, status: "active" })
       .eq("email", email.toLowerCase())
       .eq("tenant_id", id)
-
       .select()
       .maybeSingle();
-    console.log(data, "datatatatat");
-    if (error) {
-      console.error("Error updating tenant_member:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+
+    if (updateError) {
+      console.error("Error updating tenant_member:", updateError);
+      return NextResponse.json({ error: updateError.message }, { status: 500 });
     }
 
-    if (!data) {
+    if (!updatedMember) {
       return NextResponse.json(
         { error: "No pending invitation found" },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({ success: true, updated: data });
+    // 2️⃣ Assign credential permissions for this user
+    const { data: credentials, error: credError } = await supabase
+      .from("credentials")
+      .select("id")
+      .eq("project_id", id);
+
+    if (credError) {
+      console.error("Error fetching credentials:", credError);
+      return NextResponse.json({ error: credError.message }, { status: 500 });
+    }
+
+    if (credentials && credentials.length > 0) {
+      const permissionsData = credentials.map((cred) => ({
+        id: randomUUID(),
+        credential_id: cred.id,
+        user_id,
+        permission: "view", // default permission
+        granted_at: new Date().toISOString(),
+      }));
+
+      const { error: permError } = await supabase
+        .from("credential_permissions")
+        .insert(permissionsData);
+
+      if (permError) {
+        console.error("Error inserting credential permissions:", permError);
+        return NextResponse.json({ error: permError.message }, { status: 500 });
+      }
+    }
+
+    return NextResponse.json({ success: true, updated: updatedMember });
   }
 
   // Case 2: Handle tenant update (name + metadata)
-  const supabase = await createClient();
-  const { id } = await params;
-
   if (!id) {
     return NextResponse.json({ error: "Tenant ID required" }, { status: 400 });
   }
@@ -106,3 +134,4 @@ export async function PATCH(
 
   return NextResponse.json(data);
 }
+

@@ -35,8 +35,7 @@ export default function SettingsPage() {
         .from("tenant_members")
         .select("role")
         .eq("tenant_id", id)
-        .eq("user_id", user.id)
-        .single();
+        .eq("user_id", user.id);
 
       if (memberError || !membership) {
         router.push("/dashboard"); // no access
@@ -61,8 +60,6 @@ export default function SettingsPage() {
         .from("credential_permissions")
         .select("user_id, permission")
         .in("user_id", memberIds);
-
-  
 
       // ✅ map users + permissions
       const mapped = members

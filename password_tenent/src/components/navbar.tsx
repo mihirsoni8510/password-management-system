@@ -29,7 +29,7 @@ export default function Navbar() {
           .from("tenant_members")
           .select("tenant_id, role") // ✅ fetch role too
           .eq("user_id", user.id);
-
+          
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
           setRole(data[0].role); // ✅ store role
