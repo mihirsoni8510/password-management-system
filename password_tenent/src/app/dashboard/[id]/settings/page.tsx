@@ -13,7 +13,7 @@ interface TenantUser {
 }
 
 export default function SettingsPage() {
-  const { id } = useParams(); // 👈 tenantId comes from URL
+  const { id } = useParams(); // tenantId from URL
   const router = useRouter();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -25,24 +25,34 @@ export default function SettingsPage() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
+
       if (!user) {
         router.push("/login");
         return;
       }
 
-      // ✅ check membership of this tenant
+      // Check membership of this tenant
       const { data: membership, error: memberError } = await supabase
         .from("tenant_members")
         .select("role")
         .eq("tenant_id", id)
         .eq("user_id", user.id);
 
-      if (memberError || !membership) {
-        router.push("/dashboard"); // no access
-        return;
+      if (memberError || !membership || membership.length === 0) {
+        // Check if user has super_admin role in any tenant
+        const { data: superAdminMembership, error: superAdminError } = await supabase
+          .from("tenant_members")
+          .select("role")
+          .eq("user_id", user.id)
+          .eq("role", "super_admin");
+
+        if (superAdminError || !superAdminMembership || superAdminMembership.length === 0) {
+          router.push("/dashboard"); // no access if not super_admin
+          return;
+        }
       }
 
-      // ✅ fetch all members of this tenant (including email)
+      // Fetch all members of this tenant (including email)
       const { data: members, error: membersError } = await supabase
         .from("tenant_members")
         .select("user_id, role, email")
@@ -54,20 +64,18 @@ export default function SettingsPage() {
         return;
       }
 
-      // ✅ fetch permissions for these users
+      // Fetch permissions for these users
       const memberIds = members.map((m) => m.user_id);
       const { data: permissions } = await supabase
         .from("credential_permissions")
         .select("user_id, permission")
         .in("user_id", memberIds);
 
-      // ✅ map users + permissions
+      // Map users + permissions
       const mapped = members
         .filter((m) => m.email) // remove rows without email
         .map((m) => {
-          const userPerms =
-            permissions?.filter((p) => p.user_id === m.user_id) || [];
-
+          const userPerms = permissions?.filter((p) => p.user_id === m.user_id) || [];
           const perms = userPerms.map((p) => p.permission);
 
           if (m.role.toLowerCase() === "admin" && perms.length === 0) {
@@ -121,11 +129,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Invite User Modal */}
-      <InviteUserModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        tenantId={id as string}
-      />
+      <InviteUserModal open={isModalOpen} onClose={() => setIsModalOpen(false)} tenantId={id as string} />
     </div>
   );
 }
