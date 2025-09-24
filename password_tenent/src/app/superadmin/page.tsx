@@ -35,7 +35,9 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     async function checkUserRoleAndLoad() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
         router.push("/login");
         return;
@@ -95,7 +97,7 @@ export default function AdminDashboard() {
 
   function openDeleteModal(tenant: Tenant) {
     if (!canManageTenants) return;
-    
+
     if (tenant.role === "super_admin") {
       toast.error("Cannot delete Super Admin", {
         description: "Super Admin tenants cannot be deleted.",
@@ -121,14 +123,19 @@ export default function AdminDashboard() {
     if (!deletingTenant || !canManageTenants) return;
 
     // Check if both confirmations are correct
-    if (deleteTenantName !== deletingTenant.name || deleteConfirmText !== "delete my tenant") {
+    if (
+      deleteTenantName !== deletingTenant.name ||
+      deleteConfirmText !== "delete my tenant"
+    ) {
       return;
     }
 
     setDeleteLoading(true);
 
     try {
-      const res = await fetch(`/api/tenants/${deletingTenant.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/tenants/${deletingTenant.id}`, {
+        method: "DELETE",
+      });
       if (!res.ok) throw new Error("Failed to delete tenant");
 
       setTenants((prev) => prev.filter((t) => t.id !== deletingTenant.id));
@@ -181,7 +188,10 @@ export default function AdminDashboard() {
     setOpenProjectModal(false);
   }
 
-  const isDeleteEnabled = deletingTenant && deleteTenantName === deletingTenant.name && deleteConfirmText === "delete my tenant";
+  const isDeleteEnabled =
+    deletingTenant &&
+    deleteTenantName === deletingTenant.name &&
+    deleteConfirmText === "delete my tenant";
 
   return (
     <div className="p-6 space-y-6">
@@ -229,10 +239,13 @@ export default function AdminDashboard() {
           <Card className="p-6 w-[500px] max-w-[90vw]">
             <div className="space-y-4">
               <div>
-                <h2 className="text-xl font-semibold text-gray-900">Delete Tenant</h2>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Delete Tenant
+                </h2>
                 <p className="text-gray-600 mt-2">
-                  This will permanently delete the tenant &quot;{deletingTenant.name}&quot; and all related 
-                  resources including projects, credentials, and user associations.
+                  This will permanently delete the tenant &quot;
+                  {deletingTenant.name}&quot; and all related resources
+                  including projects, credentials, and user associations.
                 </p>
               </div>
 
@@ -276,7 +289,9 @@ export default function AdminDashboard() {
                   variant="destructive"
                   onClick={handleDeleteTenant}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${!isDeleteEnabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`${
+                    !isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
+                  }`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Tenant"}
                 </Button>

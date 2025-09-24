@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 function getTokensFromHash() {
   if (typeof window === "undefined") return {};
-  const hash = window.location.hash; // e.g. "#access_token=ey...&refresh_token=xyz"
+  const hash = window.location.hash; 
   const params = new URLSearchParams(hash.replace("#", ""));
   return {
     access_token: params.get("access_token"),
@@ -15,7 +15,7 @@ function getTokensFromHash() {
 
 export default function SetPasswordPage() {
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(true); // start as true during auth check
+  const [loading, setLoading] = useState(true); 
   const [tokenValid, setTokenValid] = useState(false);
   const router = useRouter();
 
@@ -41,30 +41,57 @@ export default function SetPasswordPage() {
     authenticate();
   }, []);
 
+  // async function handleSetPassword() {
+  //   if (!password) return alert("Enter a password");
+  //   setLoading(true);
+
+  //   const { data, error } = await supabase.auth.updateUser({ password });
+  //   if (!error && data?.user) {
+  //     await supabase
+  //       .from("tenant_members")
+  //       .update({
+  //         status: "active",
+  //         user_id: data.user.id,
+  //       })
+  //       .eq("email", data.user.email?.toLowerCase());
+
+  //     alert("Password set successfully!");
+  //     router.push("/login");
+  //   } else {
+  //     alert(error?.message);
+  //   }
+  //   setLoading(false);
+  // }
+
   async function handleSetPassword() {
-    if (!password) return alert("Enter a password");
-    setLoading(true);
+  if (!password) return alert("Enter a password");
+  setLoading(true);
 
-    const { data, error } = await supabase.auth.updateUser({ password });
-    if (!error && data?.user) {
-      await supabase
-        .from("tenant_members")
-        .update({
-          status: "active",
-          user_id: data.user.id,
-        })
-        .eq("email", data.user.email?.toLowerCase());
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (!error && data?.user) {
+    await supabase
+      .from("tenant_members")
+      .update({
+        status: "active",
+        user_id: data.user.id,
+      })
+      .eq("email", data.user.email?.toLowerCase());
 
-      alert("Password set successfully!");
-      router.push("/login");
-    } else {
-      alert(error?.message);
-    }
-    setLoading(false);
+    alert("Password set successfully!");
+
+    // 🔑 log them out so they must log in fresh
+    await supabase.auth.signOut();
+
+    router.push("/login");
+  } else {
+    alert(error?.message);
   }
+  setLoading(false);
+}
+
 
   if (loading) {
-    return <div>Loading...</div>; // simple loading state
+    return <div>Loading...</div>; 
   }
 
   if (!tokenValid) {
