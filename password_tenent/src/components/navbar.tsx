@@ -11,25 +11,34 @@ const displayNames = {
   dashboard: "Dashboard",
   settings: "Settings",
   projects: "Projects",
-  superadmin: "SuperAdmin"
+  superadmin: "SuperAdmin",
 };
 
-function Breadcrumb() {
+function Breadcrumb({
+  tenantId,
+  selectedTenantId,
+}: {
+  tenantId: string | null;
+  selectedTenantId: string | null;
+}) {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
 
-  // Hide breadcrumb for auth/invite pages just like Navbar
+  // Hide breadcrumb for auth/invite/superadmin
   if (
     pathname.startsWith("/set-password") ||
-    pathname.startsWith("/invite")
-  ) return null;
+    pathname.startsWith("/invite") ||
+    pathname.startsWith("/superadmin")
+  )
+    return null;
 
   const filtered: string[] = [];
   segments.forEach((x, i) => {
     if (
       (segments[0] === "dashboard" && i === 1 && segments.length > 1) ||
       (segments[0] === "projects" && i === 1 && segments.length > 1)
-    ) return;
+    )
+      return;
     if (x in displayNames) filtered.push(x);
   });
 
@@ -39,11 +48,20 @@ function Breadcrumb() {
     <nav className="text-xl text-black-300 mb-2">
       {filtered.map((seg, idx) => {
         const key = seg as keyof typeof displayNames;
+
+        // build default path
+        let href = "/" + filtered.slice(0, idx + 1).join(">");
+
+        // special case: dashboard should point to tenant dashboard
+        if (seg === "dashboard") {
+          href = `/dashboard/${selectedTenantId || tenantId}`;
+        }
+
         return (
           <span key={seg}>
             {idx !== 0 && <span className="mx-1">/</span>}
             {idx < filtered.length - 1 ? (
-              <Link href={"/" + filtered.slice(0, idx + 1).join(">")} className="hover:underline">
+              <Link href={href} className="hover:underline">
                 {displayNames[key]}
               </Link>
             ) : (
@@ -151,7 +169,9 @@ export default function Navbar() {
               <>
                 {role === "admin" && (
                   <>
-                    <Link href="/dashboard">
+                    <Link
+                      href={`/dashboard/${selectedTenantId || tenantId}`}
+                    >
                       Dashboard
                     </Link>
                     {(selectedTenantId || tenantId) && (
@@ -182,9 +202,7 @@ export default function Navbar() {
                         Settings
                       </Link>
                     )}
-                    <Link href="/superadmin">
-                      SuperAdmin
-                    </Link>
+                    <Link href="/superadmin">SuperAdmin</Link>
                   </>
                 )}
 
@@ -200,13 +218,11 @@ export default function Navbar() {
               </>
             )
           ) : (
-            <Link href="/login">
-              Login
-            </Link>
+            <Link href="/login">Login</Link>
           )}
         </div>
       </nav>
-      <Breadcrumb />
+      <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
     </>
   );
 }

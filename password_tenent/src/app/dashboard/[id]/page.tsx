@@ -89,11 +89,6 @@ export default function DashboardItemPage() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Back Button */}
-      <Button variant="outline" onClick={() => router.back()}>
-        ← Back
-      </Button>
-
       <h1 className="text-2xl font-bold">
         {type === "tenant" ? "Tenant" : "Project"} Details
       </h1>

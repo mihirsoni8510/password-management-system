@@ -1,6 +1,59 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import { verifyAdminOrSuperAdmin } from "@/lib/role-checker";
+
+export async function verifyAdminOrSuperAdmin(
+  userId: string,
+  credentialId: string
+): Promise<boolean> {
+  const supabase = await  createClient({ useServiceRole: true });
+
+  // Check if user is super_admin globally
+  const { data: superAdminData, error: superAdminError } = await supabase
+    .from("super_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .single();
+
+  if (superAdminError) {
+    console.error("Error checking super_admin:", superAdminError);
+    return false;
+  }
+  if (superAdminData) {
+    return true;
+  }
+
+  // If not super_admin, check tenant membership with role admin or super_admin
+  // First, get the tenant_id for the given credentialId
+  const projectRes = await supabase
+    .from("projects")
+    .select("tenant_id")
+    .eq("id", credentialId)
+    .limit(1)
+    .single();
+
+  const tenantIds = projectRes.data ? [projectRes.data.tenant_id] : [];
+
+  const { data, error } = await supabase
+    .from("tenant_members")
+    .select("role")
+    .eq("user_id", userId)
+    .in("tenant_id", tenantIds);
+
+  if (error) {
+    console.error("Error checking tenant member role:", error);
+    return false;
+  }
+
+  if (data && data.length > 0) {
+    // Check if role includes admin or super_admin
+    const hasAdminRole = data.some(
+      (tm) => tm.role === "admin" || tm.role === "super_admin"
+    );
+    return hasAdminRole;
+  }
+
+  return false;
+}
 
 export async function PATCH(
   req: Request,
