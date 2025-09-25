@@ -5,33 +5,55 @@ export async function verifyAdminOrSuperAdmin(
   userId: string,
   credentialId: string
 ): Promise<boolean> {
-  const supabase = await  createClient({ useServiceRole: true });
+  const supabase = await createClient({ useServiceRole: true });
 
   // Check if user is super_admin globally
   const { data: superAdminData, error: superAdminError } = await supabase
     .from("super_admins")
     .select("user_id")
     .eq("user_id", userId)
-    .single();
+    .maybeSingle();
 
   if (superAdminError) {
     console.error("Error checking super_admin:", superAdminError);
     return false;
   }
-  if (superAdminData) {
-    return true;
+
+  // Fetch credential to get its project
+  const credentialRes = await supabase
+    .from("credentials")
+    .select("project_id")
+    .eq("id", credentialId)
+    .maybeSingle();
+
+  if (credentialRes.error) {
+    console.error("Error fetching credential:", credentialRes.error);
+    return false;
+  }
+  if (!credentialRes.data) {
+    console.log("No credential found for credentialId:", credentialId);
+    return false;
   }
 
-  // If not super_admin, check tenant membership with role admin or super_admin
-  // First, get the tenant_id for the given credentialId
+  const projectId = credentialRes.data.project_id;
+
+  // Fetch project to get tenant_id
   const projectRes = await supabase
     .from("projects")
     .select("tenant_id")
-    .eq("id", credentialId)
-    .limit(1)
-    .single();
+    .eq("id", projectId)
+    .maybeSingle();
 
-  const tenantIds = projectRes.data ? [projectRes.data.tenant_id] : [];
+  if (projectRes.error) {
+    console.error("Error fetching project:", projectRes.error);
+    return false;
+  }
+  if (!projectRes.data) {
+    console.log("No project found for projectId:", projectId);
+    return false;
+  }
+
+  const tenantIds = [projectRes.data.tenant_id];
 
   const { data, error } = await supabase
     .from("tenant_members")
@@ -45,10 +67,10 @@ export async function verifyAdminOrSuperAdmin(
   }
 
   if (data && data.length > 0) {
-    // Check if role includes admin or super_admin
     const hasAdminRole = data.some(
       (tm) => tm.role === "admin" || tm.role === "super_admin"
     );
+    console.log("Has admin role:", hasAdminRole);
     return hasAdminRole;
   }
 
@@ -57,17 +79,27 @@ export async function verifyAdminOrSuperAdmin(
 
 export async function PATCH(
   req: Request,
-  context: { params: Promise<{ id: string; credentialid: string; permissionid: string }> }
+  context: {
+    params: Promise<{ id: string; credentialid: string; permissionid: string }>;
+  }
 ) {
-  const { id: project_id, credentialid: credential_id, permissionid } = await context.params;
+  const {
+    id: project_id,
+    credentialid: credential_id,
+    permissionid,
+  } = await context.params;
   const actor_id = req.headers.get("x-user-id");
 
   if (!actor_id) {
-    return NextResponse.json({ error: "Missing x-user-id header" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Missing x-user-id header" },
+      { status: 401 }
+    );
   }
 
   const hasRole = await verifyAdminOrSuperAdmin(actor_id, credential_id);
   if (!hasRole) {
+    console.log("User does not have permission for PATCH");
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -85,7 +117,7 @@ export async function PATCH(
     .update({ permission })
     .eq("id", permissionid)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) {
     console.error("Supabase update error:", error);
@@ -97,17 +129,27 @@ export async function PATCH(
 
 export async function DELETE(
   req: Request,
-  context: { params: Promise<{ id: string; credentialid: string; permissionid: string }> }
+  context: {
+    params: Promise<{ id: string; credentialid: string; permissionid: string }>;
+  }
 ) {
-  const { id: project_id, credentialid: credential_id, permissionid } = await context.params;
+  const {
+    id: project_id,
+    credentialid: credential_id,
+    permissionid,
+  } = await context.params;
   const actor_id = req.headers.get("x-user-id");
 
   if (!actor_id) {
-    return NextResponse.json({ error: "Missing x-user-id header" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Missing x-user-id header" },
+      { status: 401 }
+    );
   }
 
   const hasRole = await verifyAdminOrSuperAdmin(actor_id, credential_id);
   if (!hasRole) {
+    console.log("User does not have permission for DELETE");
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
