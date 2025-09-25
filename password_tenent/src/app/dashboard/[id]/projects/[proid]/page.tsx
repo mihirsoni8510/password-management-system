@@ -50,6 +50,7 @@ export default function ProjectDetails() {
   const [deleteCred, setDeleteCred] = useState<Credential | null>(null);
   const [deleteCredConfirmText, setDeleteCredConfirmText] = useState("");
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Fetch current user role
   useEffect(() => {
@@ -323,7 +324,8 @@ export default function ProjectDetails() {
                 </h2>
                 <p className="text-gray-600 mt-2">
                   This will permanently delete the credential for{" "}
-                  <span className="font-medium">{deleteCred.service_name}</span>.
+                  <span className="font-medium">{deleteCred.service_name}</span>
+                  .
                 </p>
               </div>
 
@@ -444,15 +446,21 @@ export default function ProjectDetails() {
                     <TableCell>{cred.email || "-"}</TableCell>
 
                     <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black"
+                      className="cursor-pointer text-gray-700 hover:text-black relative"
                       onClick={() => {
                         if (cred.password) {
                           navigator.clipboard.writeText(cred.password);
-                          alert("Password copied!");
+                          setCopiedId(cred.id); // set copied state
+                          setTimeout(() => setCopiedId(null), 1500); // reset after 1.5s
                         }
                       }}
                     >
                       {cred.password || "-"}
+                      {copiedId === cred.id && (
+                        <span className="absolute -top-6 left-0 text-xs bg-gray-800 text-white px-2 py-1 rounded shadow">
+                          Copied!
+                        </span>
+                      )}
                     </TableCell>
 
                     {(role === "admin" || role === "super_admin") && (
@@ -499,7 +507,7 @@ export default function ProjectDetails() {
       <CreateCredentialsModal
         open={credOpen}
         credential={editingCred}
-        projectId={typeof proid === "string" ? proid : ""} // ✅ pass proid
+        projectId={typeof proid === "string" ? proid : ""} // pass proid
         onClose={() => setCredOpen(false)}
         onSaved={(cred) => {
           if (editingCred) {
@@ -518,7 +526,6 @@ export default function ProjectDetails() {
           onClose={() => setPermissionCred(null)}
         />
       )}
-
     </div>
   );
 }
@@ -598,7 +605,6 @@ function PermissionModal({
           />
         </div>
 
-        
         <div className="mt-6 flex justify-end">
           <Button variant="outline" onClick={onClose}>
             Close
@@ -608,4 +614,3 @@ function PermissionModal({
     </div>
   );
 }
-

@@ -88,7 +88,6 @@ export async function GET(
   });
 }
 
-
 // ✅ DELETE tenant by id
 export async function DELETE(
   req: NextRequest,

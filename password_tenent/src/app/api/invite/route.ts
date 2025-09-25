@@ -47,18 +47,16 @@ export async function POST(req: Request) {
     // Super admin invites admin → create new tenant + manage permission
     if (invitedByRole === "super_admin" && role === "admin") {
       const newTenantId = randomUUID();
-      const { error: tenantError } = await supabase
-        .from("tenants")
-        .insert([
-          {
-            id: newTenantId,
-            name: `${email.split("@")[0]}'s Tenant`,
-            email: email.toLowerCase(),
-          },
-        ]);
+      const { error: tenantError } = await supabase.from("tenants").insert([
+        {
+          id: newTenantId,
+          name: `${email.split("@")[0]}'s Tenant`,
+          email: email.toLowerCase(),
+        },
+      ]);
       if (tenantError) throw tenantError;
       targetTenantId = newTenantId;
-      status = "active";
+      status = "pending";
       permission = "manage";
     }
 

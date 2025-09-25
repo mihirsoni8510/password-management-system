@@ -308,20 +308,19 @@ export default function AdminDashboard() {
           tenants.map(
             (t) =>
               t?.name && (
-                <Card key={t.id} className="w-full">
+                <Card
+                  key={t.id}
+                  className="w-full cursor-pointer hover:shadow-md transition"
+                  onClick={() => router.push(`/dashboard/${t.id}`)}
+                >
                   <CardHeader className="flex justify-between items-center">
-                    <CardTitle>
-                      <a
-                        className="text-blue-600 underline cursor-pointer"
-                        onClick={() => router.push(`/dashboard/${t.id}`)}
-                      >
-                        {t.name}
-                        {t.role === "super_admin" && (
-                          <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
-                            SUPER ADMIN
-                          </span>
-                        )}
-                      </a>
+                    <CardTitle className="flex items-center">
+                      {t.name}
+                      {t.role === "super_admin" && (
+                        <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
+                          SUPER ADMIN
+                        </span>
+                      )}
                     </CardTitle>
 
                     <div className="flex space-x-2">
@@ -330,7 +329,10 @@ export default function AdminDashboard() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => handleEditTenant(t)}
+                            onClick={(e) => {
+                              e.stopPropagation(); // prevent card click
+                              handleEditTenant(t);
+                            }}
                           >
                             <Edit2 size={16} />
                           </Button>
@@ -338,7 +340,10 @@ export default function AdminDashboard() {
                           <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() => openDeleteModal(t)}
+                            onClick={(e) => {
+                              e.stopPropagation(); // prevent card click
+                              openDeleteModal(t);
+                            }}
                           >
                             <Trash2 size={16} />
                           </Button>

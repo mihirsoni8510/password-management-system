@@ -16,7 +16,7 @@ interface Tenant {
 }
 
 export default function DashboardItemPage() {
-  const { id, } = useParams();
+  const { id } = useParams();
   const router = useRouter();
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);
@@ -115,18 +115,15 @@ export default function DashboardItemPage() {
               <p className="text-gray-500">No projects found.</p>
             ) : (
               projects.map((p: Project) => (
-                <Card key={p.id} className="w-full bg-gray-50">
+                <Card
+                  key={p.id}
+                  className="w-full bg-gray-50 cursor-pointer hover:shadow-md transition"
+                  onClick={() =>
+                    router.push(`/dashboard/${item.id}/projects/${p.id}`)
+                  }
+                >
                   <CardHeader className="flex justify-between items-center">
-                    <CardTitle>
-                      <a
-                        className="text-blue-600 underline cursor-pointer"
-                        onClick={() =>
-                          router.push(`/dashboard/${item.id}/projects/${p.id}`)
-                        }
-                      >
-                        {p.name}
-                      </a>
-                    </CardTitle>
+                    <CardTitle className="text-blue-600">{p.name}</CardTitle>
                   </CardHeader>
 
                   <CardContent className="space-y-1">

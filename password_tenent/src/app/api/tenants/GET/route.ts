@@ -16,7 +16,7 @@ export async function GET() {
     .from("tenant_members")
     .select("role")
     .eq("user_id", user.id);
-    
+
   if (rolesError) {
     console.error("Failed to fetch roles:", rolesError);
     return NextResponse.json(
