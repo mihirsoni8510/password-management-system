@@ -9,8 +9,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { InvitePayload, InviteUserModalProps } from "@/types/types";
 import { supabase } from "@/lib/supabase";
+import { inviteUserAction } from "@/app/actions/inviteUser"; // ✅ import server action
+
+import { InviteUserModalProps } from "@/types/types";
 
 export default function InviteUserModal({
   open,
@@ -18,68 +20,47 @@ export default function InviteUserModal({
   tenantId,
 }: InviteUserModalProps) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("user");
-  const [permission, setPermission] = useState("view");
+  const [role, setRole] = useState<"user" | "admin">("user");
+  const [permission, setPermission] = useState<"view" | "manage">("view");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (role === "user") {
-      setPermission("view");
-    } else if (role === "admin") {
-      setPermission("manage");
-    }
+    setPermission(role === "admin" ? "manage" : "view");
   }, [role]);
-
-  async function inviteUser(email: string, role: string, tenantId?: string) {
-    // ✅ Get current logged-in user directly from Supabase
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
-      throw new Error("You must be logged in to invite users.");
-    }
-
-    const payload: InvitePayload = {
-      email,
-      role,
-      permission,
-      invitedById: user.id, // ✅ send user_id instead of role
-    };
-
-    if (tenantId && role === "user") {
-      payload.tenantId = tenantId;
-    }
-
-    const res = await fetch(`/api/invite`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
-    return data;
-  }
 
   const handleSubmit = async () => {
     if (!email) return alert("Email is required");
 
     try {
       setLoading(true);
-      const res = await inviteUser(email, role, tenantId);
+
+      // ✅ get current logged-in user
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
+      if (error || !user) {
+        throw new Error("You must be logged in to invite users.");
+      }
+
+      // ✅ call server action directly
+      const res = await inviteUserAction({
+        email,
+        role,
+        tenantId,
+        invitedById: user.id,
+      });
+
       alert(res.message);
+
+      // reset form
       setEmail("");
       setRole("user");
       setPermission("view");
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        alert(err.message);
-      } else {
-        alert("An unexpected error occurred.");
-      }
+      alert(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
@@ -101,10 +82,9 @@ export default function InviteUserModal({
             className="border p-2 rounded w-full"
           />
 
-          {/* Role select */}
           <select
             value={role}
-            onChange={(e) => setRole(e.target.value)}
+            onChange={(e) => setRole(e.target.value as "user" | "admin")}
             className="border p-2 rounded w-full"
           >
             <option value="admin">Admin</option>

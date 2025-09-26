@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { SupabaseClient } from "@supabase/supabase-js";
+import { getUserAndRole } from "@/lib/helper/GetUserAndRole";
+import { authorizeUser } from "@/lib/helper/AuthorizeUser";
 
 // Helper: create Supabase client with cookies
 export async function createSupabaseClient() {
@@ -19,42 +20,6 @@ export async function createSupabaseClient() {
   );
 }
 
-export async function getUserAndRole(supabase: SupabaseClient) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return { user: null, role: null };
-
-  const { data: members, error } = await supabase
-    .from("tenant_members")
-    .select("role")
-    .eq("user_id", user.id);
-
-  if (error || !members) return { user, role: null };
-
-  // If user has multiple roles, prefer super_admin
-  const role =
-    members
-      .find((m) => m.role.toLowerCase() === "super_admin")
-      ?.role?.toLowerCase() ||
-    members[0]?.role?.toLowerCase() ||
-    null;
-
-  return { user, role };
-}
-
-export async function authorizeUser() {
-  const supabase = await createSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return { authorized: false, supabase };
-
-  return { authorized: true, supabase };
-}
-
 // GET project details
 export async function GET(
   req: Request,
@@ -67,7 +32,6 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // ✅ Await params
   const { id } = await context.params;
 
   const { data, error } = await supabase
@@ -115,7 +79,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { name, start_date, client_name } = await req.json();
-  const { id } = await context.params; // ✅ await here
+  const { id } = await context.params;
 
   const { data, error } = await supabase
     .from("projects")
@@ -141,7 +105,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { id } = await context.params; // ✅ await here
+  const { id } = await context.params;
 
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) {

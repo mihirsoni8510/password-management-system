@@ -31,7 +31,7 @@ export default function CreateTenantModal({
 
   async function handleSave() {
     if (loading) return; // ignore if already submitting
-    
+
     if (!tenantName.trim()) return alert("Tenant name is required");
 
     // Prevent double submit manually
@@ -45,7 +45,9 @@ export default function CreateTenantModal({
 
     try {
       const method = tenant?.id ? "PATCH" : "POST";
-      const url = tenant?.id ? `/api/tenants/${tenant.id}/PATCH` : "/api/tenants/POST";
+      const url = tenant?.id
+        ? `/api/tenants/${tenant.id}/PATCH`
+        : "/api/tenants/POST";
 
       const res = await fetch(url, {
         method,
@@ -56,8 +58,6 @@ export default function CreateTenantModal({
       const data = await res.json();
 
       if (!res.ok) throw new Error(data.error || "Failed to save tenant");
-
-   
 
       onCreated(data);
       setTenantName("");
@@ -81,7 +81,9 @@ export default function CreateTenantModal({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{tenant ? "Edit Tenant" : "Create New Tenant"}</DialogTitle>
+          <DialogTitle>
+            {tenant ? "Edit Tenant" : "Create New Tenant"}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
@@ -107,7 +109,13 @@ export default function CreateTenantModal({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={loading}>
-            {loading ? (tenant ? "Saving..." : "Creating...") : tenant ? "Save" : "Create"}
+            {loading
+              ? tenant
+                ? "Saving..."
+                : "Creating..."
+              : tenant
+              ? "Save"
+              : "Create"}
           </Button>
         </DialogFooter>
       </DialogContent>

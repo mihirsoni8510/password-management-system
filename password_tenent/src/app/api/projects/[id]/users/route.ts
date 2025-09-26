@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { validate as uuidValidate } from "uuid";
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: projectId } = await context.params; 
+  const { id: projectId } = await context.params;
   const supabase = await createClient({ useServiceRole: true });
 
   if (!projectId) {
@@ -42,8 +43,15 @@ export async function GET(
   const users: { id: string; name: string; email: string; role: string }[] = [];
 
   for (const m of filteredMembers) {
+    const cleanId = String(m.user_id).trim();
+
+    if (!uuidValidate(cleanId)) {
+      console.warn("Skipping invalid user_id:", m.user_id);
+      continue;
+    }
+
     const { data: user, error: userError } =
-      await supabase.auth.admin.getUserById(m.user_id);
+      await supabase.auth.admin.getUserById(cleanId);
 
     if (!userError && user) {
       users.push({
@@ -58,6 +66,5 @@ export async function GET(
       });
     }
   }
-
   return NextResponse.json(users);
 }

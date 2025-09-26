@@ -31,7 +31,9 @@ export default function Dashboard() {
         return;
       }
 
-      setUserName(user.user_metadata?.full_name || user.email || "Unknown User");
+      setUserName(
+        user.user_metadata?.full_name || user.email || "Unknown User"
+      );
 
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
@@ -57,7 +59,9 @@ export default function Dashboard() {
       }
 
       const tenantId =
-        tenantMembers && tenantMembers.length > 0 ? tenantMembers[0].tenant_id : null;
+        tenantMembers && tenantMembers.length > 0
+          ? tenantMembers[0].tenant_id
+          : null;
       setTenantId(tenantId);
 
       if (!tenantId) {
@@ -97,7 +101,6 @@ export default function Dashboard() {
     setEditingProject(null);
   }
 
-
   if (loading) return <p className="p-6">Loading...</p>;
 
   return (
@@ -111,10 +114,12 @@ export default function Dashboard() {
 
           {/* Only show Add Project button for admin and super_admin */}
           {(role === "admin" || role === "super_admin") && (
-            <Button onClick={() => {
-              setEditingProject(null);
-              setProjectModalOpen(true);
-            }}>
+            <Button
+              onClick={() => {
+                setEditingProject(null);
+                setProjectModalOpen(true);
+              }}
+            >
               + Add Project
             </Button>
           )}
@@ -144,10 +149,10 @@ export default function Dashboard() {
             <Card key={p.id} className="w-full">
               <CardHeader className="flex justify-between items-center">
                 <CardTitle className="text-blue-600 underline">
-                 <Link href={`/dashboard/${tenantId}/projects/${p.id}`}>{p.name}</Link>
-
+                  <Link href={`/dashboard/${tenantId}/projects/${p.id}`}>
+                    {p.name}
+                  </Link>
                 </CardTitle>
-
               </CardHeader>
             </Card>
           ))

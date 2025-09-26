@@ -57,19 +57,18 @@ export type TenantMemberWithUser = {
   } | null;
 };
 
-
 export type User = { id: string; name: string };
 export type GrantResult = Permission | { success: boolean; message?: string };
 
-export  type InvitePayload = {
-    email: string;
-    role: string;
-    permission: string;
-    invitedById: string;
-    tenantId?: string;
-  };
+export type InvitePayload = {
+  email: string;
+  role: string;
+  permission: string;
+  invitedById: string;
+  tenantId?: string;
+};
 
-export   interface CreateProjectModalProps {
+export interface CreateProjectModalProps {
   open: boolean;
   project: Project | null;
   tenantId: string | null;
@@ -89,7 +88,7 @@ export type GrantPermissionModalProps = {
   credential: Credential;
   users: User[];
   onGrant: (result: GrantResult) => void;
-  onCancel?: () => void; 
+  onCancel?: () => void;
 };
 
 export type InviteUserModalProps = {
@@ -105,3 +104,10 @@ export interface CreateCredentialsModalProps {
   onClose: () => void;
   onSaved: (credential: Credential) => void;
 }
+
+export type PermissionRecord = {
+  id: string;
+  user_id: string;
+  permission: string;
+  granted_at: string;
+};

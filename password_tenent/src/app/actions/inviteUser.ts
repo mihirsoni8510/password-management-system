@@ -1,27 +1,25 @@
-import { NextResponse } from "next/server";
+"use server";
+
+import getAppUrl from "@/lib/helper/GetAppUrl";
 import { createClient } from "@/utils/supabase/server";
 import { randomUUID } from "crypto";
 
-function getAppUrl() {
-  if (!process.env.NEXT_PUBLIC_APP_URL) {
-    throw new Error(
-      "App URL not defined. Please set NEXT_PUBLIC_APP_URL in your environment."
-    );
-  }
-  return process.env.NEXT_PUBLIC_APP_URL;
-}
-
-export async function POST(req: Request) {
+export async function inviteUserAction({
+  email,
+  role,
+  tenantId,
+  invitedById,
+}: {
+  email: string;
+  role: "admin" | "user";
+  tenantId?: string;
+  invitedById: string;
+}) {
   const supabase = await createClient({ useServiceRole: true });
 
   try {
-    const { email, role, tenantId, invitedById } = await req.json();
-
     if (!email || !role || !invitedById) {
-      return NextResponse.json(
-        { error: "Email, role and invitedById are required" },
-        { status: 400 }
-      );
+      throw new Error("Email, role and invitedById are required");
     }
 
     // Get inviter role directly from DB
@@ -32,16 +30,13 @@ export async function POST(req: Request) {
       .single();
 
     if (inviterError || !inviterMember) {
-      return NextResponse.json(
-        { error: "Inviter not found or invalid" },
-        { status: 400 }
-      );
+      throw new Error("Inviter not found or invalid");
     }
 
     const invitedByRole = inviterMember.role;
     let targetTenantId = tenantId;
     let status: "active" | "pending" = "pending";
-    let actualRole: "admin" | "user" = role as "admin" | "user";
+    let actualRole: "admin" | "user" = role;
     let permission: "view" | "manage" = "view";
 
     // Super admin invites admin → create new tenant + manage permission
@@ -79,10 +74,7 @@ export async function POST(req: Request) {
     // Other cases → tenantId must exist
     else {
       if (!targetTenantId) {
-        return NextResponse.json(
-          { error: "TenantId is required for this invitation" },
-          { status: 400 }
-        );
+        throw new Error("TenantId is required for this invitation");
       }
       permission = role === "admin" ? "manage" : "view";
     }
@@ -111,7 +103,6 @@ export async function POST(req: Request) {
           status,
         },
       ]);
-
     if (insertError) throw insertError;
 
     // Fetch tenant credentials
@@ -140,16 +131,13 @@ export async function POST(req: Request) {
       if (permError) throw permError;
     }
 
-    return NextResponse.json({
+    return {
       success: true,
       message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${permission} permission and ${status} status.`,
-    });
+    };
   } catch (error: unknown) {
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Something went wrong",
-      },
-      { status: 500 }
+    throw new Error(
+      error instanceof Error ? error.message : "Something went wrong"
     );
   }
 }

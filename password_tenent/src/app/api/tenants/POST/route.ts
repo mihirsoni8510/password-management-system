@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import getAppUrl from "@/lib/helper/GetAppUrl";
 
 export async function POST(req: Request) {
   const supabase = await createClient({ useServiceRole: true });
-
-  // Get current authenticated user
   const {
     data: { user },
     error: authError,
@@ -19,14 +18,6 @@ export async function POST(req: Request) {
 
   if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
-  }
-
-  // 🔑 Use only NEXT_PUBLIC_APP_URL
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) {
-    throw new Error(
-      "App URL not defined. Please set NEXT_PUBLIC_APP_URL in your environment."
-    );
   }
 
   // Check if current email is associated with the tenant
@@ -44,7 +35,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // 1️⃣ Create tenant
+  //  Create tenant
   const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
     .insert([{ name, metadata: metadata || {}, email: adminEmail }])
@@ -56,11 +47,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: tenantError.message }, { status: 500 });
   }
 
-  // 2️⃣ Invite admin if email is different
+  // Invite admin if email is different
   if (adminEmail && tenant.id && adminEmail !== user.email) {
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(adminEmail, {
-        redirectTo: `${appUrl}/set-password`,
+        redirectTo: `${getAppUrl}/set-password`,
         data: { tenant_id: tenant.id, role: "admin" },
       });
 

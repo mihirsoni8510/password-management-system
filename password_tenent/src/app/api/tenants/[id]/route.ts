@@ -1,19 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import { SupabaseClient } from "@supabase/supabase-js";
+import { isSuperAdmin } from "@/lib/helper/GetSuperAdminRole";
 
-async function isSuperAdmin(supabase: SupabaseClient, userId: string) {
-  const { data, error } = await supabase
-    .from("tenant_members")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "super_admin")
-    .maybeSingle();
-
-  return !error && data != null;
-}
-
-// ✅ GET tenant by id
+//  GET tenant by id
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -88,7 +77,7 @@ export async function GET(
   });
 }
 
-// ✅ DELETE tenant by id
+//  DELETE tenant by id
 export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }

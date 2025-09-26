@@ -152,38 +152,35 @@ export default function AdminDashboard() {
     }
   }
 
-function handleTenantSaved(tenant: Tenant | null) {
-  if (!tenant || !tenant.id) return; // <-- early return if invalid
+  function handleTenantSaved(tenant: Tenant | null) {
+    if (!tenant || !tenant.id) return; // <-- early return if invalid
 
-  setTenants((prev) => {
-    // Filter out invalid tenants
-    const validTenants = prev.filter((t) => t && t.id);
+    setTenants((prev) => {
+      // Filter out invalid tenants
+      const validTenants = prev.filter((t) => t && t.id);
 
-    // Find index safely
-    const index = validTenants.findIndex((t) => t.id === tenant.id);
+      // Find index safely
+      const index = validTenants.findIndex((t) => t.id === tenant.id);
 
-    if (index !== -1) {
-      const updated = [...validTenants];
-      updated[index] = {
-        ...tenant,
-        projects:
-          tenant.projects && tenant.projects.length > 0
-            ? tenant.projects
-            : updated[index].projects,
-      };
-      return updated;
-    }
+      if (index !== -1) {
+        const updated = [...validTenants];
+        updated[index] = {
+          ...tenant,
+          projects:
+            tenant.projects && tenant.projects.length > 0
+              ? tenant.projects
+              : updated[index].projects,
+        };
+        return updated;
+      }
 
-    // If tenant not found, add to the list
-    return [...validTenants, tenant];
-  });
+      // If tenant not found, add to the list
+      return [...validTenants, tenant];
+    });
 
-  setEditingTenant(null);
-  setOpenTenantModal(false);
-}
-
-
-
+    setEditingTenant(null);
+    setOpenTenantModal(false);
+  }
 
   function handleProjectSaved(project: Project) {
     setTenants((prev) =>

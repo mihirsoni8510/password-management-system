@@ -2,15 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GrantPermissionModalProps } from "@/types/types";
+import { GrantPermissionModalProps, PermissionRecord } from "@/types/types";
 import { supabase } from "@/lib/supabase";
-
-type PermissionRecord = {
-  id: string;
-  user_id: string;
-  permission: string;
-  granted_at: string;
-};
 
 export default function GrantPermissionModal({
   credentialId,
@@ -74,7 +67,7 @@ export default function GrantPermissionModal({
 
       const data = await res.json();
       if (res.ok) {
-        setPermissions((prev) => [data, ...prev]); 
+        setPermissions((prev) => [data, ...prev]);
         onGrant(data);
       } else {
         onGrant({ success: false, message: data.error || "Failed to grant" });
@@ -148,7 +141,6 @@ export default function GrantPermissionModal({
               {u.name}
             </option>
           ))}
-          
         </select>
 
         <Button onClick={handleGrant} disabled={loading}>
@@ -173,7 +165,9 @@ export default function GrantPermissionModal({
               const user = users.find((u) => u.id === p.user_id);
               return (
                 <tr key={p.id}>
-                  <td className="border px-2 py-1">{user?.name || p.user_id}</td>
+                  <td className="border px-2 py-1">
+                    {user?.name || p.user_id}
+                  </td>
                   <td className="border px-2 py-1">
                     {editing === p.id ? (
                       <select
@@ -194,10 +188,7 @@ export default function GrantPermissionModal({
                   <td className="border px-2 py-1 space-x-2">
                     {editing === p.id ? (
                       <>
-                        <Button
-                          size="sm"
-                          onClick={() => handleEditSave(p.id)}
-                        >
+                        <Button size="sm" onClick={() => handleEditSave(p.id)}>
                           Save
                         </Button>
                         <Button

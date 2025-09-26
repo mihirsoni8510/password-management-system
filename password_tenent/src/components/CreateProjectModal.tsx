@@ -10,8 +10,6 @@ import {
 } from "@/components/ui/dialog";
 import { CreateProjectModalProps, Project } from "@/types/types";
 
-
-
 export default function CreateProjectModal({
   open,
   project,
@@ -40,53 +38,52 @@ export default function CreateProjectModal({
     setError(null);
   }, [project, open]);
 
-
   async function handleSave() {
-  if (!name.trim()) {
-    setError("Project name is required");
-    return;
-  }
-  setSaving(true);
-  setError(null);
-
-  try {
-    const method = project?.id ? "PATCH" : "POST";
-    const payload = project?.id
-      ? {
-          name: name.trim(),
-          start_date: startDate || null,
-          client_name: clientName.trim() || null,
-        }
-      : {
-          tenant_id: tenantId,
-          name: name.trim(),
-          start_date: startDate || null,
-          client_name: clientName.trim() || null,
-        };
-
-    const url = project?.id ? `/api/projects/${project.id}` : "/api/projects";
-
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      credentials: "include",
-    });
-
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(data.error || "Failed to save project");
+    if (!name.trim()) {
+      setError("Project name is required");
+      return;
     }
+    setSaving(true);
+    setError(null);
 
-    const saved = await res.json();
-    onSaved(saved);
-    onClose();
-  } catch (err: unknown) {
-    setError(err instanceof Error ? err.message : "Unexpected error");
-  } finally {
-    setSaving(false);
+    try {
+      const method = project?.id ? "PATCH" : "POST";
+      const payload = project?.id
+        ? {
+            name: name.trim(),
+            start_date: startDate || null,
+            client_name: clientName.trim() || null,
+          }
+        : {
+            tenant_id: tenantId,
+            name: name.trim(),
+            start_date: startDate || null,
+            client_name: clientName.trim() || null,
+          };
+
+      const url = project?.id ? `/api/projects/${project.id}` : "/api/projects";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to save project");
+      }
+
+      const saved = await res.json();
+      onSaved(saved);
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unexpected error");
+    } finally {
+      setSaving(false);
+    }
   }
-}
 
   return (
     <Dialog open={open} onOpenChange={onClose}>

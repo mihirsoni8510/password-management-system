@@ -40,13 +40,18 @@ export default function SettingsPage() {
 
       if (memberError || !membership || membership.length === 0) {
         // Check if user has super_admin role in any tenant
-        const { data: superAdminMembership, error: superAdminError } = await supabase
-          .from("tenant_members")
-          .select("role")
-          .eq("user_id", user.id)
-          .eq("role", "super_admin");
+        const { data: superAdminMembership, error: superAdminError } =
+          await supabase
+            .from("tenant_members")
+            .select("role")
+            .eq("user_id", user.id)
+            .eq("role", "super_admin");
 
-        if (superAdminError || !superAdminMembership || superAdminMembership.length === 0) {
+        if (
+          superAdminError ||
+          !superAdminMembership ||
+          superAdminMembership.length === 0
+        ) {
           router.push("/dashboard"); // no access if not super_admin
           return;
         }
@@ -75,7 +80,8 @@ export default function SettingsPage() {
       const mapped = members
         .filter((m) => m.email) // remove rows without email
         .map((m) => {
-          const userPerms = permissions?.filter((p) => p.user_id === m.user_id) || [];
+          const userPerms =
+            permissions?.filter((p) => p.user_id === m.user_id) || [];
           const perms = userPerms.map((p) => p.permission);
 
           if (m.role.toLowerCase() === "admin" && perms.length === 0) {
@@ -129,7 +135,11 @@ export default function SettingsPage() {
       </div>
 
       {/* Invite User Modal */}
-      <InviteUserModal open={isModalOpen} onClose={() => setIsModalOpen(false)} tenantId={id as string} />
+      <InviteUserModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        tenantId={id as string}
+      />
     </div>
   );
 }
