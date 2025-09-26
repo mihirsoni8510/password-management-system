@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/lib/supabase";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-
 import { Project } from "@/types/types";
 
 export default function Dashboard() {
@@ -97,7 +95,6 @@ export default function Dashboard() {
     setEditingProject(null);
   }
 
-
   if (loading) return <p className="p-6">Loading...</p>;
 
   return (
@@ -111,10 +108,12 @@ export default function Dashboard() {
 
           {/* Only show Add Project button for admin and super_admin */}
           {(role === "admin" || role === "super_admin") && (
-            <Button onClick={() => {
-              setEditingProject(null);
-              setProjectModalOpen(true);
-            }}>
+            <Button
+              onClick={() => {
+                setEditingProject(null);
+                setProjectModalOpen(true);
+              }}
+            >
               + Add Project
             </Button>
           )}
@@ -141,13 +140,15 @@ export default function Dashboard() {
           <p className="text-muted-foreground">No projects found</p>
         ) : (
           projects.map((p) => (
-            <Card key={p.id} className="w-full">
+            <Card
+              key={p.id}
+              className="w-full cursor-pointer hover:shadow-md transition"
+              onClick={() =>
+                router.push(`/dashboard/${tenantId}/projects/${p.id}`)
+              }
+            >
               <CardHeader className="flex justify-between items-center">
-                <CardTitle className="text-blue-600 underline">
-                 <Link href={`/dashboard/${tenantId}/projects/${p.id}`}>{p.name}</Link>
-
-                </CardTitle>
-
+                <CardTitle className="text-blue-600">{p.name}</CardTitle>
               </CardHeader>
             </Card>
           ))
