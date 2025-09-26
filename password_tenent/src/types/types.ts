@@ -17,10 +17,15 @@ export interface Credential {
   id: string;
   project_id: string;
   service_name: string;
-  url?: string;
-  email?: string;
-  password?: string;
+  url?: string | null;
+  email?: string | null;
+  username?: string | null;
+  password: string;
+  notes?: string | null;
   created_at: string;
+  updated_at?: string;
+  created_by?: string;
+  updated_by?: string;
 }
 
 export type TenantMember = {
@@ -57,7 +62,7 @@ export type TenantMemberWithUser = {
   } | null;
 };
 
-export type User = { id: string; name: string };
+export type User = { id: string; name: string; email: string };
 export type GrantResult = Permission | { success: boolean; message?: string };
 
 export type InvitePayload = {
@@ -105,9 +110,18 @@ export interface CreateCredentialsModalProps {
   onSaved: (credential: Credential) => void;
 }
 
-export type PermissionRecord = {
+export interface PermissionRecord {
   id: string;
   user_id: string;
-  permission: string;
-  granted_at: string;
+  credential_id: string;
+  can_view: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+  created_at: string;
+  updated_at: string;
+  profiles?: {
+    id: string;
+    email: string;
+    full_name: string;
+  };
 };

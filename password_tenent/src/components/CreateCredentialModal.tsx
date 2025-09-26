@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +14,37 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { CreateCredentialsModalProps, Credential } from "@/types/types";
+import { Credential } from "@/types/types";
+import { useCreateCredential, useUpdateCredential } from "@/hooks/useCredentials";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Loading } from "@/components/ui/loading";
+
+const formSchema = z.object({
+  service_name: z.string().min(1, "Service name is required"),
+  url: z.string().url("Please enter a valid URL").or(z.literal("")),
+  email: z.string().email("Please enter a valid email").or(z.literal("")),
+  username: z.string().optional(),
+  password: z.string().min(1, "Password is required"),
+  notes: z.string().optional(),
+});
+
+type CreateCredentialsModalProps = {
+  open: boolean;
+  credential?: Credential | null;
+  projectId: string;
+  onClose: () => void;
+  onSaved: (credential: Credential) => void;
+};
 
 export default function CreateCredentialsModal({
   open,
@@ -18,138 +53,237 @@ export default function CreateCredentialsModal({
   onClose,
   onSaved,
 }: CreateCredentialsModalProps) {
-  const [serviceName, setServiceName] = useState("");
-  const [url, setUrl] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const createCredential = useCreateCredential();
+  const updateCredential = useUpdateCredential();
 
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      service_name: credential?.service_name || "",
+      url: credential?.url || "",
+      email: credential?.email || "",
+      username: credential?.username || "",
+      password: "", // Don't pre-fill password for security
+      notes: credential?.notes || "",
+    },
+  });
+
+  // Reset form when credential changes or modal opens/closes
   useEffect(() => {
-    if (credential) {
-      setServiceName(credential.service_name);
-      setUrl(credential.url || "");
-      setEmail(credential.email || "");
-      setPassword(credential.password || "");
-    } else {
-      setServiceName("");
-      setUrl("");
-      setEmail("");
-      setPassword("");
-    }
-    setError(null);
-  }, [credential, open]);
-
-  async function handleSave() {
-    if (!serviceName.trim()) {
-      setError("Service name is required");
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const method = credential?.id ? "PATCH" : "POST";
-      const body = credential?.id
-        ? JSON.stringify({
-            id: credential.id,
-            service_name: serviceName,
-            url,
-            email,
-            password,
-          })
-        : JSON.stringify({
-            project_id: projectId,
-            service_name: serviceName,
-            url,
-            email,
-            password,
-          });
-
-      const res = await fetch(`/api/projects/${projectId}/credentials`, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body,
+    if (open) {
+      form.reset({
+        service_name: credential?.service_name || "",
+        url: credential?.url || "",
+        email: credential?.email || "",
+        username: credential?.username || "",
+        password: "", // Don't pre-fill password for security
+        notes: credential?.notes || "",
       });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to save credential");
-      }
-
-      const saved: Credential = await res.json();
-      onSaved(saved);
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Unexpected error");
-    } finally {
-      setSaving(false);
     }
-  }
+  }, [open, credential, form]);
+
+  const { mutate: createCred, isPending: isCreating } = useCreateCredential();
+  const { mutate: updateCred, isPending: isUpdating } = useUpdateCredential();
+  const isSaving = isCreating || isUpdating;
+
+  const onSubmit = (values: z.infer<typeof formSchema>) => {
+    const credentialData = {
+      project_id: projectId,
+      ...values,
+      // Convert empty strings to null for database
+      url: values.url || null,
+      email: values.email || null,
+      username: values.username || null,
+      notes: values.notes || null,
+    };
+
+    if (credential) {
+      // Update existing credential
+      updateCred(
+        { id: credential.id, ...credentialData },
+        {
+          onSuccess: (updatedCredential) => {
+            onSaved(updatedCredential);
+            toast.success("Credential updated successfully");
+            onClose();
+          },
+          onError: (error) => {
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : "Failed to update credential"
+            );
+          },
+        }
+      );
+    } else {
+      // Create new credential
+      createCred(credentialData, {
+        onSuccess: (newCredential) => {
+          onSaved(newCredential);
+          toast.success("Credential created successfully");
+          onClose();
+        },
+        onError: (error) => {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Failed to create credential"
+          );
+        },
+      });
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
-            {credential ? "Edit Credential" : "Add Credential"}
+            {credential ? "Edit Credential" : "Add New Credential"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3 mt-2">
-          <div>
-            <label className="block font-medium mb-1">Service Name</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={serviceName}
-              onChange={(e) => setServiceName(e.target.value)}
-              disabled={saving}
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="service_name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Service Name *</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="e.g., AWS Console"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">URL</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={saving}
-            />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Email</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={saving}
-            />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Password</label>
-            <input
-              type="password"
-              className="w-full rounded border px-3 py-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={saving}
-            />
-          </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-        </div>
+            <FormField
+              control={form.control}
+              name="url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>URL (optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="https://"
+                      type="url"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save"}
-          </Button>
-        </DialogFooter>
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email (optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="user@example.com"
+                      type="email"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Username (optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="username"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Password *</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {credential ? "Leave blank to keep current password" : ""}
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Any additional information about this credential"
+                      className="min-h-[100px]"
+                      {...field}
+                      disabled={isSaving}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter className="pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                disabled={isSaving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? (
+                  <Loading text={credential ? "Updating..." : "Creating..."} className="px-4" />
+                ) : credential ? (
+                  "Update Credential"
+                ) : (
+                  "Create Credential"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

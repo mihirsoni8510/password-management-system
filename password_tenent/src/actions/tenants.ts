@@ -1,0 +1,107 @@
+'use server'
+
+import { createServerClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
+
+type Tenant = {
+  id?: string
+  name: string
+  description?: string
+  created_at?: string
+  updated_at?: string
+  owner_id: string
+}
+
+export async function createTenant(tenant: Omit<Tenant, 'id' | 'created_at' | 'updated_at'>) {
+  const supabase = createServerClient()
+  const { data, error } = await supabase
+    .from('tenants')
+    .insert([tenant])
+    .select()
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/superadmin')
+  return data
+}
+
+export async function updateTenant(id: string, updates: Partial<Tenant>) {
+  const supabase = createServerClient()
+  const { data, error } = await supabase
+    .from('tenants')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  revalidatePath('/dashboard')
+  revalidatePath(`/dashboard/${id}`)
+  revalidatePath('/superadmin')
+  return data
+}
+
+export async function deleteTenant(id: string) {
+  const supabase = createServerClient()
+  const { error } = await supabase
+    .from('tenants')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/superadmin')
+}
+
+export async function getTenant(id: string) {
+  const supabase = createServerClient()
+  const { data, error } = await supabase
+    .from('tenants')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data
+}
+
+export async function getTenants() {
+  const supabase = createServerClient()
+  const { data, error } = await supabase
+    .from('tenants')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data
+}
+
+export async function getTenantUsers(tenantId: string) {
+  const supabase = createServerClient()
+  const { data, error } = await supabase
+    .from('tenant_users')
+    .select('*, users(*)')
+    .eq('tenant_id', tenantId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return data
+}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +13,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CreateTenantModalProps } from "@/types/types";
+import { useCreateTenant, useUpdateTenant } from "@/hooks/useTenants";
+import { inviteUser } from "@/actions/users";
 
 export default function CreateTenantModal({
   open,
@@ -20,60 +24,92 @@ export default function CreateTenantModal({
 }: CreateTenantModalProps) {
   const [tenantName, setTenantName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const hasSubmitted = useRef(false); // prevent double submit
+  const { toast } = useToast();
+  const router = useRouter();
+  const createTenant = useCreateTenant();
+  const updateTenantMutation = useUpdateTenant();
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setTenantName(tenant?.name || "");
     setAdminEmail(""); // reset admin email when modal opens or tenant changes
-    hasSubmitted.current = false; // reset submit tracker
   }, [tenant, open]);
 
   async function handleSave() {
-    if (loading) return; // ignore if already submitting
-
-    if (!tenantName.trim()) return alert("Tenant name is required");
-
-    // Prevent double submit manually
-    if (hasSubmitted.current) {
-      console.warn("Already submitted, ignoring redundant submit");
+    if (isSaving) return;
+    
+    if (!tenantName.trim()) {
+      toast({
+        title: "Error",
+        description: "Tenant name is required",
+        variant: "destructive",
+      });
       return;
     }
-    hasSubmitted.current = true;
 
-    setLoading(true);
+    setIsSaving(true);
 
     try {
-      const method = tenant?.id ? "PATCH" : "POST";
-      const url = tenant?.id
-        ? `/api/tenants/${tenant.id}/PATCH`
-        : "/api/tenants/POST";
+      if (tenant?.id) {
+        // Update existing tenant
+        const updatedTenant = await updateTenantMutation.mutateAsync({
+          id: tenant.id,
+          name: tenantName,
+        });
+        
+        toast({
+          title: "Success",
+          description: "Tenant updated successfully",
+        });
+        
+        onCreated(updatedTenant);
+      } else {
+        // Create new tenant
+        const newTenant = await createTenant.mutateAsync({
+          name: tenantName,
+          owner_id: "", // This should be set by the server based on the session
+        });
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: tenantName, adminEmail }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error || "Failed to save tenant");
-
-      onCreated(data);
+        // If admin email is provided, invite them
+        if (adminEmail) {
+          try {
+            await inviteUser({
+              email: adminEmail,
+              tenant_id: newTenant.id,
+              role: "admin",
+              invited_by: "", // This should be set by the server based on the session
+            });
+          } catch (error) {
+            console.error("Failed to invite admin:", error);
+            toast({
+              title: "Warning",
+              description: "Tenant created but failed to invite admin",
+              variant: "destructive",
+            });
+          }
+        }
+        
+        toast({
+          title: "Success",
+          description: "Tenant created successfully",
+        });
+        
+        onCreated(newTenant);
+      }
+      
       setTenantName("");
       setAdminEmail("");
       onClose();
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        console.error(err);
-        alert(err.message);
-      } else {
-        console.error("Unexpected error:", err);
-        alert("Failed to save tenant");
-      }
+      router.refresh();
+    } catch (error) {
+      console.error("Error saving tenant:", error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to save tenant",
+        variant: "destructive",
+      });
     } finally {
-      setLoading(false);
-      hasSubmitted.current = false; // allow retry on failure
+      setIsSaving(false);
     }
   }
 
@@ -105,17 +141,11 @@ export default function CreateTenantModal({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={loading}>
-            {loading
-              ? tenant
-                ? "Saving..."
-                : "Creating..."
-              : tenant
-              ? "Save"
-              : "Create"}
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

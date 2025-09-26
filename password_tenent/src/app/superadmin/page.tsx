@@ -9,6 +9,7 @@ import CreateProjectModal from "@/components/CreateProjectModal";
 import { Edit2, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Project, Tenant } from "@/types/types";
+import { getAdminData, createTenant, updateTenant, deleteTenant } from "@/actions/admin";
 import { toast } from "sonner";
 
 export default function AdminDashboard() {
@@ -61,33 +62,69 @@ export default function AdminDashboard() {
       }
 
       setUserRole(role);
-
-      try {
-        const res = await fetch("/api/tenants/GET");
-        if (!res.ok) throw new Error("Failed to load tenants");
-        let tenantsData: Tenant[] = await res.json();
-
-        // Pin super_admin tenants at top
-        tenantsData = tenantsData.sort((a, b) => {
-          if (a.role === "super_admin" && b.role !== "super_admin") return -1;
-          if (b.role === "super_admin" && a.role !== "super_admin") return 1;
-          return a.name.localeCompare(b.name);
-        });
-
-        setTenants(tenantsData);
-      } catch (err) {
-        console.error("Error loading tenants", err);
-      } finally {
-        setLoading(false);
-      }
+      loadTenants();
     }
 
     checkUserRoleAndLoad();
   }, [router]);
 
+  const loadTenants = async () => {
+    try {
+      setLoading(true);
+      const data = await getAdminData();
+      
+      if ('error' in data) {
+        toast.error(data.error);
+        return;
+      }
+
+      // Sort tenants with super_admin at the top
+      const sortedTenants = data.tenants?.sort((a, b) => {
+        if (a.role === "super_admin" && b.role !== "super_admin") return -1;
+        if (b.role === "super_admin" && a.role !== "super_admin") return 1;
+        return a.name.localeCompare(b.name);
+      }) || [];
+
+      setTenants(sortedTenants);
+    } catch (err) {
+      console.error("Error loading tenants", err);
+      toast.error("Failed to load tenants");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loading) return <p className="p-6">Loading...</p>;
 
   const canManageTenants = userRole === "super_admin";
+
+  async function handleSaveTenant(tenant: Omit<Tenant, 'id'> & { id?: string }) {
+    try {
+      let result;
+      
+      if (tenant.id) {
+        // Update existing tenant
+        const { id, ...updateData } = tenant;
+        result = await updateTenant(id, updateData);
+      } else {
+        // Create new tenant
+        result = await createTenant(tenant);
+      }
+
+      if ('error' in result) {
+        toast.error(result.error);
+        return false;
+      }
+
+      toast.success(`Tenant ${tenant.id ? 'updated' : 'created'} successfully`);
+      await loadTenants();
+      return true;
+    } catch (error) {
+      console.error('Error saving tenant:', error);
+      toast.error('Failed to save tenant');
+      return false;
+    }
+  }
 
   function handleEditTenant(tenant: Tenant) {
     if (!canManageTenants) return;
@@ -116,38 +153,30 @@ export default function AdminDashboard() {
     setDeletingTenant(null);
     setDeleteTenantName("");
     setDeleteConfirmText("");
-    setDeleteLoading(false);
   }
 
   async function handleDeleteTenant() {
-    if (!deletingTenant || !canManageTenants) return;
-
-    // Check if both confirmations are correct
-    if (
-      deleteTenantName !== deletingTenant.name ||
-      deleteConfirmText !== "delete my tenant"
-    ) {
-      return;
-    }
+    if (!deletingTenant) return;
+    if (deleteConfirmText !== `delete ${deletingTenant.name}`) return;
 
     setDeleteLoading(true);
 
     try {
-      const res = await fetch(`/api/tenants/${deletingTenant.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Failed to delete tenant");
+      const result = await deleteTenant(deletingTenant.id);
+      
+      if ('error' in result) {
+        throw new Error(result.error);
+      }
 
-      setTenants((prev) => prev.filter((t) => t.id !== deletingTenant.id));
-
-      toast.success("Tenant deleted", {
-        description: `${deletingTenant.name} was successfully deleted.`,
-      });
-
+      // Refresh the tenants list
+      await loadTenants();
+      
+      toast.success('Tenant deleted successfully');
       closeDeleteModal();
-    } catch (err) {
-      console.error(err);
-      toast.error("Error", { description: "Failed to delete tenant" });
+    } catch (error: any) {
+      console.error('Error deleting tenant:', error);
+      toast.error(error.message || 'Failed to delete tenant');
+    } finally {
       setDeleteLoading(false);
     }
   }

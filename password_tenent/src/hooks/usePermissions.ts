@@ -1,0 +1,114 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { createPermission, deletePermission, getPermissions, updatePermission } from "@/actions/credentials";
+import { PermissionRecord } from "@/types/types";
+
+export type PermissionWithUser = PermissionRecord & {
+  profiles?: {
+    id: string;
+    email: string;
+    full_name: string;
+  };
+};
+
+type UsePermissionsResult = {
+  permissions: PermissionWithUser[];
+  isLoading: boolean;
+  createPermission: (data: { 
+    user_id: string; 
+    credential_id: string; 
+    can_view: boolean; 
+    can_edit: boolean; 
+    can_delete: boolean;
+  }) => Promise<PermissionRecord>;
+  updatePermission: (data: { 
+    id: string; 
+    updates: { 
+      can_view: boolean; 
+      can_edit: boolean; 
+      can_delete: boolean;
+    };
+  }) => Promise<PermissionRecord>;
+  deletePermission: (id: string) => Promise<void>;
+  isCreating: boolean;
+  isUpdating: boolean;
+  isDeleting: boolean;
+};
+
+export function usePermissions(credentialId: string, projectId: string): UsePermissionsResult {
+  const queryClient = useQueryClient();
+
+  const { data: permissions = [], isLoading } = useQuery({
+    queryKey: ["permissions", credentialId],
+    queryFn: async (): Promise<PermissionWithUser[]> => {
+      const data = await getPermissions(credentialId, projectId);
+      // Transform the data to match the PermissionWithUser type
+      return data.map((perm: any) => ({
+        id: perm.id,
+        user_id: perm.user_id,
+        credential_id: perm.credential_id || credentialId,
+        can_view: Boolean(perm.can_view),
+        can_edit: Boolean(perm.can_edit),
+        can_delete: Boolean(perm.can_delete),
+        created_at: perm.created_at,
+        updated_at: perm.updated_at,
+        profiles: Array.isArray(perm.profiles) && perm.profiles.length > 0 
+          ? {
+              id: perm.profiles[0].id,
+              email: String(perm.profiles[0].email || ''),
+              full_name: String(perm.profiles[0].full_name || '')
+            }
+          : undefined
+      }));
+    },
+    enabled: !!credentialId && !!projectId,
+  });
+
+  const createPermissionMutation = useMutation({
+    mutationFn: (data: { user_id: string; credential_id: string; can_view: boolean; can_edit: boolean; can_delete: boolean }) => 
+      createPermission(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["permissions", credentialId] });
+      toast.success("Permission granted successfully");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to grant permission");
+    },
+  });
+
+  const updatePermissionMutation = useMutation({
+    mutationFn: (data: { id: string; updates: { can_view: boolean; can_edit: boolean; can_delete: boolean } }) => 
+      updatePermission(data.id, data.updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["permissions", credentialId] });
+      toast.success("Permission updated successfully");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to update permission");
+    },
+  });
+
+  const deletePermissionMutation = useMutation({
+    mutationFn: (id: string) => deletePermission(id, projectId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["permissions", credentialId] });
+      toast.success("Permission removed successfully");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to remove permission");
+    },
+  });
+
+  return {
+    permissions: Array.isArray(permissions) ? permissions : [],
+    isLoading,
+    createPermission: createPermissionMutation.mutateAsync as unknown as UsePermissionsResult['createPermission'],
+    updatePermission: updatePermissionMutation.mutateAsync as unknown as UsePermissionsResult['updatePermission'],
+    deletePermission: deletePermissionMutation.mutateAsync as unknown as UsePermissionsResult['deletePermission'],
+    isCreating: createPermissionMutation.isPending,
+    isUpdating: updatePermissionMutation.isPending,
+    isDeleting: deletePermissionMutation.isPending,
+  };
+}

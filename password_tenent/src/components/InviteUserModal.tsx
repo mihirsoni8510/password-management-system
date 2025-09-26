@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
-import { inviteUserAction } from "@/app/actions/inviteUser"; // ✅ import server action
+import { inviteUserAction } from "@/actions/inviteUser"; // ✅ import server action
 
 import { InviteUserModalProps } from "@/types/types";
 

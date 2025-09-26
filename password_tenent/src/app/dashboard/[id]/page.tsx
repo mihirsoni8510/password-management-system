@@ -4,16 +4,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Project, Credential } from "@/types/types";
+import { Project, Credential, Tenant } from "@/types/types";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
-
-interface Tenant {
-  id: string;
-  name: string;
-  description?: string;
-  projects?: Project[];
-}
+import { getDashboardData, getProjectDetails } from "@/actions/dashboard";
+import { toast } from "sonner";
 
 export default function DashboardItemPage() {
   const { id } = useParams();
@@ -22,63 +17,51 @@ export default function DashboardItemPage() {
   const [type, setType] = useState<"tenant" | "project" | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    null
-  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [showCredentialModal, setShowCredentialModal] = useState(false);
-
   const [projects, setProjects] = useState<Project[]>([]);
   const [showProjectModal, setShowProjectModal] = useState(false);
 
+  // Load data based on the current route
   useEffect(() => {
-    async function fetchItem() {
+    async function loadData() {
       try {
-        // Try tenant first
-        let res = await fetch(`/api/tenants/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          setItem(data);
+        setLoading(true);
+        
+        // First try to load as tenant
+        const tenantData = await getDashboardData(id as string);
+        if (tenantData && !('error' in tenantData)) {
+          setItem(tenantData.tenant);
           setType("tenant");
-          setProjects(data.projects || []);
+          setProjects(tenantData.projects || []);
           return;
         }
-
-        res = await fetch(`/api/projects/${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          setItem(data);
+        
+        // If not a tenant, try to load as project
+        const projectData = await getProjectDetails(id as string);
+        if (projectData && !('error' in projectData)) {
+          setItem(projectData.project);
           setType("project");
-          setSelectedProjectId(data.id);
+          setSelectedProjectId(projectData.project.id);
+          setCredentials(projectData.credentials || []);
           return;
         }
-      } catch (err) {
-        console.error("Failed to fetch item", err);
+        
+        // If we get here, neither tenant nor project was found
+        toast.error('Item not found');
+        router.push('/dashboard');
+        
+      } catch (error) {
+        console.error('Error loading data:', error);
+        toast.error('Failed to load data');
       } finally {
         setLoading(false);
       }
     }
-    fetchItem();
-  }, [id]);
-
-  useEffect(() => {
-    if (!selectedProjectId) return;
-
-    async function fetchCredentials() {
-      try {
-        const res = await fetch(
-          `/api/projects/${selectedProjectId}/credentials`
-        );
-        if (!res.ok) throw new Error("Failed to fetch credentials");
-        const data = await res.json();
-        setCredentials(data);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    fetchCredentials();
-  }, [selectedProjectId]);
+    
+    loadData();
+  }, [id, router]);
 
   function handleProjectSaved(project: Project) {
     setProjects((prev) => [...prev, project]);

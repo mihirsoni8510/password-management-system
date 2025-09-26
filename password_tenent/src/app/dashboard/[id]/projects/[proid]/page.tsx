@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import GrantPermissionModal from "@/components/GrantPermissionModal";
+import { toast } from "sonner";
 
-import { Project, Credential, Permission } from "@/types/types";
-import { Card } from "@/components/ui/card";
+import { Project, Credential, User, Permission } from "@/types/types";
+import { getProjectDetails } from "@/actions/dashboard";
+import { deleteCredential } from "@/actions/credentials";
 
 import {
   Table,
@@ -88,12 +91,21 @@ export default function ProjectDetails() {
   // Load project details
   useEffect(() => {
     async function fetchProject() {
-      const res = await fetch(`/api/projects/${proid}`, {
-        credentials: "include",
-      });
-
-      if (res.ok) setProject(await res.json());
-      setLoading(false);
+      try {
+        setLoading(true);
+        const data = await getProjectDetails(proid as string);
+        if (data && !('error' in data)) {
+          setProject(data.project);
+          setCredentials(data.credentials || []);
+        } else {
+          toast.error(data?.error || 'Failed to load project');
+        }
+      } catch (error) {
+        console.error('Error loading project:', error);
+        toast.error('Failed to load project');
+      } finally {
+        setLoading(false);
+      }
     }
     if (proid) fetchProject();
   }, [proid]);
@@ -113,25 +125,43 @@ export default function ProjectDetails() {
         return;
       }
 
-      if (role === "admin" || role === "super_admin") {
-        const res = await fetch(`/api/projects/${proid}/credentials`, {
-          credentials: "include",
-        });
-        if (res.ok) setCredentials(await res.json());
-      } else {
-        const res = await fetch(`/api/projects/${proid}/users/cred`, {
-          credentials: "include",
-        });
-
-        if (!res.ok) {
-          setCredentials([]);
+      try {
+        if (role === "admin" || role === "super_admin") {
+          const result = await getProjectDetails(proid as string);
+          if (result && 'project' in result && result.project) {
+            setCredentials(result.credentials || []);
+          } else {
+            console.error('Error fetching project details:', result?.error);
+            setCredentials([]);
+          }
         } else {
-          const creds: Credential[] = await res.json();
-          setCredentials(creds);
+          // For regular users, we need to fetch their accessible credentials
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) {
+            const { data: permissions } = await supabase
+              .from('permissions')
+              .select('credential_id')
+              .eq('user_id', session.user.id);
+            
+            if (permissions && permissions.length > 0) {
+              const { data: userCreds } = await supabase
+                .from('credentials')
+                .select('*')
+                .in('id', permissions.map(p => p.credential_id))
+                .eq('project_id', proid);
+              
+              setCredentials(userCreds || []);
+            } else {
+              setCredentials([]);
+            }
+          }
         }
+      } catch (error) {
+        console.error('Error fetching credentials:', error);
+        setCredentials([]);
+      } finally {
+        setCredLoading(false);
       }
-
-      setCredLoading(false);
     }
 
     if (proid && role !== null) fetchCredentials();
@@ -163,15 +193,19 @@ export default function ProjectDetails() {
 
     setDeleteLoading(true);
 
-    const res = await fetch(`/api/projects/${proid}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .delete()
+        .eq('id', proid);
 
-    if (res.ok) {
+      if (error) throw error;
+      
+      toast.success('Project deleted successfully');
       router.push(`/dashboard`);
-    } else {
-      alert("Failed to delete project");
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to delete project');
       setDeleteLoading(false);
     }
   }
@@ -199,19 +233,14 @@ export default function ProjectDetails() {
 
     setDeleteCredLoading(true);
 
-    const res = await fetch(`/api/projects/${proid}/credentials`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: deleteCred.id }),
-      credentials: "include",
-    });
-
-    if (res.ok) {
+    try {
+      await deleteCredential(deleteCred.id, proid as string);
       setCredentials((prev) => prev.filter((c) => c.id !== deleteCred.id));
       closeDeleteCredModal();
-    } else {
-      const errorData = await res.json();
-      alert("Failed to delete credential: " + errorData.error);
+      toast.success('Credential deleted successfully');
+    } catch (error) {
+      console.error('Error deleting credential:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to delete credential');
       setDeleteCredLoading(false);
     }
   }
@@ -539,8 +568,8 @@ function PermissionModal({
 }) {
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
-  const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [users, setUsers] = useState<User[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -552,6 +581,8 @@ function PermissionModal({
     if (!currentUserId) return;
 
     async function fetchPermissions() {
+      if (!currentUserId) return;
+      
       setLoading(true);
       const res = await fetch(
         `/api/projects/${credential.project_id}/credentials/${credential.id}/permission`,
