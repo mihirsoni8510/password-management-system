@@ -13,7 +13,7 @@ type Project = {
 }
 
 export async function createProject(project: Omit<Project, 'id' | 'created_at' | 'updated_at'>) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('projects')
     .insert([project])
@@ -29,7 +29,7 @@ export async function createProject(project: Omit<Project, 'id' | 'created_at' |
 }
 
 export async function updateProject(id: string, updates: Partial<Project>) {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('projects')
     .update(updates)
@@ -46,7 +46,7 @@ export async function updateProject(id: string, updates: Partial<Project>) {
 }
 
 export async function deleteProject(id: string, tenantId: string) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { error } = await supabase
     .from('projects')
     .delete()
@@ -60,7 +60,7 @@ export async function deleteProject(id: string, tenantId: string) {
 }
 
 export async function getProject(id: string) {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('projects')
     .select('*')
@@ -75,7 +75,7 @@ export async function getProject(id: string) {
 }
 
 export async function getProjects(tenantId: string) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('projects')
     .select('*')

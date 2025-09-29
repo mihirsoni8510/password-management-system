@@ -16,7 +16,7 @@ type Permission = {
 }
 
 export async function createCredential(credential: Omit<Credential, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   
   const { data, error } = await supabase
@@ -43,7 +43,7 @@ export async function updateCredential(
   id: string, 
   updates: Partial<Omit<Credential, 'id' | 'created_at' | 'created_by'>>
 ) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   
   const { data, error } = await supabase
@@ -68,7 +68,7 @@ export async function updateCredential(
 }
 
 export async function deleteCredential(id: string, projectId: string): Promise<void> {
-  const supabase = createServerClient()
+  const supabase =await  createServerClient()
   const { error } = await supabase
     .from('credentials')
     .delete()
@@ -82,7 +82,7 @@ export async function deleteCredential(id: string, projectId: string): Promise<v
 }
 
 export async function getCredential(id: string): Promise<Credential> {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('credentials')
     .select('*')
@@ -97,7 +97,7 @@ export async function getCredential(id: string): Promise<Credential> {
 }
 
 export async function getCredentials(projectId: string): Promise<Credential[]> {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('credentials')
     .select('*')
@@ -112,7 +112,7 @@ export async function getCredentials(projectId: string): Promise<Credential[]> {
 }
 
 export async function getPermissions(credentialId: string, projectId: string) {
-  const supabase = createServerClient()
+  const supabase =await  createServerClient()
   
   // First verify the credential belongs to the project
   const { data: credential, error: credentialError } = await supabase
@@ -154,7 +154,7 @@ export async function getPermissions(credentialId: string, projectId: string) {
 }
 
 export async function createPermission(permission: Omit<Permission, 'id' | 'created_at' | 'updated_at'>) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('permissions')
     .insert([permission])
@@ -170,7 +170,7 @@ export async function createPermission(permission: Omit<Permission, 'id' | 'crea
 }
 
 export async function updatePermission(id: string, updates: Partial<Permission>) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('permissions')
     .update(updates)
@@ -187,7 +187,7 @@ export async function updatePermission(id: string, updates: Partial<Permission>)
 }
 
 export async function deletePermission(id: string, credentialId: string) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { error } = await supabase
     .from('permissions')
     .delete()

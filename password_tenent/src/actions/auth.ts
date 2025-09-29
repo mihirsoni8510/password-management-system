@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 
 export async function signInWithPassword(email: string, password: string) {
-  const supabase = createServerClient();
+  const supabase =await createServerClient();
   
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -48,7 +48,7 @@ export async function signInWithPassword(email: string, password: string) {
 }
 
 export async function signOut() {
-  const supabase = createServerClient();
+  const supabase = await createServerClient();
   await supabase.auth.signOut();
   revalidatePath('/');
   return { success: true };

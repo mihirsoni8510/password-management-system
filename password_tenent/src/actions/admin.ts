@@ -1,40 +1,72 @@
-'use server';
+"use server";
 
-import { createServerClient } from '@/lib/supabase/server';
-import { revalidatePath } from 'next/cache';
+import { createServerClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
 
 export async function getAdminData() {
-  const supabase = createServerClient();
-  
-  // Get all tenants with their projects
-  const { data: tenants, error: tenantsError } = await supabase
-    .from('tenants')
-    .select('*, projects(*, credentials(count))');
+  const supabase = await createServerClient();
 
-  if (tenantsError) {
-    return { error: tenantsError.message };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated" };
+
+  const { data: memberships, error: membershipsError } = await supabase
+    .from("tenant_members")
+    .select("tenant_id, role, user_id")
+    .eq("user_id", user.id);
+
+  if (membershipsError) return { error: membershipsError.message };
+
+  const isSuperAdmin = memberships?.some((m) => m.role === "super_admin");
+
+  let tenantsData;
+  if (isSuperAdmin) {
+    const { data, error } = await supabase
+      .from("tenants")
+      .select(
+        "*, tenant_members(user_id, role), projects(*, credentials(count))"
+      );
+    if (error) return { error: error.message };
+    tenantsData = data;
+  } else {
+    const { data, error } = await supabase
+      .from("tenants")
+      .select(
+        "*, tenant_members(user_id, role), projects(*, credentials(count))"
+      )
+      .eq("tenant_members.user_id", user.id);
+    if (error) return { error: error.message };
+    tenantsData = data;
   }
 
-  // Get all users with their roles
+  const tenants =
+    tenantsData?.map((tenant) => ({
+      ...tenant,
+      role:
+        tenant.tenant_members?.find((m) => m.user_id === user.id)?.role || null,
+    })) || [];
+
   const { data: users, error: usersError } = await supabase
-    .from('users')
-    .select('*, tenant_members(tenant_id, role)');
+    .from("users")
+    .select("*, tenant_members(tenant_id, role)");
 
-  if (usersError) {
-    return { error: usersError.message };
-  }
+  if (usersError) return { error: usersError.message };
 
-  return {
-    tenants,
-    users,
-  };
+  return { tenants, users };
 }
 
-export async function createTenant(data: { name: string; description?: string }) {
-  const supabase = createServerClient();
-  
+const result = await getAdminData();
+console.log("getAdminData result:", result);
+
+export async function createTenant(data: {
+  name: string;
+  description?: string;
+}) {
+  const supabase = await createServerClient();
+
   const { data: tenant, error } = await supabase
-    .from('tenants')
+    .from("tenants")
     .insert([data])
     .select()
     .single();
@@ -43,17 +75,20 @@ export async function createTenant(data: { name: string; description?: string })
     return { error: error.message };
   }
 
-  revalidatePath('/superadmin');
+  revalidatePath("/superadmin");
   return { tenant };
 }
 
-export async function updateTenant(id: string, data: { name: string; description?: string }) {
-  const supabase = createServerClient();
-  
+export async function updateTenant(
+  id: string,
+  data: { name: string; description?: string }
+) {
+  const supabase = await createServerClient();
+
   const { data: tenant, error } = await supabase
-    .from('tenants')
+    .from("tenants")
     .update(data)
-    .eq('id', id)
+    .eq("id", id)
     .select()
     .single();
 
@@ -61,22 +96,19 @@ export async function updateTenant(id: string, data: { name: string; description
     return { error: error.message };
   }
 
-  revalidatePath('/superadmin');
+  revalidatePath("/superadmin");
   return { tenant };
 }
 
 export async function deleteTenant(id: string) {
-  const supabase = createServerClient();
-  
-  const { error } = await supabase
-    .from('tenants')
-    .delete()
-    .eq('id', id);
+  const supabase = await createServerClient();
+
+  const { error } = await supabase.from("tenants").delete().eq("id", id);
 
   if (error) {
     return { error: error.message };
   }
 
-  revalidatePath('/superadmin');
+  revalidatePath("/superadmin");
   return { success: true };
 }

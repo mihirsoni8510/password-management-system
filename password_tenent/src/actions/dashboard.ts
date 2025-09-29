@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 export async function getDashboardData(tenantId: string) {
-  const supabase = createServerClient();
+  const supabase = await createServerClient();
   
   // Get tenant details
   const { data: tenant, error: tenantError } = await supabase
@@ -49,7 +49,7 @@ export async function getDashboardData(tenantId: string) {
 }
 
 export async function getProjectDetails(projectId: string) {
-  const supabase = createServerClient();
+  const supabase =  await createServerClient();
   
   // Get project details
   const { data: project, error: projectError } = await supabase

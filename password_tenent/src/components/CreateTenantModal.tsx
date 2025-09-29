@@ -37,7 +37,7 @@ export default function CreateTenantModal({
 
   async function handleSave() {
     if (isSaving) return;
-    
+
     if (!tenantName.trim()) {
       toast({
         title: "Error",
@@ -56,12 +56,12 @@ export default function CreateTenantModal({
           id: tenant.id,
           name: tenantName,
         });
-        
+
         toast({
           title: "Success",
           description: "Tenant updated successfully",
         });
-        
+
         onCreated(updatedTenant);
       } else {
         // Create new tenant
@@ -88,15 +88,15 @@ export default function CreateTenantModal({
             });
           }
         }
-        
+
         toast({
           title: "Success",
           description: "Tenant created successfully",
         });
-        
+
         onCreated(newTenant);
       }
-      
+
       setTenantName("");
       setAdminEmail("");
       onClose();
@@ -105,7 +105,8 @@ export default function CreateTenantModal({
       console.error("Error saving tenant:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to save tenant",
+        description:
+          error instanceof Error ? error.message : "Failed to save tenant",
         variant: "destructive",
       });
     } finally {

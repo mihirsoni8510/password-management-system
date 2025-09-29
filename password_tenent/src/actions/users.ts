@@ -22,7 +22,7 @@ type Invitation = {
 }
 
 export async function inviteUser(invitation: Omit<Invitation, 'id' | 'created_at'>) {
-  const supabase = createServerClient()
+  const supabase = await  createServerClient()
   const { data, error } = await supabase
     .from('invitations')
     .insert([invitation])
@@ -40,7 +40,7 @@ export async function inviteUser(invitation: Omit<Invitation, 'id' | 'created_at
 }
 
 export async function getInvitations(tenantId: string) {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('invitations')
     .select('*')
@@ -55,7 +55,7 @@ export async function getInvitations(tenantId: string) {
 }
 
 export async function deleteInvitation(id: string, tenantId: string) {
-  const supabase = createServerClient()
+  const supabase = await  createServerClient()
   const { error } = await supabase
     .from('invitations')
     .delete()
@@ -69,7 +69,7 @@ export async function deleteInvitation(id: string, tenantId: string) {
 }
 
 export async function getCurrentUser() {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data: { user }, error } = await supabase.auth.getUser()
 
   if (error) {
@@ -94,7 +94,7 @@ export async function getCurrentUser() {
 }
 
 export async function updateUserProfile(userId: string, updates: Partial<User>) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('profiles')
     .update(updates)

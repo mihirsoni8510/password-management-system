@@ -13,7 +13,7 @@ type Tenant = {
 }
 
 export async function createTenant(tenant: Omit<Tenant, 'id' | 'created_at' | 'updated_at'>) {
-  const supabase = createServerClient()
+  const supabase = await  createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .insert([tenant])
@@ -30,7 +30,7 @@ export async function createTenant(tenant: Omit<Tenant, 'id' | 'created_at' | 'u
 }
 
 export async function updateTenant(id: string, updates: Partial<Tenant>) {
-  const supabase = createServerClient()
+  const supabase =await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .update(updates)
@@ -49,7 +49,7 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
 }
 
 export async function deleteTenant(id: string) {
-  const supabase = createServerClient()
+  const supabase =await  createServerClient()
   const { error } = await supabase
     .from('tenants')
     .delete()
@@ -64,7 +64,7 @@ export async function deleteTenant(id: string) {
 }
 
 export async function getTenant(id: string) {
-  const supabase = createServerClient()
+  const supabase =await  createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .select('*')
@@ -79,7 +79,7 @@ export async function getTenant(id: string) {
 }
 
 export async function getTenants() {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .select('*')
@@ -93,7 +93,7 @@ export async function getTenants() {
 }
 
 export async function getTenantUsers(tenantId: string) {
-  const supabase = createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenant_users')
     .select('*, users(*)')

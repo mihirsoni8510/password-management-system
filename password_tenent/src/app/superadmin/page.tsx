@@ -9,8 +9,12 @@ import CreateProjectModal from "@/components/CreateProjectModal";
 import { Edit2, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Project, Tenant } from "@/types/types";
-import { getAdminData, createTenant, updateTenant, deleteTenant } from "@/actions/admin";
 import { toast } from "sonner";
+import {
+  createTenant,
+  updateTenant,
+  deleteTenant,
+} from "@/actions/admin";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -27,101 +31,120 @@ export default function AdminDashboard() {
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
 
-  // NEW: Delete confirmation modal state
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingTenant, setDeletingTenant] = useState<Tenant | null>(null);
   const [deleteTenantName, setDeleteTenantName] = useState("");
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  useEffect(() => {
-    async function checkUserRoleAndLoad() {
+  async function checkUserRoleAndLoad() {
+    try {
+      setLoading(true);
       const {
         data: { user },
+        error: userError,
       } = await supabase.auth.getUser();
-      if (!user) {
+
+      if (userError || !user) {
         router.push("/login");
         return;
       }
 
-      setUserName(user.user_metadata?.full_name || user.email);
+      setUserName(user.user_metadata?.full_name || user.email || "Admin");
 
-      const { data: tenantMembers, error: memberError } = await supabase
+      const { data: tenantMembers, error: membersError } = await supabase
         .from("tenant_members")
         .select("role")
         .eq("user_id", user.id);
 
-      const roles = tenantMembers?.map((m) => m.role?.toLowerCase()) || [];
-      let role = "user";
-      if (roles.includes("super_admin")) role = "super_admin";
-      else if (roles.includes("admin")) role = "admin";
+      if (membersError) {
+        toast.error(membersError.message);
+        return;
+      }
 
-      if (memberError || role !== "super_admin") {
+      const isSuperAdmin =
+        tenantMembers?.some((m) => m.role === "super_admin") ?? false;
+
+      if (!isSuperAdmin) {
         router.push("/dashboard");
         return;
       }
 
-      setUserRole(role);
-      loadTenants();
+      setUserRole("super_admin");
+
+      await loadTenants(user.id);
+    } catch (err) {
+      console.error("Error checking user role:", err);
+      toast.error("Failed to load dashboard");
+    } finally {
+      setLoading(false);
     }
+  }
 
-    checkUserRoleAndLoad();
-  }, [router]);
-
-  const loadTenants = async () => {
+  const loadTenants = async (userId: string) => {
     try {
       setLoading(true);
-      const data = await getAdminData();
-      
-      if ('error' in data) {
-        toast.error(data.error);
-        return;
-      }
 
-      // Sort tenants with super_admin at the top
-      const sortedTenants = data.tenants?.sort((a, b) => {
+      const { data: tenantsData, error } = await supabase
+        .from("tenants")
+        .select("*, tenant_members(user_id, role), projects(*, credentials(count))");
+
+      if (error) throw error;
+
+      const tenantsWithRole = tenantsData?.map((tenant) => ({
+        ...tenant,
+        role:
+          tenant.tenant_members?.find((m) => m.user_id === userId)?.role ||
+          null,
+      })) || [];
+
+      const sortedTenants = tenantsWithRole.sort((a, b) => {
         if (a.role === "super_admin" && b.role !== "super_admin") return -1;
         if (b.role === "super_admin" && a.role !== "super_admin") return 1;
         return a.name.localeCompare(b.name);
-      }) || [];
+      });
 
       setTenants(sortedTenants);
-    } catch (err) {
-      console.error("Error loading tenants", err);
-      toast.error("Failed to load tenants");
+    } catch (err: any) {
+      console.error("Error loading tenants:", err);
+      toast.error(err.message || "Failed to load tenants");
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    checkUserRoleAndLoad();
+  }, []);
+
   if (loading) return <p className="p-6">Loading...</p>;
 
   const canManageTenants = userRole === "super_admin";
 
-  async function handleSaveTenant(tenant: Omit<Tenant, 'id'> & { id?: string }) {
+  async function handleSaveTenant(
+    tenant: Omit<Tenant, "id"> & { id?: string }
+  ) {
     try {
       let result;
-      
+
       if (tenant.id) {
-        // Update existing tenant
         const { id, ...updateData } = tenant;
         result = await updateTenant(id, updateData);
       } else {
-        // Create new tenant
         result = await createTenant(tenant);
       }
 
-      if ('error' in result) {
+      if ("error" in result) {
         toast.error(result.error);
         return false;
       }
 
-      toast.success(`Tenant ${tenant.id ? 'updated' : 'created'} successfully`);
-      await loadTenants();
+      toast.success(`Tenant ${tenant.id ? "updated" : "created"} successfully`);
+      await loadTenants(""); // reload tenants
       return true;
     } catch (error) {
-      console.error('Error saving tenant:', error);
-      toast.error('Failed to save tenant');
+      console.error("Error saving tenant:", error);
+      toast.error("Failed to save tenant");
       return false;
     }
   }
@@ -157,54 +180,35 @@ export default function AdminDashboard() {
 
   async function handleDeleteTenant() {
     if (!deletingTenant) return;
-    if (deleteConfirmText !== `delete ${deletingTenant.name}`) return;
+    if (deleteConfirmText !== "delete my tenant") return;
 
     setDeleteLoading(true);
-
     try {
       const result = await deleteTenant(deletingTenant.id);
-      
-      if ('error' in result) {
-        throw new Error(result.error);
-      }
+      if ("error" in result) throw new Error(result.error);
 
-      // Refresh the tenants list
-      await loadTenants();
-      
-      toast.success('Tenant deleted successfully');
+      await loadTenants("");
+      toast.success("Tenant deleted successfully");
       closeDeleteModal();
-    } catch (error: any) {
-      console.error('Error deleting tenant:', error);
-      toast.error(error.message || 'Failed to delete tenant');
+    } catch (err: any) {
+      console.error("Error deleting tenant:", err);
+      toast.error(err.message || "Failed to delete tenant");
     } finally {
       setDeleteLoading(false);
     }
   }
 
   function handleTenantSaved(tenant: Tenant | null) {
-    if (!tenant || !tenant.id) return; // <-- early return if invalid
+    if (!tenant || !tenant.id) return;
 
     setTenants((prev) => {
-      // Filter out invalid tenants
-      const validTenants = prev.filter((t) => t && t.id);
-
-      // Find index safely
-      const index = validTenants.findIndex((t) => t.id === tenant.id);
-
+      const index = prev.findIndex((t) => t.id === tenant.id);
       if (index !== -1) {
-        const updated = [...validTenants];
-        updated[index] = {
-          ...tenant,
-          projects:
-            tenant.projects && tenant.projects.length > 0
-              ? tenant.projects
-              : updated[index].projects,
-        };
+        const updated = [...prev];
+        updated[index] = { ...tenant };
         return updated;
       }
-
-      // If tenant not found, add to the list
-      return [...validTenants, tenant];
+      return [...prev, tenant];
     });
 
     setEditingTenant(null);
@@ -272,7 +276,7 @@ export default function AdminDashboard() {
         onSaved={handleProjectSaved}
       />
 
-      {/* Vercel-style Delete Confirmation Modal */}
+      {/* Delete Modal */}
       {deleteModalOpen && deletingTenant && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <Card className="p-6 w-[500px] max-w-[90vw]">
@@ -283,8 +287,7 @@ export default function AdminDashboard() {
                 </h2>
                 <p className="text-gray-600 mt-2">
                   This will permanently delete the tenant &quot;
-                  {deletingTenant.name}&quot; and all related resources
-                  including projects, credentials, and user associations.
+                  {deletingTenant.name}&quot; and all related resources.
                 </p>
               </div>
 
@@ -298,7 +301,6 @@ export default function AdminDashboard() {
                     value={deleteTenantName}
                     onChange={(e) => setDeleteTenantName(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                    placeholder=""
                   />
                 </div>
 
@@ -311,7 +313,6 @@ export default function AdminDashboard() {
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                    placeholder=""
                   />
                 </div>
               </div>
@@ -328,9 +329,7 @@ export default function AdminDashboard() {
                   variant="destructive"
                   onClick={handleDeleteTenant}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${
-                    !isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
-                  }`}
+                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Tenant"}
                 </Button>
@@ -344,55 +343,52 @@ export default function AdminDashboard() {
         {tenants.length === 0 ? (
           <p className="text-muted-foreground">No tenants found</p>
         ) : (
-          tenants.map(
-            (t) =>
-              t?.name && (
-                <Card
-                  key={t.id}
-                  className="w-full cursor-pointer hover:shadow-md transition"
-                  onClick={() => router.push(`/dashboard/${t.id}`)}
-                >
-                  <CardHeader className="flex justify-between items-center">
-                    <CardTitle className="flex items-center">
-                      {t.name}
-                      {t.role === "super_admin" && (
-                        <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
-                          SUPER ADMIN
-                        </span>
-                      )}
-                    </CardTitle>
-
-                    <div className="flex space-x-2">
-                      {canManageTenants && t.role !== "super_admin" && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation(); // prevent card click
-                              handleEditTenant(t);
-                            }}
-                          >
-                            <Edit2 size={16} />
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={(e) => {
-                              e.stopPropagation(); // prevent card click
-                              openDeleteModal(t);
-                            }}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </CardHeader>
-                </Card>
-              )
-          )
+          tenants
+            .filter((t) => t && t.id && t.name)
+            .map((t) => (
+              <Card
+                key={t.id}
+                className="w-full cursor-pointer hover:shadow-md transition"
+                onClick={() => router.push(`/dashboard/${t.id}`)}
+              >
+                <CardHeader className="flex justify-between items-center">
+                  <CardTitle className="flex items-center">
+                    {t.name}
+                    {t.role === "super_admin" && (
+                      <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
+                        SUPER ADMIN
+                      </span>
+                    )}
+                  </CardTitle>
+                  <div className="flex space-x-2">
+                    {canManageTenants && t.role !== "super_admin" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditTenant(t);
+                          }}
+                        >
+                          <Edit2 size={16} />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDeleteModal(t);
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </CardHeader>
+              </Card>
+            ))
         )}
       </div>
     </div>
