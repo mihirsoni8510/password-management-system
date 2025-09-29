@@ -46,7 +46,6 @@ export async function inviteUserAction({
         {
           id: newTenantId,
           name: `${email.split("@")[0]}'s Tenant`,
-          email: email.toLowerCase(),
         },
       ]);
       if (tenantError) throw tenantError;
@@ -82,7 +81,7 @@ export async function inviteUserAction({
     // ✅ Use only NEXT_PUBLIC_APP_URL
     const appUrl = getAppUrl();
 
-    // Invite user via Supabase
+    // Invite user via Supabase Auth
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(email, {
         redirectTo: `${appUrl}/set-password`,
@@ -91,19 +90,33 @@ export async function inviteUserAction({
 
     if (inviteError) throw inviteError;
 
-    // Insert tenant member with pending/null user_id
-    const { error: insertError } = await supabase
+    // ✅ Check if tenant member already exists before inserting
+    const { data: existingMember, error: checkErr } = await supabase
       .from("tenant_members")
-      .insert([
-        {
-          tenant_id: targetTenantId,
-          user_id: null,
-          role: actualRole,
-          email: email.toLowerCase(),
-          status,
-        },
-      ]);
-    if (insertError) throw insertError;
+      .select("id")
+      .eq("tenant_id", targetTenantId)
+      .eq("email", email.toLowerCase())
+      .eq("role", actualRole)
+      .maybeSingle();
+
+    if (checkErr && checkErr.code !== "PGRST116") {
+      throw checkErr;
+    }
+
+    if (!existingMember) {
+      const { error: insertError } = await supabase
+        .from("tenant_members")
+        .insert([
+          {
+            tenant_id: targetTenantId,
+            user_id: null,
+            role: actualRole,
+            email: email.toLowerCase(),
+            status: "pending", 
+          },
+        ]);
+      if (insertError) throw insertError;
+    }
 
     // Fetch tenant credentials
     const { data: credentials, error: credError } = await supabase

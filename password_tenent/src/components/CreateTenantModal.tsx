@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { CreateTenantModalProps } from "@/types/types";
 import { useCreateTenant, useUpdateTenant } from "@/hooks/useTenants";
-import { inviteUser } from "@/actions/users";
+import { inviteUserByEmail } from "@/actions/users";
 
 export default function CreateTenantModal({
   open,
@@ -72,11 +72,10 @@ export default function CreateTenantModal({
         // If admin email is provided, invite them
         if (adminEmail) {
           try {
-            await inviteUser({
+            await inviteUserByEmail({
               email: adminEmail,
-              tenant_id: newTenant.id,
+              tenantId: newTenant.id,
               role: "admin",
-              invited_by: "", // This should be set by the server based on the session
             });
           } catch (error) {
             console.error("Failed to invite admin:", error);

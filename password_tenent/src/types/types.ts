@@ -17,15 +17,12 @@ export interface Credential {
   id: string;
   project_id: string;
   service_name: string;
+  metadata?: Record<string, unknown> | null;
+  created_at?: string | null;
+  updated_at?: string | null;
   url?: string | null;
+  password?: string | null;
   email?: string | null;
-  username?: string | null;
-  password: string;
-  notes?: string | null;
-  created_at: string;
-  updated_at?: string;
-  created_by?: string;
-  updated_by?: string;
 }
 
 export type TenantMember = {
@@ -39,8 +36,8 @@ export type CredentialPermission = {
   id: string;
   credential_id: string;
   user_id: string;
-  permission: string;
-  granted_by: string;
+  permission: 'view' | 'edit' | 'delete';
+  granted_at?: string | null;
 };
 
 export interface Permission {

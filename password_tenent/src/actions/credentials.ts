@@ -4,28 +4,28 @@ import { createServerClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import type { Credential } from '@/types/types'
 
-type Permission = {
-  id?: string
+type AggregatedPermission = {
+  // Synthetic ID composed as `${credential_id}:${user_id}` to support updates
+  id: string
   user_id: string
   credential_id: string
   can_view: boolean
   can_edit: boolean
   can_delete: boolean
-  created_at?: string
-  updated_at?: string
+  created_at?: string | null
+  updated_at?: string | null
+  // Optional denormalized user info (mapped in getPermissions)
+  profiles?: { id: string; email: string; full_name?: string }
 }
 
-export async function createCredential(credential: Omit<Credential, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>) {
+export async function createCredential(credential: Omit<Credential, 'id' | 'created_at' | 'updated_at'>) {
   const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
   
   const { data, error } = await supabase
     .from('credentials')
     .insert([
       {
         ...credential,
-        created_by: user?.id,
-        updated_by: user?.id,
       }
     ])
     .select()
@@ -41,17 +41,15 @@ export async function createCredential(credential: Omit<Credential, 'id' | 'crea
 
 export async function updateCredential(
   id: string, 
-  updates: Partial<Omit<Credential, 'id' | 'created_at' | 'created_by'>>
+  updates: Partial<Omit<Credential, 'id' | 'created_at'>>
 ) {
   const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
   
   const { data, error } = await supabase
     .from('credentials')
     .update({
       ...updates,
       updated_at: new Date().toISOString(),
-      updated_by: user?.id
     })
     .eq('id', id)
     .select()
@@ -126,72 +124,135 @@ export async function getPermissions(credentialId: string, projectId: string) {
     throw new Error('Credential not found or access denied')
   }
 
-  // Get all permissions for this credential
-  const { data: permissions, error } = await supabase
-    .from('permissions')
+  // Fetch raw permission rows from credential_permissions and nest auth.users
+  const { data: rawPerms, error } = await supabase
+    .from('credential_permissions')
     .select(`
       id,
+      credential_id,
       user_id,
-      can_view,
-      can_edit,
-      can_delete,
-      created_at,
-      updated_at,
-      profiles (
+      permission,
+      granted_at,
+      "auth.users" (
         id,
-        email,
-        full_name
+        email
       )
     `)
     .eq('credential_id', credentialId)
-    .order('created_at', { ascending: false })
 
   if (error) {
     throw new Error(error.message)
   }
 
-  return permissions || []
+  // Aggregate per user into boolean flags expected by the client hooks
+  const map = new Map<string, AggregatedPermission>()
+  for (const row of rawPerms || []) {
+    const key = `${row.credential_id}:${row.user_id}`
+    const existing = map.get(key) || {
+      id: key,
+      credential_id: row.credential_id,
+      user_id: row.user_id,
+      can_view: false,
+      can_edit: false,
+      can_delete: false,
+      created_at: row.granted_at ?? null,
+      updated_at: row.granted_at ?? null,
+      profiles: (() => {
+        const authUsers = row["auth.users"] as { id: string; email: string }[] | { id: string; email: string } | null | undefined
+        // Supabase may return an array for nested selects; pick the first if so
+        const user = Array.isArray(authUsers) ? authUsers[0] : authUsers
+        return user ? { id: user.id, email: String(user.email || '') } : undefined
+      })(),
+    }
+    if (row.permission === 'view') existing.can_view = true
+    if (row.permission === 'edit') existing.can_edit = true
+    if (row.permission === 'delete') existing.can_delete = true
+    map.set(key, existing)
+  }
+  return Array.from(map.values())
 }
 
-export async function createPermission(permission: Omit<Permission, 'id' | 'created_at' | 'updated_at'>) {
+export async function createPermission(permission: { user_id: string; credential_id: string; can_view: boolean; can_edit: boolean; can_delete: boolean; }) {
   const supabase = await createServerClient()
-  const { data, error } = await supabase
-    .from('permissions')
-    .insert([permission])
-    .select()
-    .single()
+  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete' }>
+  if (permission.can_view) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'view' })
+  if (permission.can_edit) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'edit' })
+  if (permission.can_delete) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'delete' })
 
-  if (error) {
-    throw new Error(error.message)
+  if (rows.length > 0) {
+    const { error: insertError } = await supabase
+      .from('credential_permissions')
+      .insert(rows)
+    if (insertError) {
+      throw new Error(insertError.message)
+    }
   }
 
   revalidatePath(`/dashboard/credentials/${permission.credential_id}`)
-  return data
+  return {
+    id: `${permission.credential_id}:${permission.user_id}`,
+    user_id: permission.user_id,
+    credential_id: permission.credential_id,
+    can_view: permission.can_view,
+    can_edit: permission.can_edit,
+    can_delete: permission.can_delete,
+  } as AggregatedPermission
 }
 
-export async function updatePermission(id: string, updates: Partial<Permission>) {
+export async function updatePermission(id: string, updates: { can_view: boolean; can_edit: boolean; can_delete: boolean }) {
   const supabase = await createServerClient()
-  const { data, error } = await supabase
-    .from('permissions')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error) {
-    throw new Error(error.message)
+  // Parse synthetic id
+  const [credential_id, user_id] = id.split(':')
+  if (!credential_id || !user_id) {
+    throw new Error('Invalid permission identifier')
   }
 
-  revalidatePath(`/dashboard/credentials/${updates.credential_id}`)
-  return data
+  // Upsert by replacing current set with desired set
+  // 1) Delete all existing permissions for this user/credential
+  const { error: delError } = await supabase
+    .from('credential_permissions')
+    .delete()
+    .eq('credential_id', credential_id)
+    .eq('user_id', user_id)
+  if (delError) {
+    throw new Error(delError.message)
+  }
+
+  // 2) Insert selected permissions
+  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete' }>
+  if (updates.can_view) rows.push({ credential_id, user_id, permission: 'view' })
+  if (updates.can_edit) rows.push({ credential_id, user_id, permission: 'edit' })
+  if (updates.can_delete) rows.push({ credential_id, user_id, permission: 'delete' })
+
+  if (rows.length > 0) {
+    const { error: insertError } = await supabase
+      .from('credential_permissions')
+      .insert(rows)
+    if (insertError) {
+      throw new Error(insertError.message)
+    }
+  }
+
+  revalidatePath(`/dashboard/credentials/${credential_id}`)
+  return {
+    id,
+    user_id,
+    credential_id,
+    ...updates,
+  } as AggregatedPermission
 }
 
 export async function deletePermission(id: string, credentialId: string) {
   const supabase = await createServerClient()
+  // Parse synthetic id and delete all rows for the user/credential
+  const [credId, userId] = id.split(':')
+  const targetCredentialId = credentialId || credId
+  const targetUserId = userId
   const { error } = await supabase
-    .from('permissions')
+    .from('credential_permissions')
     .delete()
-    .eq('id', id)
+    .eq('credential_id', targetCredentialId)
+    .eq('user_id', targetUserId)
 
   if (error) {
     throw new Error(error.message)

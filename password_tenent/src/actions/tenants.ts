@@ -31,14 +31,6 @@ export async function createTenant(tenant: { name: string; description?: string 
     throw new Error(error.message)
   }
 
-  // Assign current user as tenant owner/super_admin via membership table
-  const { error: memberError } = await supabase
-    .from('tenant_members')
-    .insert([{ tenant_id: newTenant.id, user_id: user.id, role: 'super_admin' }])
-
-  if (memberError) {
-    throw new Error(memberError.message)
-  }
 
   revalidatePath('/dashboard')
   revalidatePath('/superadmin')

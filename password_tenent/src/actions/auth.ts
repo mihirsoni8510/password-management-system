@@ -32,7 +32,8 @@ export async function signInWithPassword(email: string, password: string) {
     const { error: updateError } = await supabase
       .from('tenant_members')
       .update({ user_id: data.user.id })
-      .eq('email', email.toLowerCase());
+      .eq('email', email.toLowerCase())
+      .is('user_id', null); // only link if still null
 
     if (updateError) {
       return { error: 'Failed to activate tenant membership.' };

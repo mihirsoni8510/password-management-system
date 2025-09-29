@@ -41,7 +41,7 @@ export default function EditCredentialPage({ params }: Props) {
       url: credential?.url || "",
       email: credential?.email || "",
       password: "", // Don't pre-fill password for security
-      notes: credential?.notes || "",
+   
     },
   });
 
@@ -53,7 +53,7 @@ export default function EditCredentialPage({ params }: Props) {
         url: credential.url || "",
         email: credential.email || "",
         password: "", // Don't pre-fill password for security
-        notes: credential.notes || "",
+   
       });
     }
   }, [credential, form]);
@@ -181,23 +181,7 @@ export default function EditCredentialPage({ params }: Props) {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Notes</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder="Any additional notes about this credential" 
-                        className="min-h-[100px]"
-                        {...field} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+    
 
               <div className="flex justify-end space-x-4 pt-4">
                 <Button

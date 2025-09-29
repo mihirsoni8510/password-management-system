@@ -3,6 +3,14 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
+// Narrow type for tenant member items used in getAdminData()
+type TenantMember = {
+  user_id: string | null;
+  email: string | null;
+  role: string;
+  status?: string | null;
+};
+
 export async function getAdminData() {
   const supabase = await createServerClient();
 
@@ -13,7 +21,7 @@ export async function getAdminData() {
 
   const { data: memberships, error: membershipsError } = await supabase
     .from("tenant_members")
-    .select("tenant_id, role, user_id")
+    .select("tenant_id, role, user_id, email, status")
     .eq("user_id", user.id);
 
   if (membershipsError) return { error: membershipsError.message };
@@ -25,7 +33,7 @@ export async function getAdminData() {
     const { data, error } = await supabase
       .from("tenants")
       .select(
-        "*, tenant_members(user_id, role), projects(*, credentials(count))"
+        "*, tenant_members(user_id, role, email, status), projects(*, credentials(count))"
       );
     if (error) return { error: error.message };
     tenantsData = data;
@@ -33,7 +41,7 @@ export async function getAdminData() {
     const { data, error } = await supabase
       .from("tenants")
       .select(
-        "*, tenant_members(user_id, role), projects(*, credentials(count))"
+        "*, tenant_members(user_id, role, email, status), projects(*, credentials(count))"
       )
       .eq("tenant_members.user_id", user.id);
     if (error) return { error: error.message };
@@ -44,43 +52,52 @@ export async function getAdminData() {
     tenantsData?.map((tenant) => ({
       ...tenant,
       role:
-        tenant.tenant_members?.find((m) => m.user_id === user.id)?.role || null,
+        tenant.tenant_members?.find((m: TenantMember) => m.user_id === user.id)?.role ||
+        tenant.tenant_members?.find((m: TenantMember) => m.email === user.email)?.role ||
+        null,
     })) || [];
 
   const { data: users, error: usersError } = await supabase
     .from("users")
-    .select("*, tenant_members(tenant_id, role)");
+    .select("*, tenant_members(tenant_id, role, email, status)");
 
   if (usersError) return { error: usersError.message };
 
   return { tenants, users };
 }
 
-
-export async function createTenant(data: {
+// ✅ Create tenant + invite admin
+export async function createTenantAndInvite(data: {
   name: string;
-  description?: string;
+  inviteEmail?: string;
 }) {
   const supabase = await createServerClient();
 
+  const {
+    data: { user },
+    error: userErr,
+  } = await supabase.auth.getUser();
+  if (userErr || !user) return { error: "Not authenticated" };
+
   const { data: tenant, error } = await supabase
     .from("tenants")
-    .insert([data])
-    .select()
+    .insert([
+      {
+        name: data.name,
+        ...(data.inviteEmail ? { email: data.inviteEmail.toLowerCase() } : {}),
+      },
+    ])
     .single();
 
-  if (error) {
-    return { error: error.message };
-  }
+  if (error) return { error: error.message };
+
 
   revalidatePath("/superadmin");
   return { tenant };
 }
 
-export async function updateTenant(
-  id: string,
-  data: { name: string; description?: string }
-) {
+// Update tenant
+export async function updateTenant(id: string, data: { name: string }) {
   const supabase = await createServerClient();
 
   const { data: tenant, error } = await supabase
@@ -90,22 +107,19 @@ export async function updateTenant(
     .select()
     .single();
 
-  if (error) {
-    return { error: error.message };
-  }
+  if (error) return { error: error.message };
 
   revalidatePath("/superadmin");
   return { tenant };
 }
 
+// Delete tenant
 export async function deleteTenant(id: string) {
   const supabase = await createServerClient();
 
   const { error } = await supabase.from("tenants").delete().eq("id", id);
 
-  if (error) {
-    return { error: error.message };
-  }
+  if (error) return { error: error.message };
 
   revalidatePath("/superadmin");
   return { success: true };

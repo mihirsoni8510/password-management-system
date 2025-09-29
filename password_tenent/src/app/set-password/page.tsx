@@ -57,7 +57,8 @@ export default function SetPasswordPage() {
           status: "active",
           user_id: data.user.id,
         })
-        .eq("email", data.user.email?.toLowerCase());
+        .eq("email", data.user.email?.toLowerCase())
+        .is("user_id", null); // only link if not already linked
 
       alert("Password set successfully!");
       await supabase.auth.signOut();

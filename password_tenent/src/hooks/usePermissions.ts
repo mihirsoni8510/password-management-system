@@ -45,15 +45,15 @@ export function usePermissions(credentialId: string, projectId: string): UsePerm
     queryFn: async (): Promise<PermissionWithUser[]> => {
       const data = await getPermissions(credentialId, projectId);
       // Transform the data to match the PermissionWithUser type
-      return data.map((perm: any) => ({
+      return data.map((perm) => ({
         id: perm.id,
         user_id: perm.user_id,
         credential_id: perm.credential_id || credentialId,
         can_view: Boolean(perm.can_view),
         can_edit: Boolean(perm.can_edit),
         can_delete: Boolean(perm.can_delete),
-        created_at: perm.created_at,
-        updated_at: perm.updated_at,
+        created_at: String(perm.created_at ?? ''),
+        updated_at: String(perm.updated_at ?? ''),
         profiles: Array.isArray(perm.profiles) && perm.profiles.length > 0 
           ? {
               id: perm.profiles[0].id,

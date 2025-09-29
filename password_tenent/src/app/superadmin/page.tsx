@@ -8,10 +8,10 @@ import CreateTenantModal from "../../components/CreateTenantModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import { Edit2, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { Project, Tenant } from "@/types/types";
+import { Project, Tenant, TenantMember } from "@/types/types";
 import { toast } from "sonner";
 import {
-  createTenant,
+  createTenantAndInvite,
   updateTenant,
   deleteTenant,
 } from "@/actions/admin";
@@ -23,6 +23,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const [openTenantModal, setOpenTenantModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
@@ -51,6 +52,7 @@ export default function AdminDashboard() {
       }
 
       setUserName(user.user_metadata?.full_name || user.email || "Admin");
+      setCurrentUserId(user.id);
 
       const { data: tenantMembers, error: membersError } = await supabase
         .from("tenant_members")
@@ -63,7 +65,7 @@ export default function AdminDashboard() {
       }
 
       const isSuperAdmin =
-        tenantMembers?.some((m) => m.role === "super_admin") ?? false;
+        tenantMembers?.some((m: Pick<TenantMember, "role">) => m.role === "super_admin") ?? false;
 
       if (!isSuperAdmin) {
         router.push("/dashboard");
@@ -94,7 +96,9 @@ export default function AdminDashboard() {
       const tenantsWithRole = tenantsData?.map((tenant) => ({
         ...tenant,
         role:
-          tenant.tenant_members?.find((m) => m.user_id === userId)?.role ||
+          tenant.tenant_members?.find(
+            (m: Pick<TenantMember, "user_id" | "role">) => m.user_id === userId
+          )?.role ||
           null,
       })) || [];
 
@@ -105,9 +109,10 @@ export default function AdminDashboard() {
       });
 
       setTenants(sortedTenants);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load tenants";
       console.error("Error loading tenants:", err);
-      toast.error(err.message || "Failed to load tenants");
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -131,7 +136,7 @@ export default function AdminDashboard() {
         const { id, ...updateData } = tenant;
         result = await updateTenant(id, updateData);
       } else {
-        result = await createTenant(tenant);
+        result = await createTenantAndInvite(tenant);
       }
 
       if ("error" in result) {
@@ -140,7 +145,7 @@ export default function AdminDashboard() {
       }
 
       toast.success(`Tenant ${tenant.id ? "updated" : "created"} successfully`);
-      await loadTenants(""); // reload tenants
+      await loadTenants(currentUserId || ""); // reload tenants with correct user id so roles compute correctly
       return true;
     } catch (error) {
       console.error("Error saving tenant:", error);
@@ -187,12 +192,13 @@ export default function AdminDashboard() {
       const result = await deleteTenant(deletingTenant.id);
       if ("error" in result) throw new Error(result.error);
 
-      await loadTenants("");
+      await loadTenants(currentUserId || "");
       toast.success("Tenant deleted successfully");
       closeDeleteModal();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete tenant";
       console.error("Error deleting tenant:", err);
-      toast.error(err.message || "Failed to delete tenant");
+      toast.error(message);
     } finally {
       setDeleteLoading(false);
     }

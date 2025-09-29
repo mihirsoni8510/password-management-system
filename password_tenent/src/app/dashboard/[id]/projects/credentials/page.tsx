@@ -75,7 +75,7 @@ export default function CredentialsPage({ params }: Props) {
                   )}
                 </div>
                 <span className="text-sm text-gray-400">
-                  {new Date(cred.created_at).toLocaleDateString()}
+                  {/* {new Date(cred.created_at).toLocaleDateString()} */}
                 </span>
               </div>
             </div>

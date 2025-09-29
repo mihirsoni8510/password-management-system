@@ -1,12 +1,16 @@
 import { createServerClient as createClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
-export async function createServerClient() {
+export async function createServerClient(p0?: { useServiceRole?: boolean }) {
   try {
     const cookieStore = await cookies();
 
+    const useServiceRole = !!p0?.useServiceRole;
+
     return createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      useServiceRole
+        ? process.env.SUPABASE_SERVICE_ROLE_KEY!
+        : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
         cookies: {
           get(name: string) {

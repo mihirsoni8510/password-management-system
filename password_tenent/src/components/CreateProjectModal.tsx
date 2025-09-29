@@ -54,6 +54,10 @@ export default function CreateProjectModal({
       setError("Project name is required");
       return;
     }
+    if (!tenantId) {
+      setError("Tenant is required to create a project");
+      return;
+    }
     
     setIsSaving(true);
     setError(null);

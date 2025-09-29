@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -33,9 +31,7 @@ const formSchema = z.object({
   service_name: z.string().min(1, "Service name is required"),
   url: z.string().url("Please enter a valid URL").or(z.literal("")),
   email: z.string().email("Please enter a valid email").or(z.literal("")),
-  username: z.string().optional(),
   password: z.string().min(1, "Password is required"),
-  notes: z.string().optional(),
 });
 
 type CreateCredentialsModalProps = {
@@ -63,9 +59,7 @@ export default function CreateCredentialsModal({
       service_name: credential?.service_name || "",
       url: credential?.url || "",
       email: credential?.email || "",
-      username: credential?.username || "",
-      password: "", // Don't pre-fill password for security
-      notes: credential?.notes || "",
+      password: "", 
     },
   });
 
@@ -76,9 +70,8 @@ export default function CreateCredentialsModal({
         service_name: credential?.service_name || "",
         url: credential?.url || "",
         email: credential?.email || "",
-        username: credential?.username || "",
-        password: "", // Don't pre-fill password for security
-        notes: credential?.notes || "",
+        password: "",
+      
       });
     }
   }, [open, credential, form]);
@@ -94,8 +87,6 @@ export default function CreateCredentialsModal({
       // Convert empty strings to null for database
       url: values.url || null,
       email: values.email || null,
-      username: values.username || null,
-      notes: values.notes || null,
     };
 
     if (credential) {
@@ -152,7 +143,7 @@ export default function CreateCredentialsModal({
               name="service_name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Service Name *</FormLabel>
+                  <FormLabel>Service Name </FormLabel>
                   <FormControl>
                     <Input
                       placeholder="e.g., AWS Console"
@@ -170,7 +161,7 @@ export default function CreateCredentialsModal({
               name="url"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>URL (optional)</FormLabel>
+                  <FormLabel>URL</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="https://"
@@ -189,7 +180,7 @@ export default function CreateCredentialsModal({
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email (optional)</FormLabel>
+                  <FormLabel>Email </FormLabel>
                   <FormControl>
                     <Input
                       placeholder="user@example.com"
@@ -205,28 +196,10 @@ export default function CreateCredentialsModal({
 
             <FormField
               control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Username (optional)</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="username"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password *</FormLabel>
+                  <FormLabel>Password </FormLabel>
                   <FormControl>
                     <Input
                       type="password"
@@ -239,25 +212,6 @@ export default function CreateCredentialsModal({
                   <p className="text-xs text-muted-foreground mt-1">
                     {credential ? "Leave blank to keep current password" : ""}
                   </p>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Notes (optional)</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Any additional information about this credential"
-                      className="min-h-[100px]"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
