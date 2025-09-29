@@ -56,8 +56,6 @@ export async function getAdminData() {
   return { tenants, users };
 }
 
-const result = await getAdminData();
-console.log("getAdminData result:", result);
 
 export async function createTenant(data: {
   name: string;

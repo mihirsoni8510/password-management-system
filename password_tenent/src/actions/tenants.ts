@@ -9,14 +9,21 @@ type Tenant = {
   description?: string
   created_at?: string
   updated_at?: string
-  owner_id: string
 }
 
-export async function createTenant(tenant: Omit<Tenant, 'id' | 'created_at' | 'updated_at'>) {
-  const supabase = await  createServerClient()
-  const { data, error } = await supabase
+export async function createTenant(tenant: { name: string; description?: string }) {
+  const supabase = await createServerClient()
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+  if (userError) throw new Error(userError.message)
+  if (!user) throw new Error('Not authenticated')
+
+  const { data: newTenant, error } = await supabase
     .from('tenants')
-    .insert([tenant])
+    .insert([{ name: tenant.name }])
     .select()
     .single()
 
@@ -24,9 +31,18 @@ export async function createTenant(tenant: Omit<Tenant, 'id' | 'created_at' | 'u
     throw new Error(error.message)
   }
 
+  // Assign current user as tenant owner/super_admin via membership table
+  const { error: memberError } = await supabase
+    .from('tenant_members')
+    .insert([{ tenant_id: newTenant.id, user_id: user.id, role: 'super_admin' }])
+
+  if (memberError) {
+    throw new Error(memberError.message)
+  }
+
   revalidatePath('/dashboard')
   revalidatePath('/superadmin')
-  return data
+  return newTenant
 }
 
 export async function updateTenant(id: string, updates: Partial<Tenant>) {

@@ -67,7 +67,6 @@ export default function CreateTenantModal({
         // Create new tenant
         const newTenant = await createTenant.mutateAsync({
           name: tenantName,
-          owner_id: "", // This should be set by the server based on the session
         });
 
         // If admin email is provided, invite them
