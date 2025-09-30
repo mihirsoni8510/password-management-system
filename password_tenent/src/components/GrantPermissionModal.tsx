@@ -279,11 +279,7 @@ export default function GrantPermissionModal({
         )}
       </div>
 
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="outline" onClick={onCancel}>
-          Close
-        </Button>
-      </div>
+      
     </div>
   );
 }

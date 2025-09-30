@@ -9,7 +9,7 @@ import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import GrantPermissionModal from "@/components/GrantPermissionModal";
 import { toast } from "sonner";
 
-import { Project, Credential, User, Permission } from "@/types/types";
+import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
 
@@ -24,6 +24,7 @@ import {
 
 import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useProjectUsers } from "@/hooks/useProjectUsers";
 
 export default function ProjectDetails() {
   const { id, proid } = useParams();
@@ -566,72 +567,21 @@ function PermissionModal({
   credential: Credential;
   onClose: () => void;
 }) {
-  const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [users, setUsers] = useState<User[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string>('');
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setCurrentUserId(data.user.id);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!currentUserId) return;
-
-    async function fetchPermissions() {
-      if (!currentUserId) return;
-      
-      setLoading(true);
-      const res = await fetch(
-        `/api/projects/${credential.project_id}/credentials/${credential.id}/permission`,
-        {
-          headers: { "x-user-id": currentUserId },
-        }
-      );
-      if (res.ok) setPermissions(await res.json());
-      setLoading(false);
-    }
-
-    async function fetchUsers() {
-      const res = await fetch(`/api/projects/${credential.project_id}/users`);
-      if (res.ok) {
-        const data = await res.json();
-        const mappedUsers = data.map((u: { id: string; name: string }) => ({
-          id: u.id,
-          name: u.name,
-        }));
-        setUsers(mappedUsers);
-      }
-    }
-
-    fetchPermissions();
-    fetchUsers();
-  }, [currentUserId, credential]);
+  // Use server action via TanStack Query to load users for the project's tenant
+  const { users, isLoading } = useProjectUsers(credential.project_id);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <Card className="p-6 w-[500px] max-h-[80vh] overflow-y-auto">
-        {loading && <p>Loading permissions...</p>}
+        {isLoading && <p>Loading...</p>}
 
         <div className="mt-4">
           <GrantPermissionModal
             credentialId={credential.id}
             credential={credential}
-            users={users}
-            onGrant={(newPerm) => {
-              if (
-                "id" in newPerm &&
-                "user_id" in newPerm &&
-                "permission" in newPerm
-              ) {
-                setPermissions((prev) => [newPerm, ...prev]);
-              } else if ("success" in newPerm) {
-                if (!newPerm.success && newPerm.message) {
-                  alert(newPerm.message);
-                }
-              }
+            users={users as User[]}
+            onGrant={(_res) => {
+              // GrantPermissionModal and usePermissions handle cache updates and toasts
             }}
           />
         </div>

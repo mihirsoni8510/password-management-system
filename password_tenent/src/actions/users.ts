@@ -12,6 +12,73 @@ type User = {
   updated_at?: string;
 };
 
+// List users for a given project's tenant
+export async function getProjectUsers(projectId: string) {
+  try {
+    const supabase = await createServerClient();
+
+    // 1) Find tenant for the project
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, tenant_id')
+      .eq('id', projectId)
+      .single();
+
+    if (projectError || !project) {
+      console.error('getProjectUsers: project lookup failed', projectError?.message);
+      return [] as Array<{ id: string; name: string; email: string }>;
+    }
+
+    // 2) Get tenant members with a real user_id
+    const { data: members, error: membersError } = await supabase
+      .from('tenant_members')
+      .select('user_id, email, status')
+      .eq('tenant_id', project.tenant_id);
+
+    if (membersError) {
+      console.error('getProjectUsers: members query failed', membersError.message);
+      return [] as Array<{ id: string; name: string; email: string }>;
+    }
+
+    const userIds = (members || [])
+      .map(m => (m as any).user_id as string | null)
+      .filter((id): id is string => !!id);
+
+    if (userIds.length === 0) return [] as Array<{ id: string; name: string; email: string }>;
+
+    // 3) Fetch profiles for these users
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, email, full_name')
+      .in('id', userIds);
+
+    if (profilesError) {
+      console.error('getProjectUsers: profiles query failed', profilesError.message);
+      return [] as Array<{ id: string; name: string; email: string }>;
+    }
+
+    const profilesById = new Map((profiles || []).map(p => [p.id, p] as const));
+
+    // 4) Map to simple shape expected by UI
+    const users = userIds
+      .map(id => {
+        const p = profilesById.get(id);
+        return {
+          id,
+          name: (p?.full_name as string) || '',
+          email: (p?.email as string) || '',
+        };
+      })
+      // Remove any duplicates while preserving order
+      .filter((u, idx, arr) => arr.findIndex(x => x.id === u.id) === idx);
+
+    return users as Array<{ id: string; name: string; email: string }>;
+  } catch (e) {
+    console.error('getProjectUsers: unexpected error', e);
+    return [] as Array<{ id: string; name: string; email: string }>;
+  }
+}
+
 // Invite a user via Supabase built-in function + track in tenant_members
 export async function inviteUserByEmail(args: {
   email: string;

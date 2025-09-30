@@ -124,24 +124,32 @@ export async function getPermissions(credentialId: string, projectId: string) {
     throw new Error('Credential not found or access denied')
   }
 
-  // Fetch raw permission rows from credential_permissions and nest auth.users
+  // Fetch raw permission rows from credential_permissions
   const { data: rawPerms, error } = await supabase
     .from('credential_permissions')
-    .select(`
-      id,
-      credential_id,
-      user_id,
-      permission,
-      granted_at,
-      "auth.users" (
-        id,
-        email
-      )
-    `)
+    .select(
+      `id, credential_id, user_id, permission, granted_at`
+    )
     .eq('credential_id', credentialId)
 
   if (error) {
     throw new Error(error.message)
+  }
+
+  // Fetch profile info for referenced users in a separate query
+  const userIds = Array.from(new Set((rawPerms || []).map(r => r.user_id).filter(Boolean))) as string[]
+  let profilesMap = new Map<string, { id: string; email: string; full_name?: string }>()
+  if (userIds.length > 0) {
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, email, full_name')
+      .in('id', userIds)
+    if (profilesError) {
+      throw new Error(profilesError.message)
+    }
+    for (const p of profiles || []) {
+      profilesMap.set(p.id, { id: p.id, email: String(p.email || ''), full_name: p.full_name || undefined })
+    }
   }
 
   // Aggregate per user into boolean flags expected by the client hooks
@@ -157,12 +165,7 @@ export async function getPermissions(credentialId: string, projectId: string) {
       can_delete: false,
       created_at: row.granted_at ?? null,
       updated_at: row.granted_at ?? null,
-      profiles: (() => {
-        const authUsers = row["auth.users"] as { id: string; email: string }[] | { id: string; email: string } | null | undefined
-        // Supabase may return an array for nested selects; pick the first if so
-        const user = Array.isArray(authUsers) ? authUsers[0] : authUsers
-        return user ? { id: user.id, email: String(user.email || '') } : undefined
-      })(),
+      profiles: profilesMap.get(row.user_id),
     }
     if (row.permission === 'view') existing.can_view = true
     if (row.permission === 'edit') existing.can_edit = true
