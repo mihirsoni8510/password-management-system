@@ -122,3 +122,10 @@ export interface PermissionRecord {
     full_name: string;
   };
 };
+
+export type ProjectPermissionRecord = {
+  project_id: string;
+  user_id: string;
+  role: 'view' | 'manage';
+  granted_at: string;
+};

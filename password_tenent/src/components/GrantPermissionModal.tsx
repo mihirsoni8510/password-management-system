@@ -105,7 +105,11 @@ export default function GrantPermissionModal({
     setSelectedUserId(e.target.value);
   };
 
-  if (isLoading) {
+  // If permissions are loading or we cannot yet resolve user emails (profiles absent and users list empty), show loader
+  const needsEmailResolution = permissions.some((p) => !p.profiles?.email);
+  const showInitialLoader = isLoading || (needsEmailResolution && users.length === 0);
+
+  if (showInitialLoader) {
     return (
       <div className="p-4 flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin" />
@@ -157,13 +161,11 @@ export default function GrantPermissionModal({
                 <div>
                   <p className="font-medium">{getPermissionEmail(perm)}</p>
                   <p className="text-sm text-gray-500">
-                    {getPermissionText(perm)} • {new Date(perm.created_at || '').toLocaleString()}
+                    {new Date(perm.created_at || '').toLocaleString()}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <span className="px-2 py-1 text-sm bg-gray-100 rounded">
-                    {getPermissionText(perm)}
-                  </span>
+                 
                   <Button
                     variant="destructive"
                     size="sm"

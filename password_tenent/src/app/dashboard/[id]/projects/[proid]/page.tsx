@@ -55,6 +55,7 @@ export default function ProjectDetails() {
   const [deleteCredConfirmText, setDeleteCredConfirmText] = useState("");
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
 
   // Fetch current user role
   useEffect(() => {
@@ -473,7 +474,24 @@ export default function ProjectDetails() {
                       )}
                     </TableCell>
 
-                    <TableCell>{cred.email || "-"}</TableCell>
+                    <TableCell
+                      className="cursor-pointer text-gray-700 hover:text-black relative"
+                      onClick={() => {
+                        if (cred.email) {
+                          navigator.clipboard.writeText(cred.email);
+                          setCopiedEmailId(cred.id);
+                          setTimeout(() => setCopiedEmailId(null), 1500);
+                        }
+                      }}
+                      title={cred.email || undefined}
+                    >
+                      {cred.email || "-"}
+                      {copiedEmailId === cred.id && (
+                        <span className="absolute -top-6 left-0 text-xs bg-gray-800 text-white px-2 py-1 rounded shadow">
+                          Copied!
+                        </span>
+                      )}
+                    </TableCell>
 
                     <TableCell
                       className="cursor-pointer text-gray-700 hover:text-black relative"

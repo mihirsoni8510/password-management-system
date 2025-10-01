@@ -4,11 +4,15 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Project, Credential, Tenant } from "@/types/types";
+import { Project, Credential, Tenant, User } from "@/types/types";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import { getDashboardData, getProjectDetails } from "@/actions/dashboard";
 import { toast } from "sonner";
+import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
+import { getProjectUsers } from "@/actions/users";
+import { supabase } from "@/lib/supabase";
+import { getProjectsForUserInTenant } from "@/actions/projectPermissions";
 
 export default function DashboardItemPage() {
   const { id } = useParams();
@@ -22,6 +26,10 @@ export default function DashboardItemPage() {
   const [showCredentialModal, setShowCredentialModal] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [showProjectModal, setShowProjectModal] = useState(false);
+  const [assignUsers, setAssignUsers] = useState<User[]>([]);
+  const [assignProjectId, setAssignProjectId] = useState<string | null>(null);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   // Load data based on the current route
   useEffect(() => {
@@ -34,7 +42,49 @@ export default function DashboardItemPage() {
         if (tenantData && !('error' in tenantData)) {
           setItem(tenantData.tenant);
           setType("tenant");
+          // default to full list; may be overridden below for normal users
           setProjects(tenantData.projects || []);
+
+          // Determine current user's role for this tenant
+          try {
+            const { data: auth } = await supabase.auth.getUser();
+            const currentUserId = auth.user?.id;
+            if (currentUserId) {
+              const { data: tms } = await supabase
+                .from('tenant_members')
+                .select('role, tenant_id, user_id')
+                .eq('tenant_id', tenantData.tenant.id)
+                .eq('user_id', currentUserId);
+              let role = tms && tms[0]?.role ? String(tms[0].role) : null;
+
+              // If not a member, check if user is super_admin in any tenant
+              if (!role) {
+                const { data: globalSA } = await supabase
+                  .from('tenant_members')
+                  .select('role')
+                  .eq('user_id', currentUserId)
+                  .eq('role', 'super_admin');
+                if (globalSA && globalSA.length > 0) {
+                  role = 'super_admin';
+                }
+              }
+
+              setUserRole(role);
+
+              // If plain user, only show projects explicitly assigned via project_permissions
+              if (role === 'user') {
+                try {
+                  const userProjects = await getProjectsForUserInTenant(tenantData.tenant.id, currentUserId);
+                  setProjects(userProjects || []);
+                } catch (e) {
+                  // fallback: no projects
+                  setProjects([]);
+                }
+              }
+            }
+          } catch {
+            setUserRole(null);
+          }
           return;
         }
         
@@ -88,9 +138,9 @@ export default function DashboardItemPage() {
         <div className="space-y-3">
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">Projects</h2>
-            <Button onClick={() => setShowProjectModal(true)}>
-              + Add Project
-            </Button>
+            {(userRole === "admin" || userRole === "super_admin") && (
+              <Button onClick={() => setShowProjectModal(true)}>+ Add Project</Button>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -98,32 +148,48 @@ export default function DashboardItemPage() {
               <p className="text-gray-500">No projects found.</p>
             ) : (
               projects.map((p: Project) => (
-                <Card
-                  key={p.id}
-                  className="w-full bg-gray-50 cursor-pointer hover:shadow-md transition"
-                  onClick={() =>
-                    router.push(`/dashboard/${item.id}/projects/${p.id}`)
-                  }
-                >
-                  <CardHeader className="flex justify-between items-center">
-                    <CardTitle className="text-blue-600">{p.name}</CardTitle>
-                  </CardHeader>
-
-                  <CardContent className="space-y-1">
-                    {p.client_name && (
-                      <p>
-                        <span className="font-semibold">Client Name:</span>{" "}
-                        {p.client_name}
-                      </p>
-                    )}
-                    {p.start_date && (
-                      <p>
-                        <span className="font-semibold">Start Date:</span>{" "}
-                        {p.start_date}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
+                <div key={p.id} className="space-y-2">
+                  <Card
+                    className="w-full bg-gray-50 cursor-pointer hover:shadow-md transition"
+                    onClick={() => router.push(`/dashboard/${item.id}/projects/${p.id}`)}
+                  >
+                    <CardHeader className="flex justify-between items-center">
+                      <CardTitle className="text-blue-600">{p.name}</CardTitle>
+                      <div className="flex items-center gap-2">
+                        {(userRole === "admin" || userRole === "super_admin") && (
+                          <Button
+                            variant="secondary"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              try {
+                                const users: User[] = await getProjectUsers(p.id);
+                                setAssignUsers(users);
+                                setAssignProjectId(p.id);
+                                setShowAssignModal(true);
+                              } catch (_err) {
+                                toast.error("Failed to load users for assignment");
+                              }
+                            }}
+                          >
+                            Assign
+                          </Button>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-1">
+                      {p.client_name && (
+                        <p>
+                          <span className="font-semibold">Client Name:</span> {p.client_name}
+                        </p>
+                      )}
+                      {p.start_date && (
+                        <p>
+                          <span className="font-semibold">Start Date:</span> {p.start_date}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               ))
             )}
           </div>
@@ -167,6 +233,17 @@ export default function DashboardItemPage() {
           project={null}
           tenantId={id as string}
           onSaved={handleProjectSaved}
+        />
+      )}
+
+      {/* Assign Project Modal (separate dialog, like credential grant) */}
+      {showAssignModal && assignProjectId && (
+        <ProjectGrantPermissionModal
+          projectId={assignProjectId}
+          users={assignUsers}
+          open={showAssignModal}
+          fixedRole={"view"}
+          onClose={() => setShowAssignModal(false)}
         />
       )}
 

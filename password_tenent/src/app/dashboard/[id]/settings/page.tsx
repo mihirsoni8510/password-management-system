@@ -10,6 +10,7 @@ interface TenantUser {
   role: string;
   email: string;
   permission?: string;
+  projects?: string; // comma-separated project names
 }
 
 export default function SettingsPage() {
@@ -76,6 +77,32 @@ export default function SettingsPage() {
         .select("user_id, permission")
         .in("user_id", memberIds);
 
+      // Fetch projects in this tenant and project-level permissions (access)
+      type ProjectRow = { id: string; name: string };
+      type ProjectPermRow = { user_id: string; project_id: string };
+
+      const { data: tenantProjects } = await supabase
+        .from("projects")
+        .select("id, name")
+        .eq("tenant_id", id);
+
+      const projectIdList = (tenantProjects as ProjectRow[] | null || []).map((p) => p.id);
+      const projectAccessByUser = new Map<string, string[]>();
+      if (projectIdList.length > 0) {
+        const { data: projPerms } = await supabase
+          .from("project_permissions")
+          .select("user_id, project_id")
+          .in("project_id", projectIdList);
+
+        const nameById = new Map<string, string>((tenantProjects as ProjectRow[] | null || []).map((p) => [p.id, p.name]));
+        for (const row of (projPerms as ProjectPermRow[] | null || [])) {
+          const arr = projectAccessByUser.get(row.user_id) || [];
+          const name = nameById.get(row.project_id);
+          if (name && !arr.includes(name)) arr.push(name);
+          projectAccessByUser.set(row.user_id, arr);
+        }
+      }
+
       // Map users + permissions
       const mapped = members
         .filter((m) => m.email) // remove rows without email
@@ -93,6 +120,7 @@ export default function SettingsPage() {
             role: m.role,
             permission: perms.join(", "),
             email: m.email,
+            projects: (projectAccessByUser.get(m.user_id) || []).join(", "),
           };
         });
 
@@ -120,6 +148,7 @@ export default function SettingsPage() {
               <th className="p-2 border">Email</th>
               <th className="p-2 border">Role</th>
               <th className="p-2 border">Permission</th>
+              <th className="p-2 border">Projects</th>
             </tr>
           </thead>
           <tbody>
@@ -128,6 +157,7 @@ export default function SettingsPage() {
                 <td className="p-2 border">{u.email}</td>
                 <td className="p-2 border capitalize">{u.role}</td>
                 <td className="p-2 border capitalize">{u.permission || "—"}</td>
+                <td className="p-2 border">{u.projects || "—"}</td>
               </tr>
             ))}
           </tbody>
