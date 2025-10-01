@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +30,8 @@ const formSchema = z.object({
   service_name: z.string().min(1, "Service name is required"),
   url: z.string().url("Please enter a valid URL").or(z.literal("")),
   email: z.string().email("Please enter a valid email").or(z.literal("")),
-  password: z.string().min(1, "Password is required"),
+  // Allow empty string during edit; we'll enforce non-empty on create in onSubmit
+  password: z.string().min(1, "Password is required").or(z.literal("")),
 });
 
 type CreateCredentialsModalProps = {
@@ -49,10 +49,6 @@ export default function CreateCredentialsModal({
   onClose,
   onSaved,
 }: CreateCredentialsModalProps) {
-  const router = useRouter();
-  const createCredential = useCreateCredential();
-  const updateCredential = useUpdateCredential();
-
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -91,8 +87,20 @@ export default function CreateCredentialsModal({
 
     if (credential) {
       // Update existing credential
+      const updatePayload: Partial<Credential> & { id: string } & { project_id: string } = {
+        id: credential.id,
+        project_id: credentialData.project_id,
+        service_name: credentialData.service_name,
+        url: credentialData.url as string | null,
+        email: credentialData.email as string | null,
+        password: credentialData.password as string | undefined,
+      } as Partial<Credential> & { id: string } & { project_id: string };
+      // If password is empty string on edit, do not send it to keep existing password
+      if (!values.password) {
+        delete updatePayload.password;
+      }
       updateCred(
-        { id: credential.id, ...credentialData },
+        updatePayload,
         {
           onSuccess: (updatedCredential) => {
             onSaved(updatedCredential);
@@ -110,6 +118,10 @@ export default function CreateCredentialsModal({
       );
     } else {
       // Create new credential
+      if (!values.password) {
+        toast.error("Password is required");
+        return;
+      }
       createCred(credentialData, {
         onSuccess: (newCredential) => {
           onSaved(newCredential);
@@ -202,16 +214,17 @@ export default function CreateCredentialsModal({
                   <FormLabel>Password </FormLabel>
                   <FormControl>
                     <Input
-                      type="password"
-                      placeholder="••••••••"
+                      type="text"
                       autoComplete="new-password"
                       {...field}
                       disabled={isSaving}
                     />
                   </FormControl>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {credential ? "Leave blank to keep current password" : ""}
-                  </p>
+                  {credential ? (
+                    <p className="text-xs text-muted-foreground mt-1">
+                     
+                    </p>
+                  ) : null}
                   <FormMessage />
                 </FormItem>
               )}

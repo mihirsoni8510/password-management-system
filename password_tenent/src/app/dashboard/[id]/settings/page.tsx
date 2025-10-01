@@ -20,6 +20,8 @@ export default function SettingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadTenantAndUsers() {
@@ -31,6 +33,8 @@ export default function SettingsPage() {
         router.push("/login");
         return;
       }
+
+      setCurrentUserId(user.id);
 
       // Check membership of this tenant
       const { data: membership, error: memberError } = await supabase
@@ -48,12 +52,8 @@ export default function SettingsPage() {
             .eq("user_id", user.id)
             .eq("role", "super_admin");
 
-        if (
-          superAdminError ||
-          !superAdminMembership ||
-          superAdminMembership.length === 0
-        ) {
-          router.push("/dashboard"); // no access if not super_admin
+        if (superAdminError || !superAdminMembership || superAdminMembership.length === 0) {
+          router.push("/dashboard");
           return;
         }
       }
@@ -131,6 +131,63 @@ export default function SettingsPage() {
     if (id) loadTenantAndUsers();
   }, [id, router]);
 
+  async function handleDeleteUser(userId: string) {
+    if (!id) return;
+    if (!confirm("Remove this user from the tenant? Their project and credential access will also be revoked.")) {
+      return;
+    }
+    try {
+      setDeletingId(userId);
+      // 1) Remove tenant membership
+      const { error: tmErr } = await supabase
+        .from("tenant_members")
+        .delete()
+        .eq("tenant_id", id)
+        .eq("user_id", userId);
+      if (tmErr) throw tmErr;
+
+      // 2) Revoke project permissions for projects in this tenant
+      const { data: tenantProjects, error: projErr } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("tenant_id", id);
+      if (projErr) throw projErr;
+      const projectIds = (tenantProjects || []).map((p: { id: string }) => p.id);
+      if (projectIds.length > 0) {
+        const { error: ppErr } = await supabase
+          .from("project_permissions")
+          .delete()
+          .in("project_id", projectIds)
+          .eq("user_id", userId);
+        if (ppErr) throw ppErr;
+
+        // 3) Revoke credential permissions for credentials under those projects
+        const { data: creds, error: credErr } = await supabase
+          .from("credentials")
+          .select("id")
+          .in("project_id", projectIds);
+        if (credErr) throw credErr;
+        const credIds = (creds || []).map((c: { id: string }) => c.id);
+        if (credIds.length > 0) {
+          const { error: cpErr } = await supabase
+            .from("credential_permissions")
+            .delete()
+            .in("credential_id", credIds)
+            .eq("user_id", userId);
+          if (cpErr) throw cpErr;
+        }
+      }
+
+      // Update UI
+      setUsers((prev) => prev.filter((u) => u.user_id !== userId));
+    } catch (error) {
+      console.error("Failed to remove user:", error);
+      alert(error instanceof Error ? error.message : "Failed to remove user");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   if (loading) return <p className="p-6">Loading...</p>;
 
   return (
@@ -149,6 +206,7 @@ export default function SettingsPage() {
               <th className="p-2 border">Role</th>
               <th className="p-2 border">Permission</th>
               <th className="p-2 border">Projects</th>
+              <th className="p-2 border text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -158,6 +216,25 @@ export default function SettingsPage() {
                 <td className="p-2 border capitalize">{u.role}</td>
                 <td className="p-2 border capitalize">{u.permission || "—"}</td>
                 <td className="p-2 border">{u.projects || "—"}</td>
+                <td className="p-2 border text-right">
+                  {(() => {
+                    // Only allow removing 'user' role, never self, never super_admin rows
+                    const isSelf = currentUserId !== null && currentUserId === u.user_id;
+                    const targetRole = (u.role || "").toLowerCase();
+                    const canRemove = !isSelf && targetRole === "user";
+                    if (!canRemove) return null;
+                    return (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleDeleteUser(u.user_id)}
+                        disabled={deletingId === u.user_id}
+                      >
+                        {deletingId === u.user_id ? "Removing..." : "Remove"}
+                      </Button>
+                    );
+                  })()}
+                </td>
               </tr>
             ))}
           </tbody>
