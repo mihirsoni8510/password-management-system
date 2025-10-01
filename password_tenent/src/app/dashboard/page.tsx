@@ -64,6 +64,12 @@ export default function Dashboard() {
           : null;
       setTenantId(tenantId);
 
+      // If we know the tenant, redirect to the tenant-specific dashboard
+      if (tenantId) {
+        router.replace(`/dashboard/${tenantId}`);
+        return; // stop further loading of this generic page
+      }
+
       if (!tenantId) {
         setProjects([]);
         setLoading(false);

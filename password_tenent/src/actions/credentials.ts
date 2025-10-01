@@ -136,21 +136,8 @@ export async function getPermissions(credentialId: string, projectId: string) {
     throw new Error(error.message)
   }
 
-  // Fetch profile info for referenced users in a separate query
-  const userIds = Array.from(new Set((rawPerms || []).map(r => r.user_id).filter(Boolean))) as string[]
-  let profilesMap = new Map<string, { id: string; email: string; full_name?: string }>()
-  if (userIds.length > 0) {
-    const { data: profiles, error: profilesError } = await supabase
-      .from('profiles')
-      .select('id, email, full_name')
-      .in('id', userIds)
-    if (profilesError) {
-      throw new Error(profilesError.message)
-    }
-    for (const p of profiles || []) {
-      profilesMap.set(p.id, { id: p.id, email: String(p.email || ''), full_name: p.full_name || undefined })
-    }
-  }
+  // We do not have a 'profiles' table in this project. Skip denormalized user info.
+  const profilesMap = new Map<string, { id: string; email: string; full_name?: string }>()
 
   // Aggregate per user into boolean flags expected by the client hooks
   const map = new Map<string, AggregatedPermission>()

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GrantPermissionModalProps, PermissionRecord, User, Permission } from "@/types/types";
+import { GrantPermissionModalProps, User } from "@/types/types";
 import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
 import { Loader2 } from "lucide-react";
 
@@ -16,17 +16,16 @@ export default function GrantPermissionModal({
   onCancel,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editPermission, setEditPermission] = useState<string>("");
+  // Editing removed: no edit state
 
   const {
     permissions = [],
     isLoading,
     createPermission,
-    updatePermission,
+    // updatePermission, // editing removed
     deletePermission,
     isCreating,
-    isUpdating,
+    // isUpdating, // editing removed
     isDeleting,
   } = usePermissions(credentialId, credential.project_id);
 
@@ -43,12 +42,14 @@ export default function GrantPermissionModal({
     return "No access";
   };
 
-  // Get permission level
-  const getPermissionLevel = (perm: PermissionRecord): PermissionLevel => {
-    if (perm.can_delete) return 'delete';
-    if (perm.can_edit) return 'edit';
-    return 'view';
+  // Resolve display email for a permission (prefer profiles.email, else from users list, else user_id)
+  const getPermissionEmail = (perm: PermissionWithUser): string => {
+    if (perm.profiles?.email) return perm.profiles.email;
+    const m = users.find(u => u.id === perm.user_id);
+    return m?.email || perm.user_id;
   };
+
+  // Editing removed: no level selection UI
 
   // 🔹 Grant new permission
   const handleGrant = async () => {
@@ -84,24 +85,7 @@ export default function GrantPermissionModal({
     }
   };
 
-  // 🔹 Update permission
-  const handleUpdatePermission = async (permissionId: string) => {
-    if (!editPermission) return;
-    
-    try {
-      await updatePermission({
-        id: permissionId,
-        updates: {
-          can_view: editPermission === 'view',
-          can_edit: editPermission === 'edit',
-          can_delete: editPermission === 'delete'
-        }
-      });
-      setEditing(null);
-    } catch (error) {
-      console.error("Failed to update permission:", error);
-    }
-  };
+  // Editing removed
 
   // 🔹 Delete permission
   const handleDelete = async (id: string) => {
@@ -112,44 +96,9 @@ export default function GrantPermissionModal({
     }
   };
 
-  // 🔹 Save edited permission
-  const handleEditSave = async (id: string) => {
-    if (!editPermission) return;
-    
-    try {
-      await updatePermission({
-        id,
-        updates: {
-          can_view: editPermission === 'view',
-          can_edit: editPermission === 'edit',
-          can_delete: editPermission === 'delete'
-        }
-      });
-      setEditing(null);
-    } catch (error) {
-      console.error("Failed to update permission:", error);
-    }
-  };
+  // Editing removed
 
-  // 🔹 Start editing a permission
-  const handleEditStart = (id: string, perm: PermissionRecord) => {
-    setEditing(id);
-    if (perm.can_delete) setEditPermission('delete');
-    else if (perm.can_edit) setEditPermission('edit');
-    else if (perm.can_view) setEditPermission('view');
-    else setEditPermission('');
-  };
-
-  // 🔹 Cancel editing
-  const handleCancelEdit = () => {
-    setEditing(null);
-    setEditPermission("");
-  };
-
-  // 🔹 Handle permission change in edit mode
-  const handlePermissionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setEditPermission(e.target.value);
-  };
+  // Editing removed
 
   // 🔹 Handle user selection change
   const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -206,72 +155,27 @@ export default function GrantPermissionModal({
             {permissions.map((perm) => (
               <div key={perm.id} className="p-3 flex justify-between items-center">
                 <div>
-                  <p className="font-medium">
-                    {perm.profiles?.email || perm.user_id}
-                  </p>
+                  <p className="font-medium">{getPermissionEmail(perm)}</p>
                   <p className="text-sm text-gray-500">
                     {getPermissionText(perm)} • {new Date(perm.created_at || '').toLocaleString()}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  {editing === perm.id ? (
-                    <>
-                      <select
-                        className="p-1 border rounded"
-                        value={editPermission}
-                        onChange={handlePermissionChange}
-                      >
-                        <option value="view">View</option>
-                        <option value="edit">Edit</option>
-                        <option value="delete">Delete</option>
-                      </select>
-                      <Button
-                        size="sm"
-                        onClick={() => handleEditSave(perm.id)}
-                        disabled={isUpdating}
-                      >
-                        {isUpdating ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          'Save'
-                        )}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleCancelEdit}
-                        disabled={isUpdating}
-                      >
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="px-2 py-1 text-sm bg-gray-100 rounded">
-                        {getPermissionText(perm)}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEditStart(perm.id, perm as PermissionRecord)}
-                        disabled={isDeleting}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleDelete(perm.id)}
-                        disabled={isDeleting}
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          'Remove'
-                        )}
-                      </Button>
-                    </>
-                  )}
+                  <span className="px-2 py-1 text-sm bg-gray-100 rounded">
+                    {getPermissionText(perm)}
+                  </span>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleDelete(perm.id)}
+                    disabled={isDeleting}
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      'Remove'
+                    )}
+                  </Button>
                 </div>
               </div>
             ))}

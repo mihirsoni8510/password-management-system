@@ -28,7 +28,12 @@ export default function LoginPage() {
     if (result.role === 'super_admin') {
       router.push('/superadmin');
     } else {
-      router.push('/dashboard');
+      // Prefer tenant-specific dashboard when available
+      if (result.tenantId) {
+        router.push(`/dashboard/${result.tenantId}`);
+      } else {
+        router.push('/dashboard');
+      }
     }
   }
 

@@ -15,7 +15,8 @@ type User = {
 // List users for a given project's tenant
 export async function getProjectUsers(projectId: string) {
   try {
-    const supabase = await createServerClient();
+    // Use service role for read-only aggregation so RLS doesn't hide tenant members
+    const supabase = await createServerClient({ useServiceRole: true });
 
     // 1) Find tenant for the project
     const { data: project, error: projectError } = await supabase
@@ -32,7 +33,7 @@ export async function getProjectUsers(projectId: string) {
     // 2) Get tenant members with a real user_id
     const { data: members, error: membersError } = await supabase
       .from('tenant_members')
-      .select('user_id, email, status')
+      .select('user_id, email, status, role')
       .eq('tenant_id', project.tenant_id);
 
     if (membersError) {
@@ -40,39 +41,55 @@ export async function getProjectUsers(projectId: string) {
       return [] as Array<{ id: string; name: string; email: string }>;
     }
 
-    const userIds = (members || [])
-      .map(m => (m as any).user_id as string | null)
+    type MemberRow = { user_id: string | null; email: string | null; status?: string | null; role?: string | null };
+    const memberRows: MemberRow[] = (members || []) as unknown as MemberRow[];
+
+    // keep only non-admin users with a real user_id
+    const filteredMembers = memberRows.filter(m => (m.role ?? '').toLowerCase() !== 'admin' && (m.role ?? '').toLowerCase() !== 'super_admin');
+
+    const userIds = filteredMembers
+      .map(m => m.user_id)
       .filter((id): id is string => !!id);
 
     if (userIds.length === 0) return [] as Array<{ id: string; name: string; email: string }>;
 
-    // 3) Fetch profiles for these users
-    const { data: profiles, error: profilesError } = await supabase
-      .from('profiles')
-      .select('id, email, full_name')
-      .in('id', userIds);
-
-    if (profilesError) {
-      console.error('getProjectUsers: profiles query failed', profilesError.message);
-      return [] as Array<{ id: string; name: string; email: string }>;
-    }
-
-    const profilesById = new Map((profiles || []).map(p => [p.id, p] as const));
+    // 3) Fetch auth users for these IDs via Admin API (no profiles table required)
+    // Fallback to tenant_members.email if auth lookup fails
+    // Build a quick lookup for member email by user_id
+    const memberEmailByUserId = new Map<string, string | null>(
+      filteredMembers
+        .filter(m => !!m.user_id)
+        .map(m => [m.user_id as string, m.email])
+    );
 
     // 4) Map to simple shape expected by UI
-    const users = userIds
-      .map(id => {
-        const p = profilesById.get(id);
+    const users = await Promise.all(
+      userIds.map(async (id): Promise<{ id: string; name: string; email: string }> => {
+        try {
+          const { data, error } = await supabase.auth.admin.getUserById(id);
+          if (!error && data?.user) {
+            const u = data.user;
+            const fullName = (u.user_metadata?.full_name as string) || (u.user_metadata?.name as string) || '';
+            return {
+              id,
+              name: fullName,
+              email: (u.email as string) || memberEmailByUserId.get(id) || '',
+            };
+          }
+        } catch (_e) {
+          // ignore and fallback below
+        }
         return {
           id,
-          name: (p?.full_name as string) || '',
-          email: (p?.email as string) || '',
+          name: '',
+          email: memberEmailByUserId.get(id) || '',
         };
       })
-      // Remove any duplicates while preserving order
-      .filter((u, idx, arr) => arr.findIndex(x => x.id === u.id) === idx);
+    );
 
-    return users as Array<{ id: string; name: string; email: string }>;
+    // Remove duplicates while preserving order
+    const deduped = users.filter((u, idx, arr) => arr.findIndex(x => x.id === u.id) === idx);
+    return deduped as Array<{ id: string; name: string; email: string }>;
   } catch (e) {
     console.error('getProjectUsers: unexpected error', e);
     return [] as Array<{ id: string; name: string; email: string }>;

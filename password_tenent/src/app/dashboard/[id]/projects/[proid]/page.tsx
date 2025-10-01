@@ -203,7 +203,7 @@ export default function ProjectDetails() {
       if (error) throw error;
       
       toast.success('Project deleted successfully');
-      router.push(`/dashboard`);
+      router.push(`/dashboard/${id}`);
     } catch (error) {
       console.error('Error deleting project:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to delete project');
