@@ -39,19 +39,28 @@ export async function inviteUserAction({
     let actualRole: "admin" | "user" = role;
     let permission: "view" | "manage" = "view";
 
-    // Super admin invites admin → create new tenant + manage permission
+    // Super admin invites admin
+    // If a tenantId is provided (e.g., super admin is inside a specific tenant),
+    // grant access to that tenant instead of creating a new one.
+    // Otherwise, create a new tenant as a fallback.
     if (invitedByRole === "super_admin" && role === "admin") {
-      const newTenantId = randomUUID();
-      const { error: tenantError } = await supabase.from("tenants").insert([
-        {
-          id: newTenantId,
-          name: `${email.split("@")[0]}'s Tenant`,
-        },
-      ]);
-      if (tenantError) throw tenantError;
-      targetTenantId = newTenantId;
-      status = "pending";
-      permission = "manage";
+      if (tenantId) {
+        targetTenantId = tenantId;
+        status = "pending"; // keep pending until password set / first login
+        permission = "manage";
+      } else {
+        const newTenantId = randomUUID();
+        const { error: tenantError } = await supabase.from("tenants").insert([
+          {
+            id: newTenantId,
+            name: `${email.split("@")[0]}'s Tenant`,
+          },
+        ]);
+        if (tenantError) throw tenantError;
+        targetTenantId = newTenantId;
+        status = "pending";
+        permission = "manage";
+      }
     }
 
     // Admin invites admin → same tenant, manage

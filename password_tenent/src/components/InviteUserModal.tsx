@@ -18,7 +18,8 @@ export default function InviteUserModal({
   open,
   onClose,
   tenantId,
-}: InviteUserModalProps) {
+  onSuccess,
+}: InviteUserModalProps & { onSuccess?: () => void }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"user" | "admin">("user");
   const [permission, setPermission] = useState<"view" | "manage">("view");
@@ -53,6 +54,9 @@ export default function InviteUserModal({
       });
 
       alert(res.message);
+
+      // notify parent to refresh data immediately
+      onSuccess?.();
 
       // reset form
       setEmail("");

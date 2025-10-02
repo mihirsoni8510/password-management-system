@@ -124,3 +124,23 @@ export async function deleteTenant(id: string) {
   revalidatePath("/superadmin");
   return { success: true };
 }
+
+// Promote an admin to super_admin within a tenant (service role to bypass RLS)
+export async function promoteToSuperAdmin(tenantId: string, userId: string) {
+  const supabase = await createServerClient({ useServiceRole: true });
+
+  // Update the member's role to super_admin for the specified tenant
+  const { error } = await supabase
+    .from("tenant_members")
+    .update({ role: "super_admin" })
+    .eq("tenant_id", tenantId)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  // Revalidate the tenant settings page so UI reflects the change
+  revalidatePath(`/dashboard/${tenantId}/settings`);
+  return { success: true };
+}

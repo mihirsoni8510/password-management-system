@@ -3,16 +3,17 @@ import { redirect } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
 
 type SearchParams = Record<string, string | string[] | undefined>
+type RouteParams = { id: string }
 
 export default async function AssignMemberPage({
   params,
   searchParams,
 }: {
-  params: { id: string }
-  searchParams?: SearchParams
+  params: RouteParams | Promise<RouteParams>
+  searchParams?: SearchParams | Promise<SearchParams>
 }) {
-  const { id } = params
-  const sp: SearchParams = searchParams ?? {}
+  const { id } = await params
+  const sp: SearchParams = searchParams ? await Promise.resolve(searchParams) : {}
 
   async function action(formData: FormData) {
     'use server'

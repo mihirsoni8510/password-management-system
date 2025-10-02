@@ -1,6 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, JSX } from "react";
 import { supabase } from "@/lib/supabase";
+import { promoteToSuperAdmin } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
 import InviteUserModal from "@/components/InviteUserModal";
 import { useParams, useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ interface TenantUser {
   user_id: string;
   role: string;
   email: string;
+  status?: string;
   permission?: string;
   projects?: string; // comma-separated project names
 }
@@ -23,9 +25,9 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(false);
 
-  useEffect(() => {
-    async function loadTenantAndUsers() {
+  const loadTenantAndUsers = useCallback(async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -34,6 +36,7 @@ export default function SettingsPage() {
         router.push("/login");
         return;
       }
+
 
       setCurrentUserId(user.id);
 
@@ -57,12 +60,20 @@ export default function SettingsPage() {
           router.push("/dashboard");
           return;
         }
+        setIsSuperAdmin(true);
+      }
+      if (membership && membership.length > 0) {
+        if ((membership[0].role || '').toLowerCase() === 'super_admin') {
+          setIsSuperAdmin(true);
+        } else {
+          setIsSuperAdmin(false);
+        }
       }
 
-      // Fetch all members of this tenant (including email)
+      // Fetch all members of this tenant (including email and status)
       const { data: members, error: membersError } = await supabase
         .from("tenant_members")
-        .select("user_id, role, email")
+        .select("user_id, role, email, status")
         .eq("tenant_id", id);
 
       if (membersError || !members) {
@@ -119,6 +130,7 @@ export default function SettingsPage() {
           return {
             user_id: m.user_id,
             role: m.role,
+            status: (m as { status?: string }).status,
             permission: perms.join(", "),
             email: m.email,
             projects: (projectAccessByUser.get(m.user_id) || []).join(", "),
@@ -127,10 +139,24 @@ export default function SettingsPage() {
 
       setUsers(mapped);
       setLoading(false);
-    }
+    }, [id, router]);
 
-    if (id) loadTenantAndUsers();
-  }, [id, router]);
+  useEffect(() => {
+    if (id) void loadTenantAndUsers();
+  }, [id, loadTenantAndUsers]);
+
+  const handlePromoteToSuperAdmin = async (userId: string) => {
+    if (!id) return;
+    if (!confirm("Promote this admin to super admin? They will have global access.")) return;
+    try {
+      await promoteToSuperAdmin(String(id), userId);
+      await loadTenantAndUsers();
+      alert("User promoted to super admin");
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : "Failed to promote user");
+    }
+  };
 
   async function handleDeleteUser(userId: string) {
     if (!id) return;
@@ -208,6 +234,7 @@ export default function SettingsPage() {
             <tr>
               <th className="p-2 border">Email</th>
               <th className="p-2 border">Role</th>
+              <th className="p-2 border">Status</th>
               <th className="p-2 border">Permission</th>
               <th className="p-2 border">Projects</th>
               <th className="p-2 border text-right">Actions</th>
@@ -218,25 +245,44 @@ export default function SettingsPage() {
               <tr key={u.user_id}>
                 <td className="p-2 border">{u.email}</td>
                 <td className="p-2 border capitalize">{u.role}</td>
+                <td className="p-2 border capitalize">{u.status || "—"}</td>
                 <td className="p-2 border capitalize">{u.permission || "—"}</td>
                 <td className="p-2 border">{u.projects || "—"}</td>
                 <td className="p-2 border text-right">
                   {(() => {
-                    // Only allow removing 'user' role, never self, never super_admin rows
                     const isSelf = currentUserId !== null && currentUserId === u.user_id;
                     const targetRole = (u.role || "").toLowerCase();
-                    const canRemove = !isSelf && targetRole === "user";
-                    if (!canRemove) return null;
-                    return (
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleDeleteUser(u.user_id)}
-                        disabled={deletingId === u.user_id}
-                      >
-                        {deletingId === u.user_id ? "Removing..." : "Remove"}
-                      </Button>
-                    );
+                    const actions: JSX.Element[] = [];
+                    // Remove button: only for user role, not self
+                    if (!isSelf && targetRole === 'user') {
+                      actions.push(
+                        <Button
+                          key="remove"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleDeleteUser(u.user_id)}
+                          disabled={deletingId === u.user_id}
+                          className="ml-2"
+                        >
+                          {deletingId === u.user_id ? 'Removing...' : 'Remove'}
+                        </Button>
+                      );
+                    }
+                    // Promote button: only visible to super_admin, for admin role, not self
+                    if (isSuperAdmin && !isSelf && targetRole === 'admin') {
+                      actions.push(
+                        <Button
+                          key="promote"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handlePromoteToSuperAdmin(u.user_id)}
+                        >
+                          Make Super Admin
+                        </Button>
+                      );
+                    }
+                    if (actions.length === 0) return null;
+                    return <div className="flex justify-end gap-2">{actions}</div>;
                   })()}
                 </td>
               </tr>
@@ -250,6 +296,7 @@ export default function SettingsPage() {
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         tenantId={id as string}
+        onSuccess={() => void loadTenantAndUsers()}
       />
     </div>
   );

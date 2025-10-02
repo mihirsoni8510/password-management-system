@@ -61,18 +61,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
             ))}
           </select>
 
-          {!fixedRole && (
-            <select
-              className="w-40 p-2 border rounded"
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value as Role)}
-              disabled={isSaving}
-            >
-              <option value="view">View</option>
-              <option value="manage">Manage</option>
-            </select>
-          )}
-
           <Button onClick={handleGrant} disabled={!selectedUserId || isSaving}>
             {isSaving ? (
               <>
