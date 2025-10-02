@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { User } from "@supabase/supabase-js";
+import { useMyTenants } from "@/hooks/useTenants";
 
 // --- Breadcrumb helper ---
 const displayNames = {
@@ -80,10 +81,20 @@ export default function Navbar() {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [tenantId, setTenantId] = useState<string | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [openTenantMenu, setOpenTenantMenu] = useState(false);
+  const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
+
+  // Strong type the tenants data returned from useMyTenants
+  type MyTenant = {
+    id: string;
+    name: string;
+    
+    role: string;
+  };
+  const tenants = (myTenants ?? []) as MyTenant[];
 
   useEffect(() => {
     async function fetchUserAndTenant() {
@@ -108,11 +119,6 @@ export default function Navbar() {
         const tenantIndex = pathParts.indexOf("dashboard");
         if (tenantIndex !== -1 && pathParts[tenantIndex + 1]) {
           setSelectedTenantId(pathParts[tenantIndex + 1]);
-        }
-
-        const projIndex = pathParts.indexOf("projects");
-        if (projIndex !== -1 && pathParts[projIndex + 1]) {
-          setProjectId(pathParts[projIndex + 1]);
         }
       }
 
@@ -149,22 +155,24 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
+      <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
         <Link href="#" className="text-lg font-bold">
           Password System
         </Link>
         <div className="flex items-center gap-6">
           {user ? (
             pathname === "/superadmin" ? (
-              <button
-                className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                onClick={async () => {
-                  await supabase.auth.signOut();
-                  router.push("/login");
-                }}
-              >
-                Logout
-              </button>
+              <>
+                <button
+                  className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                  onClick={async () => {
+                    await supabase.auth.signOut();
+                    router.push("/login");
+                  }}
+                >
+                  Logout
+                </button>
+              </>
             ) : (
               <>
                 {role === "admin" && (
@@ -204,6 +212,48 @@ export default function Navbar() {
                     )}
                     <Link href="/superadmin">SuperAdmin</Link>
                   </>
+                )}
+
+                {/* Tenant Switcher: visible only for regular users */}
+                {role === "user" && !tenantsLoading && myTenants && myTenants.length > 0 && (
+                  <div className="relative">
+                    <button
+                      onClick={() => setOpenTenantMenu((v) => !v)}
+                      className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+                    >
+                      {(() => {
+                        const currentId = selectedTenantId || tenantId;
+                        const current = tenants.find((t) => t.id === currentId);
+                        return current ? `Tenant: ${current.name}` : "Switch Tenant";
+                      })()}
+                    </button>
+                    {openTenantMenu && (
+                      <div className="absolute right-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
+                        <div className="py-1 max-h-72 overflow-auto">
+                          {tenants.map((t) => (
+                            <button
+                              key={t.id}
+                              className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${
+                                (selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
+                              }`}
+                              onClick={() => {
+                                setOpenTenantMenu(false);
+                                setSelectedTenantId(t.id);
+                                router.push(`/dashboard/${t.id}`);
+                              }}
+                            >
+                              <div className="flex flex-col">
+                                <span>{t.name}</span>
+                                {t.role && (
+                                  <span className="text-xs text-gray-500">Role: {t.role}</span>
+                                )}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <button

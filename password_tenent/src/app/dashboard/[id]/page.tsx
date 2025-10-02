@@ -30,6 +30,7 @@ export default function DashboardItemPage() {
   const [assignProjectId, setAssignProjectId] = useState<string | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   // Load data based on the current route
   useEffect(() => {
@@ -49,6 +50,7 @@ export default function DashboardItemPage() {
           try {
             const { data: auth } = await supabase.auth.getUser();
             const currentUserId = auth.user?.id;
+            setUserEmail(auth.user?.email ?? null);
             if (currentUserId) {
               const { data: tms } = await supabase
                 .from('tenant_members')
@@ -125,6 +127,14 @@ export default function DashboardItemPage() {
       <h1 className="text-2xl font-bold">
         {type === "tenant" ? "Tenant" : "Project"} Details
       </h1>
+
+      {userRole && userEmail && (
+        <div className="text-right">
+          <p className="font-medium text-gray-700">
+            {userRole.toUpperCase()} • {userEmail}
+          </p>
+        </div>
+      )}
 
       {/* Main details */}
       <div className="space-y-2">

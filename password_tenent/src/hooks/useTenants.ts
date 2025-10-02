@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTenants, createTenant, updateTenant, deleteTenant, getTenant, getTenantUsers } from '@/actions/tenants'
+import { getTenants, createTenant, updateTenant, deleteTenant, getTenant, getTenantUsers, getMyTenants } from '@/actions/tenants'
 
 export function useTenants() {
   return useQuery({
@@ -21,6 +21,13 @@ export function useTenantUsers(tenantId: string) {
     queryKey: ['tenants', tenantId, 'users'],
     queryFn: () => getTenantUsers(tenantId),
     enabled: !!tenantId,
+  })
+}
+
+export function useMyTenants() {
+  return useQuery({
+    queryKey: ['myTenants'],
+    queryFn: getMyTenants,
   })
 }
 
@@ -58,3 +65,4 @@ export function useDeleteTenant() {
     },
   })
 }
+

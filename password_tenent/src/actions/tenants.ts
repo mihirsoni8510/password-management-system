@@ -113,3 +113,60 @@ export async function getTenantUsers(tenantId: string) {
 
   return data
 }
+
+// Returns tenants that the current authenticated user has membership to, along with their role
+export async function getMyTenants(): Promise<Array<{
+  id: string
+  name: string
+  description: string | null
+  role: string
+}>> {
+  const supabase = await createServerClient()
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+  if (userError || !user) {
+    // No session (e.g., during /login). Return empty list so callers can handle gracefully.
+    return []
+  }
+
+  // Join tenant_members with tenants to get tenant info and role per membership
+  const { data, error } = await supabase
+    .from('tenant_members')
+    .select('role, tenant:tenants(*)')
+    .eq('user_id', user.id)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  // Define the shape of rows returned by the join
+  type TenantRecord = {
+    id: string
+    name: string
+    description: string | null
+  }
+  type TenantMemberWithTenant = {
+    role: string
+    // Supabase may return an embedded relation as an object or an array depending on the relationship
+    tenant: TenantRecord | TenantRecord[] | null
+  }
+
+  // Flatten the result to a uniform array: { id, name, description, role }
+  const flattened = ((data || []) as TenantMemberWithTenant[])
+    .filter((row) => !!row.tenant && (Array.isArray(row.tenant) ? row.tenant.length > 0 : true))
+    .map((row) => {
+      const t = Array.isArray(row.tenant) ? row.tenant[0] : row.tenant!
+      return {
+        id: t.id,
+        name: t.name,
+        description: t.description ?? null,
+        role: row.role,
+      }
+    })
+
+  return flattened
+}
+

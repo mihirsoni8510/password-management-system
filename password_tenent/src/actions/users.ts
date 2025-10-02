@@ -4,14 +4,6 @@ import { createServerClient } from "@/lib/supabase/server";
 import getAppUrl from "@/lib/helper/GetAppUrl";
 import { revalidatePath } from "next/cache";
 
-type User = {
-  id: string;
-  email: string;
-  full_name?: string;
-  created_at?: string;
-  updated_at?: string;
-};
-
 // List users for a given project's tenant
 export async function getProjectUsers(projectId: string) {
   try {
@@ -76,7 +68,7 @@ export async function getProjectUsers(projectId: string) {
               email: (u.email as string) || memberEmailByUserId.get(id) || '',
             };
           }
-        } catch (_e) {
+        } catch {
           // ignore and fallback below
         }
         return {
@@ -216,6 +208,7 @@ export async function deleteTenantMember(id: string, tenantId: string) {
   }
 
   revalidatePath(`/dashboard/${tenantId}/settings`);
+  return { success: true };
 }
 
 // Get current authenticated user + profile
@@ -241,21 +234,128 @@ export async function getCurrentUser() {
   return { ...user, ...profile };
 }
 
-// Update user profile (stored in profiles table)
-export async function updateUserProfile(userId: string, updates: Partial<User>) {
+// Update profile fields for a given user id
+export async function updateUserProfile(
+  userId: string,
+  updates: Record<string, unknown>
+) {
   const supabase = await createServerClient();
 
   const { data, error } = await supabase
     .from("profiles")
     .update(updates)
     .eq("id", userId)
-    .select()
+    .select("*")
     .single();
 
   if (error) {
     throw new Error(error.message);
   }
 
-  revalidatePath("/dashboard/profile");
+  // Revalidate generic pages that may show profile data
+  revalidatePath("/");
   return data;
+}
+
+// Assign an existing user (by email) to a tenant without sending invite
+// Requires RLS policy: only a member with role IN ('admin','super_admin') for the same tenant can insert
+export async function addTenantMemberByEmail(args: {
+  tenantId: string;
+  email: string;
+  role: "user" | "admin";
+}) {
+  const supabase = await createServerClient();
+
+  const emailLower = args.email.toLowerCase();
+
+  // Try to find the user id by email via optional RPC
+  let userId: string | null = null;
+  try {
+    const { data } = await supabase.rpc('get_user_id_by_email', { p_email: emailLower });
+    if (data && typeof data === 'string') userId = data;
+  } catch {
+    // RPC may not exist; proceed with null userId
+  }
+
+  // Require a real user to exist for "assign by email". Do not create a pending placeholder.
+  if (!userId) {
+    throw new Error('User not found for the provided email');
+  }
+
+  // Look up existing membership by tenant + (user_id if known, else email)
+  let existingId: string | null = null;
+  const { data: found } = await supabase
+    .from('tenant_members')
+    .select('id')
+    .eq('tenant_id', args.tenantId)
+    .eq('user_id', userId)
+    .maybeSingle<{ id: string }>();
+  if (found) existingId = found.id;
+
+  if (!existingId) {
+    const { error: insertErr } = await supabase
+      .from('tenant_members')
+      .insert({
+        tenant_id: args.tenantId,
+        user_id: userId,
+        email: emailLower,
+        role: args.role,
+        status: 'active',
+      });
+    if (insertErr) throw new Error(insertErr.message);
+  } else {
+    const updatePayload: Record<string, unknown> = { role: args.role };
+    updatePayload.user_id = userId;
+    updatePayload.email = emailLower; // persist email alongside user_id
+    updatePayload.status = 'active';
+    const { error: updateErr } = await supabase
+      .from('tenant_members')
+      .update(updatePayload)
+      .eq('id', existingId);
+    if (updateErr) throw new Error(updateErr.message);
+  }
+
+  revalidatePath(`/dashboard/${args.tenantId}/settings`);
+  return { success: true };
+}
+
+// Assign a member by explicit userId
+export async function addTenantMemberByUserId(args: {
+  tenantId: string;
+  userId: string;
+  role: "user" | "admin";
+}) {
+  const supabase = await createServerClient();
+
+  const { data: found } = await supabase
+    .from('tenant_members')
+    .select('id')
+    .eq('tenant_id', args.tenantId)
+    .eq('user_id', args.userId)
+    .maybeSingle<{ id: string }>();
+
+  let existingId: string | null = null;
+  if (found) existingId = found.id;
+
+  if (!existingId) {
+    const { error: insertErr } = await supabase
+      .from('tenant_members')
+      .insert({
+        tenant_id: args.tenantId,
+        user_id: args.userId,
+        email: null,
+        role: args.role,
+        status: 'active',
+      });
+    if (insertErr) throw new Error(insertErr.message);
+  } else {
+    const { error: updateErr } = await supabase
+      .from('tenant_members')
+      .update({ role: args.role })
+      .eq('id', existingId);
+    if (updateErr) throw new Error(updateErr.message);
+  }
+
+  revalidatePath(`/dashboard/${args.tenantId}/settings`);
+  return { success: true };
 }

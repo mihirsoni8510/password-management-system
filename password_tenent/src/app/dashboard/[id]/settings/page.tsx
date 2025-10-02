@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import InviteUserModal from "@/components/InviteUserModal";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 
 interface TenantUser {
   user_id: string;
@@ -195,6 +196,9 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold mb-4">Settings</h1>
       <div className="flex gap-4 mb-6">
         <Button onClick={() => setIsModalOpen(true)}>Invite User</Button>
+        <Link href={`/dashboard/${id}/settings/assign`}>
+          <Button variant="secondary">Assign Tenant</Button>
+        </Link>
       </div>
 
       {/* Users Table */}
