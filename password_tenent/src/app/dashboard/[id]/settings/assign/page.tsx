@@ -18,8 +18,9 @@ export default async function AssignMemberPage({
   async function action(formData: FormData) {
     'use server'
     const email = String(formData.get('email') || '').trim().toLowerCase()
+    const role = (String(formData.get('role') || 'user').toLowerCase() === 'admin' ? 'admin' : 'user') as 'user' | 'admin'
     if (!email) return
-    const result = await assignUserToTenantByEmail({ tenantId: id, email })
+    const result = await assignUserToTenantByEmail({ tenantId: id, email, role })
     if (!result?.success) {
       const msg = encodeURIComponent(result?.message || 'Failed to assign user by email')
       redirect(`/dashboard/${id}/settings/assign?error=${msg}`)
@@ -40,9 +41,7 @@ export default async function AssignMemberPage({
         ) : null
       })()}
       <p className="text-sm text-gray-600 mb-6">
-        Add an existing or future user to this tenant by email. If the user
-        already exists, access is granted immediately; otherwise, it will link
-        automatically on first login.
+        Add an existing or future user to this tenant by email.
       </p>
 
       <form action={action} className="space-y-4">
@@ -55,6 +54,13 @@ export default async function AssignMemberPage({
             required
             className="border rounded px-3 py-2"
           />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium">Role</label>
+          <select name="role" defaultValue="user" className="border rounded px-3 py-2">
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
         </div>
         <div className="flex items-center gap-3">
           <button type="submit" className="rounded bg-blue-600 text-white px-4 py-2">

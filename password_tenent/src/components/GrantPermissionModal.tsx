@@ -49,6 +49,17 @@ export default function GrantPermissionModal({
     return m?.email || perm.user_id;
   };
 
+  const formatDate = (value?: string | null) => {
+    if (!value) return "";
+    const d = new Date(value);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+  };
+
   // Editing removed: no level selection UI
 
   // 🔹 Grant new permission
@@ -161,7 +172,7 @@ export default function GrantPermissionModal({
                 <div>
                   <p className="font-medium">{getPermissionEmail(perm)}</p>
                   <p className="text-sm text-gray-500">
-                    {new Date(perm.created_at || '').toLocaleString()}
+                    {formatDate(perm.created_at)}
                   </p>
                 </div>
                 <div className="flex gap-2">

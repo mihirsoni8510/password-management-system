@@ -129,3 +129,24 @@ export type ProjectPermissionRecord = {
   role: 'view' | 'manage';
   granted_at: string;
 };
+
+export interface ProjectGrantPermissionModalProps {
+  projectId: string;
+  users: User[];
+  onClose?: () => void;
+  inline?: boolean; 
+  className?: string;
+  open?: boolean;
+  fixedRole?: Role; 
+}
+
+export type Role = "view" | "manage";
+
+export interface TenantUser {
+  user_id: string;
+  role: string;
+  email: string;
+  status?: string;
+  permission?: string;
+  projects?: string; // comma-separated project names
+}

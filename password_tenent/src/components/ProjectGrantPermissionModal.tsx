@@ -5,19 +5,11 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
-import type { User } from "@/types/types";
+import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types";
 
-type Role = "view" | "manage";
 
-export interface ProjectGrantPermissionModalProps {
-  projectId: string;
-  users: User[];
-  onClose?: () => void;
-  inline?: boolean; 
-  className?: string;
-  open?: boolean;
-  fixedRole?: Role; 
-}
+
+
 
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
@@ -30,6 +22,17 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const availableUsers = users.filter((u) => !permissions.some((p) => p.user_id === u.id));
 
   const getUserEmail = (userId: string) => users.find((u) => u.id === userId)?.email || userId;
+
+  const formatDate = (value?: string) => {
+    if (!value) return "";
+    const d = new Date(value);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+  };
 
   async function handleGrant() {
     if (!selectedUserId) return;
@@ -84,7 +87,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                 <div>
                   <p className="font-medium">{getUserEmail(perm.user_id)}</p>
                   <p className="text-sm text-gray-500">
-                  {new Date(perm.granted_at).toLocaleString()}
+                  {formatDate(perm.granted_at)}
                   </p>
                 </div>
                 <div className="flex gap-2">

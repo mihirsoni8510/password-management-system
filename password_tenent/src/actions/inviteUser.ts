@@ -22,50 +22,48 @@ export async function inviteUserAction({
       throw new Error("Email, role and invitedById are required");
     }
 
-    // Get inviter role directly from DB
-    const { data: inviterMember, error: inviterError } = await supabase
+    // Get inviter memberships; inviter may belong to multiple tenants
+    const { data: inviterMemberships, error: inviterError } = await supabase
       .from("tenant_members")
       .select("role, tenant_id")
-      .eq("user_id", invitedById)
-      .single();
+      .eq("user_id", invitedById);
 
-    if (inviterError || !inviterMember) {
+    if (inviterError || !inviterMemberships || inviterMemberships.length === 0) {
       throw new Error("Inviter not found or invalid");
     }
 
-    const invitedByRole = inviterMember.role;
+    // Determine effective inviter role and default tenant context
+    // Prefer super_admin if present in any tenant; otherwise, if inviting within a tenant
+    // prefer the membership that matches tenantId when provided; else fall back to first row
+    const hasSuperAdmin = inviterMemberships.some((m) => m.role === "super_admin");
+    const inviterMemberForTarget = tenantId
+      ? inviterMemberships.find((m) => m.tenant_id === tenantId) || inviterMemberships[0]
+      : inviterMemberships[0];
+
+    const invitedByRole = hasSuperAdmin ? "super_admin" : inviterMemberForTarget.role;
     let targetTenantId = tenantId;
     let status: "active" | "pending" = "pending";
     let actualRole: "admin" | "user" = role;
     let permission: "view" | "manage" = "view";
 
-    // Super admin invites admin
-    // If a tenantId is provided (e.g., super admin is inside a specific tenant),
-    // grant access to that tenant instead of creating a new one.
-    // Otherwise, create a new tenant as a fallback.
+    // Super admin invites admin → ALWAYS create a new tenant (ignore tenantId)
     if (invitedByRole === "super_admin" && role === "admin") {
-      if (tenantId) {
-        targetTenantId = tenantId;
-        status = "pending"; // keep pending until password set / first login
-        permission = "manage";
-      } else {
-        const newTenantId = randomUUID();
-        const { error: tenantError } = await supabase.from("tenants").insert([
-          {
-            id: newTenantId,
-            name: `${email.split("@")[0]}'s Tenant`,
-          },
-        ]);
-        if (tenantError) throw tenantError;
-        targetTenantId = newTenantId;
-        status = "pending";
-        permission = "manage";
-      }
+      const newTenantId = randomUUID();
+      const { error: tenantError } = await supabase.from("tenants").insert([
+        {
+          id: newTenantId,
+          name: `${email.split("@")[0]}'s Tenant`,
+        },
+      ]);
+      if (tenantError) throw tenantError;
+      targetTenantId = newTenantId;
+      status = "pending"; // keep pending until password set / first login
+      permission = "manage";
     }
 
     // Admin invites admin → same tenant, manage
     else if (invitedByRole === "admin" && role === "admin") {
-      targetTenantId = inviterMember.tenant_id;
+      targetTenantId = inviterMemberForTarget.tenant_id;
       status = "active";
       actualRole = "admin";
       permission = "manage";
@@ -73,7 +71,7 @@ export async function inviteUserAction({
 
     // Admin invites user → same tenant, view
     else if (invitedByRole === "admin" && role === "user") {
-      targetTenantId = inviterMember.tenant_id;
+      targetTenantId = inviterMemberForTarget.tenant_id;
       status = "active";
       actualRole = "user";
       permission = "view";
@@ -97,7 +95,22 @@ export async function inviteUserAction({
         data: { tenant_id: targetTenantId, role: actualRole },
       });
 
-    if (inviteError) throw inviteError;
+    // If user already exists, do not abort. We'll still create membership with null user_id;
+    // the user will get access after they log in and we backfill user_id.
+    if (inviteError) {
+      type ErrLike = { message?: string; status?: number; statusCode?: number };
+      const err = inviteError as unknown as ErrLike;
+      const msg = (err.message ?? '').toString() || "invite error";
+      const status = typeof err.status === 'number'
+        ? err.status
+        : (typeof err.statusCode === 'number' ? err.statusCode : undefined);
+      const conflict = status === 409 || status === 422 || /already\s*exists|already\s*registered/i.test(msg);
+      if (!conflict) {
+        // Log and rethrow non-conflict errors
+        console.error("inviteUserAction: invite error", inviteError);
+        throw inviteError;
+      }
+    }
 
     // ✅ Check if tenant member already exists before inserting
     const { data: existingMember, error: checkErr } = await supabase
@@ -124,16 +137,36 @@ export async function inviteUserAction({
             status: "pending", 
           },
         ]);
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error("inviteUserAction: tenant_members insert error", insertError);
+        throw insertError;
+      }
     }
 
-    // Fetch tenant credentials
-    const { data: credentials, error: credError } = await supabase
-      .from("credentials")
+    // Fetch credentials under projects that belong to the target tenant
+    const { data: tenantProjects, error: projectsError } = await supabase
+      .from("projects")
       .select("id")
-      .eq("project_id", targetTenantId);
+      .eq("tenant_id", targetTenantId);
 
-    if (credError) throw credError;
+    if (projectsError) {
+      console.error("inviteUserAction: projects select error", projectsError);
+      throw projectsError;
+    }
+
+    const projectIds = (tenantProjects || []).map((p: { id: string }) => p.id);
+    let credentials: { id: string }[] = [];
+    if (projectIds.length > 0) {
+      const { data: creds, error: credError } = await supabase
+        .from("credentials")
+        .select("id")
+        .in("project_id", projectIds);
+      if (credError) {
+        console.error("inviteUserAction: credentials select error", credError);
+        throw credError;
+      }
+      credentials = creds || [];
+    }
 
     // Add credential permissions if user_id exists
     if (credentials && credentials.length > 0 && invitedUser?.user?.id) {
@@ -150,7 +183,10 @@ export async function inviteUserAction({
         .from("credential_permissions")
         .insert(permissionsData);
 
-      if (permError) throw permError;
+      if (permError) {
+        console.error("inviteUserAction: credential_permissions insert error", permError);
+        throw permError;
+      }
     }
 
     return {
@@ -158,6 +194,7 @@ export async function inviteUserAction({
       message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${permission} permission and ${status} status.`,
     };
   } catch (error: unknown) {
+    console.error("inviteUserAction: uncaught error", error);
     throw new Error(
       error instanceof Error ? error.message : "Something went wrong"
     );

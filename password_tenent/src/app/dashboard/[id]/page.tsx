@@ -32,6 +32,15 @@ export default function DashboardItemPage() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
+  const formatDate = (value?: string | null) => {
+    if (!value) return "";
+    const d = new Date(value);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  };
+
   // Load data based on the current route
   useEffect(() => {
     async function loadData() {
@@ -194,7 +203,7 @@ export default function DashboardItemPage() {
                       )}
                       {p.start_date && (
                         <p>
-                          <span className="font-semibold">Start Date:</span> {p.start_date}
+                          <span className="font-semibold">Start Date:</span> {formatDate(p.start_date)}
                         </p>
                       )}
                     </CardContent>

@@ -99,9 +99,16 @@ export async function inviteUserByEmail(args: {
 
   const appUrl = getAppUrl();
 
+  // Normalize and validate email before calling Supabase Admin API
+  const emailLower = (args.email || '').trim().toLowerCase();
+  const basicEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!basicEmailRegex.test(emailLower)) {
+    throw new Error('Please enter a valid email address');
+  }
+
   // 1. Send invite email via Supabase Admin API
   const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
-    args.email,
+    emailLower,
     {
       redirectTo: `${appUrl}/set-password`,
       data: { tenant_id: args.tenantId, role: args.role },
@@ -116,7 +123,6 @@ export async function inviteUserByEmail(args: {
 
   // 2. Store in tenant_members as pending, but avoid duplicates
   //    Dedupe key: (tenant_id, email_lowercase, role)
-  const emailLower = args.email.toLowerCase();
   const { data: existingMember, error: checkErr } = await supabaseAdmin
     .from("tenant_members")
     .select("id")
@@ -209,6 +215,28 @@ export async function deleteTenantMember(id: string, tenantId: string) {
 
   revalidatePath(`/dashboard/${tenantId}/settings`);
   return { success: true };
+}
+
+// Fetch tenant members for Settings view using service role.
+// Intended for super_admin viewing any tenant where RLS would otherwise block reads.
+export async function getTenantMembersForSettings(tenantId: string) {
+  const supabase = await createServerClient({ useServiceRole: true });
+
+  const { data: members, error } = await supabase
+    .from('tenant_members')
+    .select('user_id, role, email, status')
+    .eq('tenant_id', tenantId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (members || []).map((m) => ({
+    user_id: String(m.user_id || ''),
+    role: String(m.role || ''),
+    email: String(m.email || ''),
+    status: (m as { status?: string }).status,
+  }));
 }
 
 // Get current authenticated user + profile

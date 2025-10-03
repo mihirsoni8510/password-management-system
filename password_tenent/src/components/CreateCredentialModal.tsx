@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Credential } from "@/types/types";
+import { CreateCredentialsModalProps, Credential } from "@/types/types";
 import { useCreateCredential, useUpdateCredential } from "@/hooks/useCredentials";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,14 +33,6 @@ const formSchema = z.object({
   // Allow empty string during edit; we'll enforce non-empty on create in onSubmit
   password: z.string().min(1, "Password is required").or(z.literal("")),
 });
-
-type CreateCredentialsModalProps = {
-  open: boolean;
-  credential?: Credential | null;
-  projectId: string;
-  onClose: () => void;
-  onSaved: (credential: Credential) => void;
-};
 
 export default function CreateCredentialsModal({
   open,

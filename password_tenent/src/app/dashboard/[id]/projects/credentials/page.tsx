@@ -85,6 +85,7 @@ export default function CredentialsPage({ params }: Props) {
 
       <CreateCredentialModal
         open={isCreateModalOpen}
+        credential={null}
         onClose={() => setIsCreateModalOpen(false)}
         projectId={projectId}
         onSaved={handleCredentialCreated}

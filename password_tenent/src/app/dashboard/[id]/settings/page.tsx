@@ -1,11 +1,10 @@
 "use client";
-import { useState, useEffect, useCallback, JSX } from "react";
-import { supabase } from "@/lib/supabase";
-import { promoteToSuperAdmin, demoteToAdmin } from "@/actions/admin";
-import { Button } from "@/components/ui/button";
-import InviteUserModal from "@/components/InviteUserModal";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+  import { useState, useEffect, useCallback, JSX } from "react";
+  import { supabase } from "@/lib/supabase";
+  import { Button } from "@/components/ui/button";
+  import InviteUserModal from "@/components/InviteUserModal";
+  import { useParams, useRouter } from "next/navigation";
+  import Link from "next/link";
 
 interface TenantUser {
   user_id: string;
@@ -47,6 +46,9 @@ export default function SettingsPage() {
         .eq("tenant_id", id)
         .eq("user_id", user.id);
 
+      // Determine if viewer is super admin (local flag for consistent logic below)
+      let viewerIsSuperAdmin = false;
+
       if (memberError || !membership || membership.length === 0) {
         // Check if user has super_admin role in any tenant
         const { data: superAdminMembership, error: superAdminError } =
@@ -60,17 +62,20 @@ export default function SettingsPage() {
           router.push("/dashboard");
           return;
         }
+        viewerIsSuperAdmin = true;
         setIsSuperAdmin(true);
       }
       if (membership && membership.length > 0) {
         if ((membership[0].role || '').toLowerCase() === 'super_admin') {
+          viewerIsSuperAdmin = true;
           setIsSuperAdmin(true);
         } else {
+          viewerIsSuperAdmin = false;
           setIsSuperAdmin(false);
         }
       }
 
-      // Fetch all members of this tenant (including email and status)
+      // Fetch all members of this tenant (including email and status) via RLS-enabled client
       const { data: members, error: membersError } = await supabase
         .from("tenant_members")
         .select("user_id, role, email, status")
@@ -145,31 +150,27 @@ export default function SettingsPage() {
     if (id) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers]);
 
-  const handlePromoteToSuperAdmin = async (userId: string) => {
+  // Realtime: refresh when tenant_members for this tenant change (e.g., invite accepted -> status/user_id updates)
+  useEffect(() => {
     if (!id) return;
-    if (!confirm("Promote this admin to super admin? They will have global access.")) return;
-    try {
-      await promoteToSuperAdmin(String(id), userId);
-      await loadTenantAndUsers();
-      alert("User promoted to super admin");
-    } catch (e) {
-      console.error(e);
-      alert(e instanceof Error ? e.message : "Failed to promote user");
-    }
-  };
+    const channel = supabase
+      .channel(`tenant-members-${id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tenant_members', filter: `tenant_id=eq.${id}` },
+        () => {
+          void loadTenantAndUsers();
+        }
+      )
+      .subscribe();
 
-  const handleDemoteToAdmin = async (userId: string) => {
-    if (!id) return;
-    if (!confirm("Demote this super admin to admin for this tenant?")) return;
-    try {
-      await demoteToAdmin(String(id), userId);
-      await loadTenantAndUsers();
-      alert("User demoted to admin");
-    } catch (e) {
-      console.error(e);
-      alert(e instanceof Error ? e.message : "Failed to demote user");
-    }
-  };
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch {}
+    };
+  }, [id, loadTenantAndUsers]);
+
 
   async function handleDeleteUser(userId: string) {
     if (!id) return;
@@ -266,8 +267,10 @@ export default function SettingsPage() {
                     const isSelf = currentUserId !== null && currentUserId === u.user_id;
                     const targetRole = (u.role || "").toLowerCase();
                     const actions: JSX.Element[] = [];
-                    // Remove button: only for user role, not self
-                    if (!isSelf && targetRole === 'user') {
+                    // Remove button rules:
+                    // - Always allow removing 'user' (if not self)
+                    // - Allow removing 'admin' only if current viewer is super admin of this tenant
+                    if (!isSelf && (targetRole === 'user' || (isSuperAdmin && targetRole === 'admin'))) {
                       actions.push(
                         <Button
                           key="remove"
@@ -278,32 +281,6 @@ export default function SettingsPage() {
                           className="ml-2"
                         >
                           {deletingId === u.user_id ? 'Removing...' : 'Remove'}
-                        </Button>
-                      );
-                    }
-                    // Promote button: only visible to super_admin, for admin role, not self
-                    if (isSuperAdmin && !isSelf && targetRole === 'admin') {
-                      actions.push(
-                        <Button
-                          key="promote"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handlePromoteToSuperAdmin(u.user_id)}
-                        >
-                          Make Super Admin
-                        </Button>
-                      );
-                    }
-                    // Demote button: only visible to super_admin, for super_admin role, not self
-                    if (isSuperAdmin && !isSelf && targetRole === 'super_admin') {
-                      actions.push(
-                        <Button
-                          key="demote"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleDemoteToAdmin(u.user_id)}
-                        >
-                          Make Admin
                         </Button>
                       );
                     }

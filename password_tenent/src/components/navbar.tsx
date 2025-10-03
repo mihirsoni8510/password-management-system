@@ -214,8 +214,8 @@ export default function Navbar() {
                   </>
                 )}
 
-                {/* Tenant Switcher: visible only for regular users */}
-                {role === "user" && !tenantsLoading && myTenants && myTenants.length > 0 && (
+                {/* Tenant Switcher: visible for any role when the user has tenant access */}
+                {!tenantsLoading && myTenants && myTenants.length > 0 && (
                   <div className="relative">
                     <button
                       onClick={() => setOpenTenantMenu((v) => !v)}
