@@ -46,19 +46,40 @@ export async function inviteUserAction({
     let actualRole: "admin" | "user" = role;
     let permission: "view" | "manage" = "view";
 
-    // Super admin invites admin → ALWAYS create a new tenant (ignore tenantId)
+    // Super admin invites admin:
+    // - If inside their own super_admin tenant → create a new tenant
+    // - If inside an admin tenant (tenantId provided and inviter is NOT super_admin for that tenant) → use that tenant
+    // - If no tenantId provided → create a new tenant
     if (invitedByRole === "super_admin" && role === "admin") {
-      const newTenantId = randomUUID();
-      const { error: tenantError } = await supabase.from("tenants").insert([
-        {
-          id: newTenantId,
-          name: `${email.split("@")[0]}'s Tenant`,
-        },
-      ]);
-      if (tenantError) throw tenantError;
-      targetTenantId = newTenantId;
-      status = "pending"; // keep pending until password set / first login
-      permission = "manage";
+      const isInContext = typeof tenantId === 'string' && tenantId.length > 0;
+      const roleInContext = isInContext ? inviterMemberships.find(m => m.tenant_id === tenantId)?.role : undefined;
+
+      if (!isInContext) {
+        // no tenant context → create new tenant
+        const newTenantId = randomUUID();
+        const { error: tenantError } = await supabase.from("tenants").insert([
+          { id: newTenantId, name: `${email.split("@")[0]}'s Tenant` },
+        ]);
+        if (tenantError) throw tenantError;
+        targetTenantId = newTenantId;
+        status = "pending";
+        permission = "manage";
+      } else if (roleInContext === "super_admin") {
+        // inside super admin's own tenant → create new tenant
+        const newTenantId = randomUUID();
+        const { error: tenantError } = await supabase.from("tenants").insert([
+          { id: newTenantId, name: `${email.split("@")[0]}'s Tenant` },
+        ]);
+        if (tenantError) throw tenantError;
+        targetTenantId = newTenantId;
+        status = "pending";
+        permission = "manage";
+      } else {
+        // inside another tenant (admin tenant) → add to that tenant
+        targetTenantId = tenantId!;
+        status = "pending";
+        permission = "manage";
+      }
     }
 
     // Admin invites admin → same tenant, manage
