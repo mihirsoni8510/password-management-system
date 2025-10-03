@@ -1,7 +1,7 @@
 "use server";
 
 import getAppUrl from "@/lib/helper/GetAppUrl";
-import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { randomUUID } from "crypto";
 
 export async function inviteUserAction({
@@ -15,7 +15,8 @@ export async function inviteUserAction({
   tenantId?: string;
   invitedById: string;
 }) {
-  const supabase = await createClient({ useServiceRole: true });
+  // Use an admin client without cookies so user session JWT doesn't override the service key.
+  const supabase = createAdminClient();
 
   try {
     if (!email || !role || !invitedById) {
@@ -45,6 +46,8 @@ export async function inviteUserAction({
     let status: "active" | "pending" = "pending";
     let actualRole: "admin" | "user" = role;
     let permission: "view" | "manage" = "view";
+    // Normalize email early for consistent usage in all branches
+    const emailNormalized = (email || '').trim().toLowerCase();
 
     // Super admin invites admin:
     // - If inside their own super_admin tenant → create a new tenant
@@ -58,7 +61,7 @@ export async function inviteUserAction({
         // no tenant context → create new tenant
         const newTenantId = randomUUID();
         const { error: tenantError } = await supabase.from("tenants").insert([
-          { id: newTenantId, name: `${email.split("@")[0]}'s Tenant` },
+          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
         ]);
         if (tenantError) throw tenantError;
         targetTenantId = newTenantId;
@@ -68,7 +71,7 @@ export async function inviteUserAction({
         // inside super admin's own tenant → create new tenant
         const newTenantId = randomUUID();
         const { error: tenantError } = await supabase.from("tenants").insert([
-          { id: newTenantId, name: `${email.split("@")[0]}'s Tenant` },
+          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
         ]);
         if (tenantError) throw tenantError;
         targetTenantId = newTenantId;
@@ -82,12 +85,41 @@ export async function inviteUserAction({
       }
     }
 
-    // Admin invites admin → same tenant, manage
+    // Admin invites admin
     else if (invitedByRole === "admin" && role === "admin") {
-      targetTenantId = inviterMemberForTarget.tenant_id;
-      status = "active";
-      actualRole = "admin";
-      permission = "manage";
+      // If the current tenant has a super_admin member, treat it as the super admin's tenant
+      // and create a new tenant for the invited admin instead of adding to the same tenant.
+      let isSuperAdminsTenant = false;
+      if (tenantId) {
+        const { data: superRow, error: superCheckErr } = await supabase
+          .from("tenant_members")
+          .select("id")
+          .eq("tenant_id", tenantId)
+          .eq("role", "super_admin")
+          .maybeSingle<{ id: string }>();
+        if (!superCheckErr && superRow) {
+          isSuperAdminsTenant = true;
+        }
+      }
+
+      if (isSuperAdminsTenant) {
+        // create new tenant
+        const newTenantId = randomUUID();
+        const { error: tenantError } = await supabase.from("tenants").insert([
+          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
+        ]);
+        if (tenantError) throw tenantError;
+        targetTenantId = newTenantId;
+        status = "pending";
+        actualRole = "admin";
+        permission = "manage";
+      } else {
+        // same tenant
+        targetTenantId = inviterMemberForTarget.tenant_id;
+        status = "active";
+        actualRole = "admin";
+        permission = "manage";
+      }
     }
 
     // Admin invites user → same tenant, view
@@ -111,7 +143,7 @@ export async function inviteUserAction({
 
     // Invite user via Supabase Auth
     const { data: invitedUser, error: inviteError } =
-      await supabase.auth.admin.inviteUserByEmail(email, {
+      await supabase.auth.admin.inviteUserByEmail(emailNormalized, {
         redirectTo: `${appUrl}/set-password`,
         data: { tenant_id: targetTenantId, role: actualRole },
       });
@@ -138,7 +170,7 @@ export async function inviteUserAction({
       .from("tenant_members")
       .select("id")
       .eq("tenant_id", targetTenantId)
-      .eq("email", email.toLowerCase())
+      .eq("email", emailNormalized)
       .eq("role", actualRole)
       .maybeSingle();
 
@@ -154,13 +186,26 @@ export async function inviteUserAction({
             tenant_id: targetTenantId,
             user_id: null,
             role: actualRole,
-            email: email.toLowerCase(),
+            email: emailNormalized,
             status: "pending", 
           },
         ]);
       if (insertError) {
         console.error("inviteUserAction: tenant_members insert error", insertError);
         throw insertError;
+      }
+    }
+
+    // Backfill tenants.email only if currently null
+    if (targetTenantId) {
+      const { error: tenantUpdateError } = await supabase
+        .from('tenants')
+        .update({ email: emailNormalized })
+        .eq('id', targetTenantId)
+        .is('email', null);
+      if (tenantUpdateError) {
+        // non-fatal, log and continue
+        console.error('inviteUserAction: tenants email backfill error', tenantUpdateError);
       }
     }
 
