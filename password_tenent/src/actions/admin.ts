@@ -125,22 +125,52 @@ export async function deleteTenant(id: string) {
   return { success: true };
 }
 
-// Promote an admin to super_admin within a tenant (service role to bypass RLS)
+// Promote an admin to super_admin within a tenant (RLS enforced)
 export async function promoteToSuperAdmin(tenantId: string, userId: string) {
-  const supabase = await createServerClient({ useServiceRole: true });
+  const supabase = await createServerClient();
 
   // Update the member's role to super_admin for the specified tenant
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("tenant_members")
     .update({ role: "super_admin" })
     .eq("tenant_id", tenantId)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("user_id, role")
+    .maybeSingle();
 
   if (error) {
     throw new Error(error.message);
   }
+  if (!data) {
+    throw new Error("No matching member found or update not permitted by RLS");
+  }
 
   // Revalidate the tenant settings page so UI reflects the change
   revalidatePath(`/dashboard/${tenantId}/settings`);
-  return { success: true };
+  return { success: true, member: data };
+}
+
+// Demote a super_admin to admin within a tenant (RLS enforced)
+export async function demoteToAdmin(tenantId: string, userId: string) {
+  const supabase = await createServerClient();
+
+  // Update the member's role to admin for the specified tenant
+  const { data, error } = await supabase
+    .from("tenant_members")
+    .update({ role: "admin" })
+    .eq("tenant_id", tenantId)
+    .eq("user_id", userId)
+    .select("user_id, role")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) {
+    throw new Error("No matching member found or update not permitted by RLS");
+  }
+
+  // Revalidate the tenant settings page so UI reflects the change
+  revalidatePath(`/dashboard/${tenantId}/settings`);
+  return { success: true, member: data };
 }

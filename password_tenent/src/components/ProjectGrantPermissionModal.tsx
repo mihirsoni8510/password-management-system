@@ -13,10 +13,10 @@ export interface ProjectGrantPermissionModalProps {
   projectId: string;
   users: User[];
   onClose?: () => void;
-  inline?: boolean; // render compact inline panel
+  inline?: boolean; 
   className?: string;
-  open?: boolean; // only used when inline=false
-  fixedRole?: Role; // if provided, role is fixed and selector hidden
+  open?: boolean;
+  fixedRole?: Role; 
 }
 
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
@@ -88,7 +88,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <span className="px-2 py-1 text-sm bg-gray-100 rounded">{perm.role}</span>
+              
                   <Button
                     variant="destructive"
                     size="sm"

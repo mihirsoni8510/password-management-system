@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, JSX } from "react";
 import { supabase } from "@/lib/supabase";
-import { promoteToSuperAdmin } from "@/actions/admin";
+import { promoteToSuperAdmin, demoteToAdmin } from "@/actions/admin";
 import { Button } from "@/components/ui/button";
 import InviteUserModal from "@/components/InviteUserModal";
 import { useParams, useRouter } from "next/navigation";
@@ -158,6 +158,19 @@ export default function SettingsPage() {
     }
   };
 
+  const handleDemoteToAdmin = async (userId: string) => {
+    if (!id) return;
+    if (!confirm("Demote this super admin to admin for this tenant?")) return;
+    try {
+      await demoteToAdmin(String(id), userId);
+      await loadTenantAndUsers();
+      alert("User demoted to admin");
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : "Failed to demote user");
+    }
+  };
+
   async function handleDeleteUser(userId: string) {
     if (!id) return;
     if (!confirm("Remove this user from the tenant? Their project and credential access will also be revoked.")) {
@@ -278,6 +291,19 @@ export default function SettingsPage() {
                           onClick={() => handlePromoteToSuperAdmin(u.user_id)}
                         >
                           Make Super Admin
+                        </Button>
+                      );
+                    }
+                    // Demote button: only visible to super_admin, for super_admin role, not self
+                    if (isSuperAdmin && !isSelf && targetRole === 'super_admin') {
+                      actions.push(
+                        <Button
+                          key="demote"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleDemoteToAdmin(u.user_id)}
+                        >
+                          Make Admin
                         </Button>
                       );
                     }
