@@ -44,10 +44,6 @@ export async function createServerClient(p0?: { useServiceRole?: boolean }) {
   }
 }
 
-
-/**
- * Create a Supabase admin client (service role, no cookies).
- */
 export function createAdminClient() {
   try {
     return createClient(
