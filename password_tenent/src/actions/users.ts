@@ -167,9 +167,6 @@ export async function inviteUserByEmail(args: {
   return { success: true, invitedUser };
 }
 
-
-
-
 // Convenience wrapper to match client hook expectations
 // Returns tenant_id so the client can invalidate `['tenants', tenant_id, 'invitations']`
 export async function inviteUser(args: {
@@ -334,7 +331,7 @@ export async function addTenantMemberByEmail(args: {
   } else {
     const updatePayload: Record<string, unknown> = { role: args.role };
     updatePayload.user_id = userId;
-    updatePayload.email = emailLower; // persist email alongside user_id
+    updatePayload.email = emailLower; 
     updatePayload.status = 'active';
     const { error: updateErr } = await supabase
       .from('tenant_members')
