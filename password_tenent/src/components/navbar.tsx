@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { User } from "@supabase/supabase-js";
 import { useMyTenants } from "@/hooks/useTenants";
-import { useQueryClient } from "@tanstack/react-query";
 
 // --- Breadcrumb helper ---
 const displayNames = {
@@ -86,11 +85,7 @@ export default function Navbar() {
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [openTenantMenu, setOpenTenantMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
-  const queryClient = useQueryClient();
-  const [currentTenantName, setCurrentTenantName] = useState<string>("");
-  const [fallbackTenants, setFallbackTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
 
   // Strong type the tenants data returned from useMyTenants
   type MyTenant = {
@@ -99,95 +94,10 @@ export default function Navbar() {
     
     role: string;
   };
-  const tenants = ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
-  // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
-  const displayTenants: MyTenant[] = (() => {
-    const base = [...tenants];
-    const currentId = selectedTenantId || tenantId;
-    if (currentId && !base.some(t => t.id === currentId)) {
-      base.push({ id: currentId, name: currentTenantName || "", role: role || "" });
-    }
-    return base;
-  })();
-
-  // If we have a current tenant id but tenants list hasn't loaded yet,
-  // fetch the current tenant's name so we can show a meaningful label.
-  useEffect(() => {
-    const currentId = selectedTenantId || tenantId;
-    if (!currentId) return;
-
-    const existing = tenants.find((t) => t.id === currentId);
-    if (existing) {
-      setCurrentTenantName(existing.name || "");
-      return;
-    }
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from("tenants")
-          .select("name")
-          .eq("id", currentId)
-          .maybeSingle<{ name: string }>();
-        if (!cancelled && !error && data) {
-          setCurrentTenantName(data.name || "");
-        }
-      } catch {
-        // ignore
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedTenantId, tenantId, tenants]);
-
-  // Close tenant menu when route changes
-  useEffect(() => {
-    setOpenTenantMenu(false);
-  }, [pathname]);
-
-  // Close on outside click
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (!menuRef.current) return;
-      const target = e.target as Node | null;
-      if (target && !menuRef.current.contains(target)) {
-        setOpenTenantMenu(false);
-      }
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
-
-  // Close on Escape
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpenTenantMenu(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Close when switching browser tabs/windows or page visibility changes
-  useEffect(() => {
-    function onBlur() {
-      setOpenTenantMenu(false);
-    }
-    function onVisibility() {
-      if (document.hidden) setOpenTenantMenu(false);
-    }
-    window.addEventListener("blur", onBlur);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, []);
+  const tenants = (myTenants ?? []) as MyTenant[];
 
   useEffect(() => {
-    async function rehydrate() {
+    async function fetchUserAndTenant() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -202,70 +112,29 @@ export default function Navbar() {
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
           setRole(data[0].role);
-          // Fetch tenants for immediate switcher population (fallback until React Query server action resolves)
-          try {
-            const { data: rows } = await supabase
-              .from("tenant_members")
-              .select("role, tenant:tenants(id, name)")
-              .eq("user_id", user.id);
-            if (rows && Array.isArray(rows)) {
-              // Strongly type the joined response to avoid 'any'
-              type TenantJoin = { id: string; name: string } | null;
-              type Row = { role: string | null; tenant: TenantJoin | TenantJoin[] | null };
-              const mapped = rows
-                .map((r: Row) => {
-                  const t = Array.isArray(r.tenant) ? r.tenant[0] : r.tenant;
-                  if (!t) return null;
-                  return { id: t.id as string, name: String(t.name || ""), role: String(r.role || "") };
-                })
-                .filter(Boolean) as Array<{ id: string; name: string; role: string }>;
-              setFallbackTenants(mapped);
-            }
-          } catch {
-            // ignore
-          }
-        } else {
-          setTenantId(null);
-          setRole(null);
         }
 
         const pathParts = pathname.split("/");
+
         const tenantIndex = pathParts.indexOf("dashboard");
         if (tenantIndex !== -1 && pathParts[tenantIndex + 1]) {
           setSelectedTenantId(pathParts[tenantIndex + 1]);
         }
-      } else {
-        setTenantId(null);
-        setRole(null);
       }
 
-      setLoading(false);
+      setLoading(false); // ✅ finished loading
     }
 
-    // Initial hydration
-    rehydrate();
+    fetchUserAndTenant();
 
-    // Listen for auth changes and rehydrate immediately on sign-in
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
-        setLoading(true);
-        await rehydrate();
-        // ensure client/server sync and queries updated
-        queryClient.invalidateQueries({ queryKey: ["myTenants"] });
-        queryClient.invalidateQueries({ queryKey: ["tenants"] });
-        router.refresh();
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setUser(session?.user ?? null);
       }
-      if (event === "SIGNED_OUT") {
-        setUser(null);
-        setTenantId(null);
-        setRole(null);
-        queryClient.clear();
-        router.refresh();
-      }
-    });
+    );
 
     return () => listener.subscription.unsubscribe();
-  }, [pathname, queryClient, router]);
+  }, [pathname]);
 
   // ✅ hide navbar for auth/invite pages
   if (
@@ -345,9 +214,9 @@ export default function Navbar() {
                   </>
                 )}
 
-                {/* Tenant Switcher: show as soon as we detect any membership (tenantId) */}
-                {(!!tenantId || (!!myTenants && myTenants.length > 0)) && (
-                  <div className="relative" ref={menuRef}>
+                {/* Tenant Switcher: visible for any role when the user has tenant access */}
+                {!tenantsLoading && myTenants && myTenants.length > 0 && (
+                  <div className="relative">
                     <button
                       onClick={() => setOpenTenantMenu((v) => !v)}
                       className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
@@ -355,14 +224,13 @@ export default function Navbar() {
                       {(() => {
                         const currentId = selectedTenantId || tenantId;
                         const current = tenants.find((t) => t.id === currentId);
-                        const name = current?.name ?? currentTenantName;
-                        return name ? `Tenant: ${name}` : "Switch Tenant";
+                        return current ? `Tenant: ${current.name}` : "Switch Tenant";
                       })()}
                     </button>
                     {openTenantMenu && (
                       <div className="absolute right-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
                         <div className="py-1 max-h-72 overflow-auto">
-                          {displayTenants.map((t) => (
+                          {tenants.map((t) => (
                             <button
                               key={t.id}
                               className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${

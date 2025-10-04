@@ -4,7 +4,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/navbar";
 import { Providers } from "./providers";
-import AuthEventsProvider from "@/providers/AuthEventsProvider";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -34,8 +33,6 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50 text-gray-900`}
       >
         <Providers>
-          {/* Client-side auth events to refresh data immediately after login */}
-          <AuthEventsProvider />
           <Navbar />
           <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
         </Providers>
