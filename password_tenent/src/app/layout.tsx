@@ -4,17 +4,18 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/navbar";
 import { Providers } from "./providers";
+import { GeistProviderWrapper } from "@/components/providers/geist-provider";
 
 const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-  display: "swap",
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-geist-sans',
 });
 
 const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-  display: "swap",
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-geist-mono',
 });
 
 export const metadata: Metadata = {
@@ -29,14 +30,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50 text-gray-900`}
-      >
+      <body className={`${geistSans.variable} ${geistMono.variable} font-sans`} style={geistSans.style}>
         <Providers>
-          {/* Client-side auth events to refresh data immediately after login */}
-          
-          <Navbar />
-          <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
+          <GeistProviderWrapper>
+            <div className="min-h-screen bg-background">
+              <Navbar />
+              <main className="container mx-auto px-4 py-8">
+                {children}
+              </main>
+            </div>
+          </GeistProviderWrapper>
         </Providers>
       </body>
     </html>

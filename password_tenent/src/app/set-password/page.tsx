@@ -1,46 +1,97 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 
-function getTokensFromHash() {
-  if (typeof window === "undefined") return {};
+interface TokenResponse {
+  access_token: string | null;
+  refresh_token: string | null;
+  type: string | null;
+  expires_in: string | null;
+  token_type: string | null;
+}
+import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { activateMembershipAfterPassword, signInWithPassword, updatePasswordWithToken } from "@/actions/auth";
+
+function getTokensFromHash(): TokenResponse {
+  if (typeof window === "undefined") {
+    return {
+      access_token: null,
+      refresh_token: null,
+      type: null,
+      expires_in: null,
+      token_type: null
+    };
+  }
   
-  // Get the full URL
-  const url = new URL(window.location.href);
+  try {
+    
+    // Get URL and search parameters
+    const url = new URL(window.location.href);
+    const searchParams = new URLSearchParams(url.search);
+    
+    // Get hash parameters if they exist
+    const hash = window.location.hash.substring(1);
+    const hashParams = new URLSearchParams(hash);
   
-  // Check for tokens in both search params and hash
-  const searchParams = new URLSearchParams(url.search);
-  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-  
-  // Create a map of all parameters, with hash params taking precedence
-  const params = new Map<string, string>();
-  
-  // First add search params
-  searchParams.forEach((value, key) => {
-    params.set(key, value);
-  });
-  
-  // Then add/override with hash params
-  hashParams.forEach((value, key) => {
-    params.set(key, value);
-  });
-  
-  // Convert to a plain object
-  const result: Record<string, string | null> = {};
-  params.forEach((value, key) => {
-    result[key] = value;
-  });
-  
-  return {
-    access_token: result['access_token'] || result['#access_token'] || null,
-    refresh_token: result['refresh_token'] || result['#refresh_token'] || null,
-    type: result['type'] || null,
-    expires_in: result['expires_in'] || null,
-    token_type: result['token_type'] || null
-  };
+    // For invite flow, we expect token and type in the search params
+    if (searchParams.has('token') && searchParams.get('type') === 'invite') {
+      return {
+        access_token: searchParams.get('token'),
+        refresh_token: null,
+        type: 'invite',
+        expires_in: null,
+        token_type: 'bearer'
+      };
+    }
+    
+    // For recovery flow (handles both hash and search params)
+    // Supabase invite/reset links put tokens in the hash: #access_token=...&refresh_token=...
+    // We read from hash first, then fall back to search params.
+    const accessToken = 
+      hashParams.get('access_token') ||
+      searchParams.get('access_token') || 
+      searchParams.get('token') || 
+      null;
+      
+    const refreshToken = 
+      hashParams.get('refresh_token') ||
+      searchParams.get('refresh_token') || 
+      null;
+      
+    const type = 
+      searchParams.get('type') || 
+      hashParams.get('type') || 
+      null;
+      
+    const expiresIn = 
+      searchParams.get('expires_in') || 
+      hashParams.get('expires_in') || 
+      null;
+      
+    const tokenType = 
+      searchParams.get('token_type') || 
+      hashParams.get('token_type') || 
+      'bearer';
+      
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      type: type,
+      expires_in: expiresIn,
+      token_type: tokenType
+    };
+    
+  } catch (error) {
+    return {
+      access_token: null,
+      refresh_token: null,
+      type: null,
+      expires_in: null,
+      token_type: null
+    };
+  }
 }
 
 export default function SetPasswordPage() {
@@ -48,74 +99,84 @@ export default function SetPasswordPage() {
   const [loading, setLoading] = useState(true);
   const [tokenValid, setTokenValid] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [tokens, setTokens] = useState<TokenResponse | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     let isMounted = true;
-    
+
     async function authenticate() {
       try {
-        console.log('1. Starting authentication...');
+       
         setLoading(true);
         
-        // Get tokens from URL
-        const tokens = getTokensFromHash();
-        console.log('2. Tokens from URL:', tokens);
+        // Store the current URL before any modifications
+        const originalUrl = new URL(window.location.href);
         
-        if (!tokens.access_token) {
-          console.error('3. No access token found in URL');
+        // Get tokens from URL
+        const urlTokens = getTokensFromHash();
+        
+        if (!urlTokens.access_token) {
           if (isMounted) {
             setTokenValid(false);
             setLoading(false);
+            setErrorMessage('No access token found. Please use a valid invite link.');
           }
           return;
         }
+        
+        // Store tokens in state for later use
+        setTokens(urlTokens);
 
-        console.log('4. Signing out any existing session...');
+        // Clear any existing session first
         await supabase.auth.signOut();
         
-        console.log('5. Setting session with token...');
+        // For password reset flow, we don't need to set a session
+        // Just verify the token is valid and show the password form
         
         try {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: tokens.access_token!,
-            refresh_token: tokens.refresh_token || tokens.access_token!
-          });
-
-          console.log('6. Session set result:', { error, data });
+          // Use the token directly from URL parameters
+          const { data: { user }, error } = await supabase.auth.getUser(urlTokens.access_token);
           
-          if (!isMounted) return;
-
-          if (error) {
-            throw error;
-          } else if (data?.user) {
-            console.log('8. User authenticated successfully:', data.user);
-            setTokenValid(true);
-            setErrorMessage(null);
-            // Clear the URL to prevent token leakage
-            window.history.replaceState({}, document.title, window.location.pathname);
-          } else {
-            throw new Error('No user data in session');
+          
+          if (isMounted) {
+            if (error) {
+              setTokenValid(false);
+              setErrorMessage(
+                error.message.includes('Invalid login credentials') || 
+                error.message.includes('invalid_grant') ||
+                error.message.includes('invalid token') ?
+                'This invite link is invalid or has expired. Please request a new one.' :
+                `Failed to verify your invite: ${error instanceof Error ? error.message : 'Unknown error'}`
+              );
+            } else if (user) {
+              setTokenValid(true);
+              setErrorMessage(null);
+              // Keep URL intact (tokens are also saved in state) so form can proceed
+              window.history.replaceState({}, document.title, originalUrl.toString());
+            } else {
+              throw new Error('No user data in token');
+            }
           }
-        } catch (error: any) {
-          console.error('7. Error setting session:', error);
+        } catch (authError) {
           if (isMounted) {
             setTokenValid(false);
-            setErrorMessage(
-              error.message.includes('Invalid login credentials') ? 
-              'This invite link is invalid or has expired. Please request a new one.' :
-              'Failed to verify your invite. Please try again or contact support.'
-            );
+            setErrorMessage('Failed to verify your session. Please try again.');
           }
         }
-      } catch (error) {
-        console.error('10. Authentication error:', error);
+      } catch (error: unknown) {
         if (isMounted) {
           setTokenValid(false);
+          setErrorMessage(
+            (error instanceof Error && error.message.includes('Invalid login credentials')) || 
+            (error instanceof Error && error.message.includes('invalid_grant')) ||
+            (error instanceof Error && error.message.includes('invalid token')) ?
+            'This invite link is invalid or has expired. Please request a new one.' :
+            `Failed to verify your invite: ${error instanceof Error ? error.message : 'Unknown error occurred'}`
+          );
         }
       } finally {
         if (isMounted) {
-          console.log('11. Authentication process completed');
           setLoading(false);
         }
       }
@@ -129,30 +190,122 @@ export default function SetPasswordPage() {
   }, []);
 
   async function handleSetPassword() {
-    if (!password) return alert("Enter a password");
-    setLoading(true);
-
-    const { data, error } = await supabase.auth.updateUser({ password });
-
-    if (!error && data?.user) {
-      await supabase
-        .from("tenant_members")
-        .update({
-          status: "active",
-          user_id: data.user.id,
-        })
-        .eq("email", data.user.email?.toLowerCase())
-        .is("user_id", null); // only link if not already linked
-
-      alert("Password set successfully!");
-      await supabase.auth.signOut();
-      router.push("/login");
-    } else {
-      alert(error?.message);
+    
+    if (!password) {
+      setErrorMessage('Please enter a password');
+      return;
     }
+    
+    try {
+      // Get the token directly from URL as a fallback
+      const urlTokens = getTokensFromHash();
+      
+      const tokenToUse = tokens?.access_token || urlTokens.access_token;
+      const refreshToUse = tokens?.refresh_token || urlTokens.refresh_token;
+      
+      if (!tokenToUse) {
+        const errorMsg = 'Invalid invite link: access token missing. Please request a new invite link.';
+        setErrorMessage(errorMsg);
+        return;
+      }
+      
+      // Check if this is an invite flow (which typically doesn't have refresh token)
+      const isInviteFlow = tokens?.type === 'invite' || urlTokens.type === 'invite';
+      
+      setLoading(true);
+      setErrorMessage(null);
+      
+      // First, verify the token is still valid
+      const { data: { user: verifiedUser }, error: verifyError } = 
+        await supabase.auth.getUser(tokenToUse);
 
-    setLoading(false);
+      
+      if (verifyError || !verifiedUser) {
+        const errorMsg = verifyError?.message || 'Your session has expired. Please request a new invite link.';
+        throw new Error(errorMsg);
+      }
+      
+      // For invite flows, we don't need to set session since we only have access token
+      // For password reset flows, we need both tokens to set session
+      if (isInviteFlow) {
+        // We already verified the token above, so we can proceed directly to password update
+      } else {
+        
+        if (!refreshToUse) {
+          throw new Error('Password reset flow requires refresh token');
+        }
+        
+        // IMPORTANT: setSession requires both access_token and refresh_token
+        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+          access_token: tokenToUse,
+          refresh_token: refreshToUse
+        });
+         
+        
+        if (sessionError || !sessionData?.session) {
+          const errorMsg = sessionError?.message || 'Failed to authenticate with the provided token.';
+          throw new Error(errorMsg);
+        }
+      }
+      
+      let updatedEmail: string | undefined;
+      
+      try {
+        if (isInviteFlow) {
+          // For invite flows, use server action since we don't have a proper session
+          const serverResult = await updatePasswordWithToken(tokenToUse, password);
+          
+          if (serverResult.error) {
+            throw new Error(serverResult.error);
+          }
+          
+          if (!serverResult.user) {
+            throw new Error('No user data returned from server password update');
+          }
+          
+          updatedEmail = serverResult.user.email ?? undefined;
+        } else {
+          // For password reset flows, use client method since we have a session
+          const updateResult = await supabase.auth.updateUser({ 
+            password: password 
+          });
+          
+          
+          const { data, error } = updateResult;
+          
+          if (error) {
+            throw error;
+          }
+          
+          if (!data?.user) {
+            const errorMsg = 'No user data returned after password update';
+            throw new Error(errorMsg);
+          }
+          updatedEmail = data.user.email ?? undefined;
+        }
+        
+        // 6.1 Link membership and set status active using service role
+        const activateRes = await activateMembershipAfterPassword(tokenToUse);
+        if (activateRes?.error) {
+          throw new Error(activateRes.error);
+        }
+      } catch (error) {
+        const updateError = error as Error;
+        throw updateError;
+      }
+
+     
+      router.push('/login');
+      
+    } catch (error: unknown) {
+      
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to set password. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }
+
+ 
 
   if (loading) {
     return (
@@ -200,26 +353,43 @@ export default function SetPasswordPage() {
   }
 
   return (
-    <div className="flex items-center justify-center h-screen px-4">
-      <div className="bg-white shadow-md rounded-lg p-8 max-w-md w-full">
-        <h1 className="text-2xl font-bold mb-6 text-center">
-          Set Your Password
-        </h1>
-        <input
-          type="password"
-          placeholder="Enter new password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          disabled={loading}
-          className="w-full border rounded-md px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-        />
-        <Button
-          onClick={handleSetPassword}
-          className="w-full"
-          disabled={loading}
-        >
-          {loading ? "Saving..." : "Set Password"}
-        </Button>
+    <div className="flex items-center justify-center min-h-screen bg-gray-50 px-4">
+      <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-900">Set Your Password</h2>
+          <p className="mt-2 text-gray-600">Please create a secure password for your account</p>
+        </div>
+        
+        <div className="space-y-4">
+          {errorMessage && (
+            <div className="p-3 text-sm text-red-700 bg-red-100 rounded-md">
+              {errorMessage}
+            </div>
+          )}
+          
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+              New Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-4 py-2 mt-1 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Enter a strong password"
+              disabled={loading}
+            />
+          </div>
+
+          <Button
+            onClick={handleSetPassword}
+            className="w-full py-2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            disabled={loading}
+          >
+            {loading ? 'Setting up...' : 'Set Password'}
+          </Button>
+        </div>
       </div>
     </div>
   );
