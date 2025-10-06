@@ -7,7 +7,7 @@
   import Link from "next/link";
 
 interface TenantUser {
-  user_id: string;
+  user_id: string | null;
   role: string;
   email: string;
   status?: string;
@@ -35,7 +35,6 @@ export default function SettingsPage() {
         router.push("/login");
         return;
       }
-
 
       setCurrentUserId(user.id);
 
@@ -229,6 +228,28 @@ export default function SettingsPage() {
     }
   }
 
+  const handleRemovePending = useCallback(async (email: string) => {
+    if (!id) return;
+    if (!confirm("Cancel this pending invite?")) return;
+    try {
+      const deletingKey = `pending:${email}`;
+      setDeletingId(deletingKey);
+      const { error } = await supabase
+        .from("tenant_members")
+        .delete()
+        .eq("tenant_id", id)
+        .eq("email", email)
+        .is("user_id", null);
+      if (error) throw error;
+      setUsers((prev) => prev.filter((u) => u.email !== email));
+    } catch (error) {
+      console.error("Failed to remove pending invite:", error);
+      alert(error instanceof Error ? error.message : "Failed to remove pending invite");
+    } finally {
+      setDeletingId(null);
+    }
+  }, [id]);
+
   if (loading) return <p className="p-6">Loading...</p>;
 
   return (
@@ -256,7 +277,7 @@ export default function SettingsPage() {
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.user_id}>
+              <tr key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}>
                 <td className="p-2 border">{u.email}</td>
                 <td className="p-2 border capitalize">{u.role}</td>
                 <td className="p-2 border capitalize">{u.status || "—"}</td>
@@ -266,21 +287,40 @@ export default function SettingsPage() {
                   {(() => {
                     const isSelf = currentUserId !== null && currentUserId === u.user_id;
                     const targetRole = (u.role || "").toLowerCase();
+                    const hasUserId = typeof u.user_id === 'string';
+                    const isPending = (u.status || '').toLowerCase() === 'pending';
                     const actions: JSX.Element[] = [];
                     // Remove button rules:
                     // - Always allow removing 'user' (if not self)
                     // - Allow removing 'admin' only if current viewer is super admin of this tenant
-                    if (!isSelf && (targetRole === 'user' || (isSuperAdmin && targetRole === 'admin'))) {
+                    if (hasUserId && !isSelf && (targetRole === 'user' || (isSuperAdmin && targetRole === 'admin'))) {
+                      const uid = u.user_id as string;
                       actions.push(
                         <Button
                           key="remove"
                           variant="destructive"
                           size="sm"
-                          onClick={() => handleDeleteUser(u.user_id)}
-                          disabled={deletingId === u.user_id}
+                          onClick={() => handleDeleteUser(uid)}
+                          disabled={deletingId === uid}
                           className="ml-2"
                         >
-                          {deletingId === u.user_id ? 'Removing...' : 'Remove'}
+                          {deletingId === uid ? 'Removing...' : 'Remove'}
+                        </Button>
+                      );
+                    }
+                    // Allow removing pending invites (no user_id yet)
+                    if (!hasUserId && isPending) {
+                      const deletingKey = `pending:${u.email}`;
+                      actions.push(
+                        <Button
+                          key="remove-pending"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleRemovePending(u.email)}
+                          disabled={deletingId === deletingKey}
+                          className="ml-2"
+                        >
+                          {deletingId === deletingKey ? 'Removing...' : 'Remove'}
                         </Button>
                       );
                     }
@@ -294,7 +334,7 @@ export default function SettingsPage() {
         </table>
       </div>
 
-      {/* Invite User Modal */}
+      {/* Invite User Modal  */}
       <InviteUserModal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -303,4 +343,5 @@ export default function SettingsPage() {
       />
     </div>
   );
+
 }

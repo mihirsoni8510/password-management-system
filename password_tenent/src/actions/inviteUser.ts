@@ -209,52 +209,6 @@ export async function inviteUserAction({
       }
     }
 
-    // Fetch credentials under projects that belong to the target tenant
-    const { data: tenantProjects, error: projectsError } = await supabase
-      .from("projects")
-      .select("id")
-      .eq("tenant_id", targetTenantId);
-
-    if (projectsError) {
-      console.error("inviteUserAction: projects select error", projectsError);
-      throw projectsError;
-    }
-
-    const projectIds = (tenantProjects || []).map((p: { id: string }) => p.id);
-    let credentials: { id: string }[] = [];
-    if (projectIds.length > 0) {
-      const { data: creds, error: credError } = await supabase
-        .from("credentials")
-        .select("id")
-        .in("project_id", projectIds);
-      if (credError) {
-        console.error("inviteUserAction: credentials select error", credError);
-        throw credError;
-      }
-      credentials = creds || [];
-    }
-
-    // Add credential permissions if user_id exists
-    if (credentials && credentials.length > 0 && invitedUser?.user?.id) {
-      const userId = invitedUser.user.id;
-      const permissionsData = credentials.map((cred) => ({
-        id: randomUUID(),
-        credential_id: cred.id,
-        user_id: userId,
-        permission,
-        granted_at: new Date().toISOString(),
-      }));
-
-      const { error: permError } = await supabase
-        .from("credential_permissions")
-        .insert(permissionsData);
-
-      if (permError) {
-        console.error("inviteUserAction: credential_permissions insert error", permError);
-        throw permError;
-      }
-    }
-
     return {
       success: true,
       message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${permission} permission and ${status} status.`,
