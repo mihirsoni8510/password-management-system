@@ -338,9 +338,9 @@ export default function SettingsPage() {
                     const isPending = (u.status || '').toLowerCase() === 'pending';
                     const actions: JSX.Element[] = [];
                     // Remove button rules:
-                    // - Always allow removing 'user' (if not self)
-                    // - Allow removing 'admin' only if current viewer is super admin of this tenant
-                    if (hasUserId && !isSelf && (targetRole === 'user' || (isSuperAdmin && targetRole === 'admin'))) {
+                    // - Allow removing 'user' (if not self)
+                    // - Allow removing 'admin' if current viewer is admin or super admin (admin can remove admin they invited)
+                    if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
                       const uid = u.user_id as string;
                       actions.push(
                         <Button
@@ -355,7 +355,7 @@ export default function SettingsPage() {
                         </Button>
                       );
                     }
-                    // Allow removing pending invites (no user_id yet)
+                    // Allow removing pending invites (both admin and user, no user_id yet)
                     if (!hasUserId && isPending) {
                       const deletingKey = `pending:${u.email}`;
                       actions.push(

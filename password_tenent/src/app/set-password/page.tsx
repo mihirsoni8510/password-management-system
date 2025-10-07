@@ -212,7 +212,6 @@ export default function SetPasswordPage() {
       // Check if this is an invite flow (which typically doesn't have refresh token)
       const isInviteFlow = tokens?.type === 'invite' || urlTokens.type === 'invite';
       
-      setLoading(true);
       setErrorMessage(null);
       
       // First, verify the token is still valid

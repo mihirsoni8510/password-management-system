@@ -116,7 +116,7 @@ export async function inviteUserAction({
       } else {
         // same tenant
         targetTenantId = inviterMemberForTarget.tenant_id;
-        status = "active";
+        status = "pending";
         actualRole = "admin";
         permission = "manage";
       }
@@ -125,7 +125,7 @@ export async function inviteUserAction({
     // Admin invites user → same tenant, view
     else if (invitedByRole === "admin" && role === "user") {
       targetTenantId = inviterMemberForTarget.tenant_id;
-      status = "active";
+      status = "pending";
       actualRole = "user";
       permission = "view";
     }
