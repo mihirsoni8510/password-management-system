@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -8,6 +9,7 @@ import {
   getPermissions,
   updatePermission,
 } from "@/actions/credentials";
+import { supabase } from "@/lib/supabase";
 import { PermissionRecord } from "@/types/types";
 
 export type Profile = {
@@ -50,10 +52,56 @@ export function usePermissions(
 ): UsePermissionsResult {
   const queryClient = useQueryClient();
 
+  // Set up real-time subscription for credential permissions
+  useEffect(() => {
+    if (!credentialId) return;
+
+    // Since real-time has RLS issues, let's use polling as a more reliable fallback
+    const pollInterval = setInterval(() => {
+      queryClient.refetchQueries({
+        queryKey: ["permissions", credentialId],
+      });
+    }, 3000); // Poll every 3 seconds
+
+    const channel = supabase
+      .channel(`permissions-${credentialId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'credential_permissions',
+          filter: `credential_id=eq.${credentialId}`
+        },
+        (payload) => {
+          // Force immediate refetch
+          queryClient.refetchQueries({
+            queryKey: ["permissions", credentialId],
+          });
+          
+          // Also invalidate broader queries
+          queryClient.invalidateQueries({
+            queryKey: ["tenants"],
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+        clearInterval(pollInterval);
+      } catch (error) {
+        console.error('Error removing credential permissions channel:', error);
+      }
+    };
+  }, [credentialId, queryClient]);
+
   const { data: permissions = [], isLoading } = useQuery({
     queryKey: ["permissions", credentialId],
     queryFn: async (): Promise<PermissionWithUser[]> => {
       const data = await getPermissions(credentialId, projectId);
+      
       // Transform the data to match the PermissionWithUser type
       return data.map((perm) => ({
         id: perm.id,
@@ -84,10 +132,22 @@ export function usePermissions(
       can_edit: boolean;
       can_delete: boolean;
     }) => createPermission(data),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({
         queryKey: ["permissions", credentialId],
       });
+      
+      // Also invalidate tenant cache to update user lists
+      queryClient.invalidateQueries({
+        queryKey: ["tenants"],
+      });
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ["permissions", credentialId],
+      });
+      
       toast.success("Permission granted successfully");
     },
     onError: (error: Error) => {
@@ -100,10 +160,22 @@ export function usePermissions(
       id: string;
       updates: { can_view: boolean; can_edit: boolean; can_delete: boolean };
     }) => updatePermission(data.id, data.updates),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({
         queryKey: ["permissions", credentialId],
       });
+      
+      // Also invalidate tenant cache
+      queryClient.invalidateQueries({
+        queryKey: ["tenants"],
+      });
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ["permissions", credentialId],
+      });
+      
       toast.success("Permission updated successfully");
     },
     onError: (error: Error) => {
@@ -114,9 +186,21 @@ export function usePermissions(
   const deletePermissionMutation = useMutation({
     mutationFn: (id: string) => deletePermission(id, credentialId),
     onSuccess: () => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({
         queryKey: ["permissions", credentialId],
       });
+      
+      // Also invalidate tenant cache
+      queryClient.invalidateQueries({
+        queryKey: ["tenants"],
+      });
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ["permissions", credentialId],
+      });
+      
       toast.success("Permission removed successfully");
     },
     onError: (error: Error) => {

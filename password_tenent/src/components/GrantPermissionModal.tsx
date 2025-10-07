@@ -29,6 +29,7 @@ export default function GrantPermissionModal({
     isDeleting,
   } = usePermissions(credentialId, credential.project_id);
 
+
   // Filter out users who already have permissions
   const availableUsers = users.filter(
     (user) => !permissions.some((p) => p.user_id === user.id)
@@ -162,13 +163,13 @@ export default function GrantPermissionModal({
       </div>
 
       <div className="space-y-4">
-        <h4 className="font-medium">Current Permissions</h4>
+        <h4 className="font-medium">Current Permissions ({permissions.length})</h4>
         {permissions.length === 0 ? (
           <p className="text-sm text-gray-500">No permissions granted yet</p>
         ) : (
           <div className="border rounded divide-y">
             {permissions.map((perm) => (
-              <div key={perm.id} className="p-3 flex justify-between items-center">
+                <div key={perm.id} className="p-3 flex justify-between items-center">
                 <div>
                   <p className="font-medium">{getPermissionEmail(perm)}</p>
                   <p className="text-sm text-gray-500">

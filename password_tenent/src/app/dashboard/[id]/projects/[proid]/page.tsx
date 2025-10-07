@@ -587,6 +587,10 @@ function PermissionModal({
 }) {
   // Use server action via TanStack Query to load users for the project's tenant
   const { users, isLoading } = useProjectUsers(credential.project_id);
+  
+  // Add a key to force re-render when credential changes
+  const [refreshKey, setRefreshKey] = useState(0);
+
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
@@ -595,11 +599,13 @@ function PermissionModal({
 
         <div className="mt-4">
           <GrantPermissionModal
+            key={`${credential.id}-${refreshKey}`} // Force re-render with key
             credentialId={credential.id}
             credential={credential}
             users={users as User[]}
-            onGrant={(_res) => {
-              // GrantPermissionModal and usePermissions handle cache updates and toasts
+            onGrant={(res) => {
+              // Force refresh of the modal to show updated permissions
+              setRefreshKey(prev => prev + 1);
             }}
           />
         </div>

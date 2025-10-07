@@ -13,6 +13,7 @@ import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModa
 import { getProjectUsers } from "@/actions/users";
 import { supabase } from "@/lib/supabase";
 import { getProjectsForUserInTenant } from "@/actions/projectPermissions";
+import { useTenantProjectsForUser } from "@/hooks/useProjectPermissions";
 
 export default function DashboardItemPage() {
   const { id } = useParams();
@@ -31,6 +32,14 @@ export default function DashboardItemPage() {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [tenantId, setTenantId] = useState<string | null>(null);
+
+  // Use TanStack Query hook for user projects (only for regular users)
+  const { data: userProjects, isLoading: userProjectsLoading } = useTenantProjectsForUser(
+    tenantId || '',
+    currentUserId || ''
+  );
 
   const formatDate = (value?: string | null) => {
     if (!value) return "";
@@ -52,20 +61,22 @@ export default function DashboardItemPage() {
         if (tenantData && !('error' in tenantData)) {
           setItem(tenantData.tenant);
           setType("tenant");
+          setTenantId(tenantData.tenant.id);
           // default to full list; may be overridden below for normal users
           setProjects(tenantData.projects || []);
 
           // Determine current user's role for this tenant
           try {
             const { data: auth } = await supabase.auth.getUser();
-            const currentUserId = auth.user?.id;
+            const userId = auth.user?.id;
+            setCurrentUserId(userId || null);
             setUserEmail(auth.user?.email ?? null);
-            if (currentUserId) {
+            if (userId) {
               const { data: tms } = await supabase
                 .from('tenant_members')
                 .select('role, tenant_id, user_id')
                 .eq('tenant_id', tenantData.tenant.id)
-                .eq('user_id', currentUserId);
+                .eq('user_id', userId);
               let role = tms && tms[0]?.role ? String(tms[0].role) : null;
 
               // If not a member, check if user is super_admin in any tenant
@@ -73,7 +84,7 @@ export default function DashboardItemPage() {
                 const { data: globalSA } = await supabase
                   .from('tenant_members')
                   .select('role')
-                  .eq('user_id', currentUserId)
+                  .eq('user_id', userId)
                   .eq('role', 'super_admin');
                 if (globalSA && globalSA.length > 0) {
                   role = 'super_admin';
@@ -82,16 +93,8 @@ export default function DashboardItemPage() {
 
               setUserRole(role);
 
-              // If plain user, only show projects explicitly assigned via project_permissions
-              if (role === 'user') {
-                try {
-                  const userProjects = await getProjectsForUserInTenant(tenantData.tenant.id, currentUserId);
-                  setProjects(userProjects || []);
-                } catch (e) {
-                  // fallback: no projects
-                  setProjects([]);
-                }
-              }
+              // If plain user, projects will be loaded via the TanStack Query hook
+              // No need to set projects here for regular users
             }
           } catch {
             setUserRole(null);
@@ -124,9 +127,16 @@ export default function DashboardItemPage() {
     loadData();
   }, [id, router]);
 
-  function handleProjectSaved(project: Project) {
-    setProjects((prev) => [...prev, project]);
-  }
+  // Update projects when userProjects data changes (for regular users)
+  useEffect(() => {
+    if (userRole === 'user' && userProjects && !userProjectsLoading) {
+      setProjects(userProjects);
+    }
+  }, [userProjects, userProjectsLoading, userRole]);
+
+  const handleCreateProject = async (projectData: Project) => {
+    setProjects((prev) => [...prev, projectData]);
+  };
 
   if (loading) return <p className="p-6">Loading...</p>;
   if (!item) return <p className="p-6">Not found</p>;
@@ -251,7 +261,7 @@ export default function DashboardItemPage() {
           onClose={() => setShowProjectModal(false)}
           project={null}
           tenantId={id as string}
-          onSaved={handleProjectSaved}
+          onSaved={handleCreateProject}
         />
       )}
 

@@ -29,16 +29,18 @@ export function useProjectPermissions(projectId: string) {
           filter: `project_id=eq.${projectId}`
         },
         (payload) => {
-          console.log('Real-time project permissions update:', payload);
-          // Invalidate and refetch the project permissions
-          queryClient.invalidateQueries({
+          // Force immediate refetch
+          queryClient.refetchQueries({
             queryKey: ["project-permissions", projectId],
+          });
+          
+          // Also invalidate broader queries
+          queryClient.invalidateQueries({
+            queryKey: ["tenants"],
           });
         }
       )
-      .subscribe((status) => {
-        console.log('Project permissions subscription status:', status);
-      });
+      .subscribe();
 
     return () => {
       try {
@@ -121,16 +123,13 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          console.log('Real-time user project permissions update:', payload);
           // Invalidate and refetch the user's projects
           queryClient.invalidateQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],
           });
         }
       )
-      .subscribe((status) => {
-        console.log('User project permissions subscription status:', status);
-      });
+      .subscribe();
 
     return () => {
       try {

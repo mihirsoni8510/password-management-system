@@ -22,43 +22,6 @@ export function useCredentials(projectId: string) {
 }
 
 export function useCredential(credentialId: string) {
-  const queryClient = useQueryClient();
-
-  // Set up real-time subscription for credential permissions
-  useEffect(() => {
-    if (!credentialId) return;
-
-    const channel = supabase
-      .channel(`credential-permissions-${credentialId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'credential_permissions',
-          filter: `credential_id=eq.${credentialId}`
-        },
-        (payload) => {
-          console.log('Real-time credential permissions update:', payload);
-          // Invalidate and refetch the credential data
-          queryClient.invalidateQueries({
-            queryKey: ['credentials', credentialId],
-          });
-        }
-      )
-      .subscribe((status) => {
-        console.log('Credential permissions subscription status:', status);
-      });
-
-    return () => {
-      try {
-        supabase.removeChannel(channel);
-      } catch (error) {
-        console.error('Error removing credential permissions channel:', error);
-      }
-    };
-  }, [credentialId, queryClient]);
-
   return useQuery<Credential, Error>({
     queryKey: ['credentials', credentialId],
     queryFn: () => getCredential(credentialId) as Promise<Credential>,

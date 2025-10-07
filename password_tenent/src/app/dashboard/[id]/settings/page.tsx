@@ -165,7 +165,6 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}` 
         },
         (payload) => {
-          console.log('Real-time UPDATE received:', payload);
           // Reload data immediately when we detect an update
           void loadTenantAndUsers();
         }
@@ -179,7 +178,6 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}` 
         },
         (payload) => {
-          console.log('Real-time INSERT received:', payload);
           void loadTenantAndUsers();
         }
       )
@@ -191,7 +189,6 @@ export default function SettingsPage() {
           table: 'project_permissions'
         },
         (payload) => {
-          console.log('Real-time project permissions change:', payload);
           // Reload data when project permissions change to update user's project list
           void loadTenantAndUsers();
         }
@@ -204,19 +201,11 @@ export default function SettingsPage() {
           table: 'credential_permissions'
         },
         (payload) => {
-          console.log('Real-time credential permissions change:', payload);
           // Reload data when credential permissions change
           void loadTenantAndUsers();
         }
       )
-      .subscribe((status) => {
-        console.log('Subscription status:', status);
-        if (status === 'SUBSCRIBED') {
-          console.log('Successfully subscribed to tenant_members, project_permissions, and credential_permissions changes');
-        } else if (status === 'CHANNEL_ERROR') {
-          console.error('Channel subscription error');
-        }
-      });
+      .subscribe();
 
     // Fallback: Poll for updates every 10 seconds
     const pollInterval = setInterval(() => {
