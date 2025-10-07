@@ -149,24 +149,61 @@ export default function SettingsPage() {
     if (id) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers]);
 
+
   // Realtime: refresh when tenant_members for this tenant change (e.g., invite accepted -> status/user_id updates)
   useEffect(() => {
     if (!id) return;
+    
     const channel = supabase
       .channel(`tenant-members-${id}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'tenant_members', filter: `tenant_id=eq.${id}` },
-        () => {
+        { 
+          event: 'UPDATE', 
+          schema: 'public', 
+          table: 'tenant_members', 
+          filter: `tenant_id=eq.${id}` 
+        },
+        (payload) => {
+          console.log('Real-time UPDATE received:', payload);
+          // Reload data immediately when we detect an update
           void loadTenantAndUsers();
         }
       )
-      .subscribe();
+      .on(
+        'postgres_changes',
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'tenant_members', 
+          filter: `tenant_id=eq.${id}` 
+        },
+        (payload) => {
+          console.log('Real-time INSERT received:', payload);
+          void loadTenantAndUsers();
+        }
+      )
+      .subscribe((status) => {
+        console.log('Subscription status:', status);
+        if (status === 'SUBSCRIBED') {
+          console.log('Successfully subscribed to tenant_members changes');
+        } else if (status === 'CHANNEL_ERROR') {
+          console.error('Channel subscription error');
+        }
+      });
+
+    // Fallback: Poll for updates every 10 seconds
+    const pollInterval = setInterval(() => {
+      void loadTenantAndUsers();
+    }, 10000);
 
     return () => {
       try {
         supabase.removeChannel(channel);
-      } catch {}
+        clearInterval(pollInterval);
+      } catch (error) {
+        console.error('Error cleaning up:', error);
+      }
     };
   }, [id, loadTenantAndUsers]);
 
@@ -280,7 +317,17 @@ export default function SettingsPage() {
               <tr key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}>
                 <td className="p-2 border">{u.email}</td>
                 <td className="p-2 border capitalize">{u.role}</td>
-                <td className="p-2 border capitalize">{u.status || "—"}</td>
+                <td className="p-2 border">
+                  <span className={`capitalize px-2 py-1 rounded text-xs font-medium ${
+                    (u.status || '').toLowerCase() === 'active' 
+                      ? 'bg-green-100 text-green-800' 
+                      : (u.status || '').toLowerCase() === 'pending'
+                      ? 'bg-yellow-100 text-yellow-800'
+                      : 'bg-gray-100 text-gray-800'
+                  }`}>
+                    {u.status || "Unknown"}
+                  </span>
+                </td>
                 <td className="p-2 border capitalize">{u.permission || "—"}</td>
                 <td className="p-2 border">{u.projects || "—"}</td>
                 <td className="p-2 border text-right">
