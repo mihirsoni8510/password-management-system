@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
+import { useCredentials } from "@/hooks/useCredentials";
 
 import {
   Table,
@@ -31,10 +32,11 @@ export default function ProjectDetails() {
   const router = useRouter();
 
   const [project, setProject] = useState<Project | null>(null);
-  const [credentials, setCredentials] = useState<Credential[]>([]);
   const [loading, setLoading] = useState(true);
-  const [credLoading, setCredLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
+
+  // Use the useCredentials hook for real-time credential updates
+  const { data: credentials = [], isLoading: credLoading } = useCredentials(proid as string);
 
   const [editOpen, setEditOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
@@ -98,7 +100,6 @@ export default function ProjectDetails() {
         const data = await getProjectDetails(proid as string);
         if (data && !('error' in data)) {
           setProject(data.project);
-          setCredentials(data.credentials || []);
         } else {
           toast.error(data?.error || 'Failed to load project');
         }
@@ -111,63 +112,6 @@ export default function ProjectDetails() {
     }
     if (proid) fetchProject();
   }, [proid]);
-
-  // Load credentials
-  useEffect(() => {
-    async function fetchCredentials() {
-      setCredLoading(true);
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setCredentials([]);
-        setCredLoading(false);
-        return;
-      }
-
-      try {
-        if (role === "admin" || role === "super_admin") {
-          const result = await getProjectDetails(proid as string);
-          if (result && 'project' in result && result.project) {
-            setCredentials(result.credentials || []);
-          } else {
-            console.error('Error fetching project details:', result?.error);
-            setCredentials([]);
-          }
-        } else {
-          // For regular users, we need to fetch their accessible credentials
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session) {
-            const { data: permissions } = await supabase
-              .from('permissions')
-              .select('credential_id')
-              .eq('user_id', session.user.id);
-            
-            if (permissions && permissions.length > 0) {
-              const { data: userCreds } = await supabase
-                .from('credentials')
-                .select('*')
-                .in('id', permissions.map(p => p.credential_id))
-                .eq('project_id', proid);
-              
-              setCredentials(userCreds || []);
-            } else {
-              setCredentials([]);
-            }
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching credentials:', error);
-        setCredentials([]);
-      } finally {
-        setCredLoading(false);
-      }
-    }
-
-    if (proid && role !== null) fetchCredentials();
-  }, [proid, role]);
 
   // Project delete
   function openDeleteModal() {
@@ -237,7 +181,7 @@ export default function ProjectDetails() {
 
     try {
       await deleteCredential(deleteCred.id, proid as string);
-      setCredentials((prev) => prev.filter((c) => c.id !== deleteCred.id));
+      // No need to update local state - the useCredentials hook will handle the update automatically
       closeDeleteCredModal();
       toast.success('Credential deleted successfully');
     } catch (error) {
@@ -558,13 +502,8 @@ export default function ProjectDetails() {
         projectId={typeof proid === "string" ? proid : ""} // pass proid
         onClose={() => setCredOpen(false)}
         onSaved={(cred) => {
-          if (editingCred) {
-            setCredentials((prev) =>
-              prev.map((c) => (c.id === cred.id ? cred : c))
-            );
-          } else {
-            setCredentials((prev) => [cred, ...prev]);
-          }
+          // No need to update local state - the useCredentials hook will handle the update automatically
+          // The hook subscribes to real-time changes and will refresh the credentials list
         }}
       />
 

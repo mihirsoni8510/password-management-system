@@ -95,18 +95,76 @@ export async function getCredential(id: string): Promise<Credential> {
 }
 
 export async function getCredentials(projectId: string): Promise<Credential[]> {
-  const supabase =await createServerClient()
-  const { data, error } = await supabase
-    .from('credentials')
-    .select('*')
-    .eq('project_id', projectId)
-    .order('created_at', { ascending: false })
+  const supabase = await createServerClient()
+  
+  try {
+    // Get current user
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    if (userError || !user) {
+      console.error('Authentication error:', userError)
+      return []
+    }
 
-  if (error) {
-    throw new Error(error.message)
+    // Check user role - be more defensive about the query
+    const { data: tenantMembers, error: roleError } = await supabase
+      .from('tenant_members')
+      .select('role')
+      .eq('user_id', user.id)
+
+    // If role check fails, treat as regular user
+    const isAdmin = !roleError && tenantMembers?.some(m => m.role === 'admin' || m.role === 'super_admin')
+
+    if (isAdmin) {
+      // Admin users can see all credentials
+      const { data, error } = await supabase
+        .from('credentials')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching admin credentials:', error)
+        return []
+      }
+
+      return (data || []) as Credential[]
+    } else {
+      // Regular users can only see credentials they have permissions for
+      // Use a simpler approach with separate queries to avoid complex joins
+      const { data: permissions, error: permError } = await supabase
+        .from('credential_permissions')
+        .select('credential_id')
+        .eq('user_id', user.id)
+
+      if (permError) {
+        console.error('Error fetching user permissions:', permError)
+        return []
+      }
+
+      if (!permissions || permissions.length === 0) {
+        return []
+      }
+
+      const credentialIds = permissions.map(p => p.credential_id)
+      
+      const { data, error } = await supabase
+        .from('credentials')
+        .select('*')
+        .eq('project_id', projectId)
+        .in('id', credentialIds)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching user credentials:', error)
+        return []
+      }
+
+      return (data || []) as Credential[]
+    }
+  } catch (error) {
+    console.error('Unexpected error in getCredentials:', error)
+    return []
   }
-
-  return (data || []) as Credential[]
 }
 
 export async function getPermissions(credentialId: string, projectId: string) {

@@ -13,12 +13,82 @@ import {
 import { supabase } from '@/lib/supabase'
 import type { Credential } from '@/types/types'
 
+// Type for Supabase real-time payload
+type PermissionPayload = {
+  credential_id?: string;
+  user_id?: string;
+  id?: string;
+}
+
 export function useCredentials(projectId: string) {
-  return useQuery<Credential[], Error>({
+  const queryClient = useQueryClient();
+  
+  const { data: credentials = [], isLoading, error, refetch } = useQuery<Credential[], Error>({
     queryKey: ['projects', projectId, 'credentials'],
     queryFn: () => getCredentials(projectId) as Promise<Credential[]>,
     enabled: !!projectId,
-  })
+  });
+
+  useEffect(() => {
+    if (!projectId) return;
+
+    // Subscribe to credentials changes
+    const credentialsChannel = supabase
+      .channel(`credentials_changes_${projectId}`)
+      .on('postgres_changes', 
+        {
+          event: '*',
+          schema: 'public',
+          table: 'credentials',
+          filter: `project_id=eq.${projectId}`
+        },
+        (payload) => {
+          console.log('Credentials change:', payload);
+          // Invalidate and refetch when credentials change
+          queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+        }
+      )
+      .subscribe((status) => {
+        console.log('Credentials subscription status:', status);
+      });
+
+    // Subscribe to permissions changes - use project-based filter instead of credential-based
+    const permissionsChannel = supabase
+      .channel(`permissions_changes_${projectId}`)
+      .on('postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'credential_permissions'
+          // Remove the filter to listen to all permission changes, we'll filter in the callback
+        },
+        (payload) => {
+          console.log('Permissions change:', payload);
+          // Always invalidate project credentials when any permission changes
+          queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+          // Also invalidate individual credential queries
+          const newRecord = payload.new as PermissionPayload | null;
+          const oldRecord = payload.old as PermissionPayload | null;
+          if (newRecord?.credential_id) {
+            queryClient.invalidateQueries({ queryKey: ['credentials', newRecord.credential_id] });
+          }
+          if (oldRecord?.credential_id) {
+            queryClient.invalidateQueries({ queryKey: ['credentials', oldRecord.credential_id] });
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log('Permissions subscription status:', status);
+      });
+
+    return () => {
+      // Clean up subscriptions
+      supabase.removeChannel(credentialsChannel);
+      supabase.removeChannel(permissionsChannel);
+    };
+  }, [projectId, queryClient]); // Removed credentials dependency to avoid re-subscription
+
+  return { data: credentials, isLoading, error, refetch };
 }
 
 export function useCredential(credentialId: string) {
@@ -82,6 +152,13 @@ export function useCreatePermission() {
         queryKey: ['credentials', data.credential_id] 
       })
       
+      // Invalidate all project credentials queries since we don't have project_id in permission data
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
+      })
+      
       // Also invalidate tenant queries to update user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
@@ -90,6 +167,12 @@ export function useCreatePermission() {
       // Force refetch immediately
       queryClient.refetchQueries({
         queryKey: ['credentials', data.credential_id]
+      })
+      // Refetch all project credentials queries
+      queryClient.refetchQueries({
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
       })
     },
   })
@@ -107,6 +190,13 @@ export function useUpdatePermission() {
         queryKey: ['credentials', data.credential_id] 
       })
       
+      // Invalidate all project credentials queries since we don't have project_id in permission data
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
+      })
+      
       // Also invalidate tenant queries to update user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
@@ -116,30 +206,11 @@ export function useUpdatePermission() {
       queryClient.refetchQueries({
         queryKey: ['credentials', data.credential_id]
       })
-    },
-  })
-}
-
-export function useDeletePermission() {
-  const queryClient = useQueryClient()
-  
-  return useMutation({
-    mutationFn: ({ id, credentialId }: { id: string; credentialId: string }) => 
-      deletePermission(id, credentialId),
-    onSuccess: (_, { credentialId }) => {
-      // Invalidate multiple related queries immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['credentials', credentialId] 
-      })
-      
-      // Also invalidate tenant queries to update user lists
-      queryClient.invalidateQueries({
-        queryKey: ['tenants']
-      })
-      
-      // Force refetch immediately
+      // Refetch all project credentials queries
       queryClient.refetchQueries({
-        queryKey: ['credentials', credentialId]
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
       })
     },
   })
