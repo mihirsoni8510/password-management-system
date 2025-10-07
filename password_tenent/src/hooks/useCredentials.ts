@@ -43,13 +43,12 @@ export function useCredentials(projectId: string) {
           filter: `project_id=eq.${projectId}`
         },
         (payload) => {
-          console.log('Credentials change:', payload);
-          // Invalidate and refetch when credentials change
+         
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
         }
       )
       .subscribe((status) => {
-        console.log('Credentials subscription status:', status);
+      
       });
 
     // Subscribe to permissions changes - use project-based filter instead of credential-based
@@ -63,7 +62,7 @@ export function useCredentials(projectId: string) {
           // Remove the filter to listen to all permission changes, we'll filter in the callback
         },
         (payload) => {
-          console.log('Permissions change:', payload);
+       
           // Always invalidate project credentials when any permission changes
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
           // Also invalidate individual credential queries
@@ -78,7 +77,7 @@ export function useCredentials(projectId: string) {
         }
       )
       .subscribe((status) => {
-        console.log('Permissions subscription status:', status);
+       
       });
 
     return () => {
@@ -86,7 +85,7 @@ export function useCredentials(projectId: string) {
       supabase.removeChannel(credentialsChannel);
       supabase.removeChannel(permissionsChannel);
     };
-  }, [projectId, queryClient]); // Removed credentials dependency to avoid re-subscription
+  }, [projectId, queryClient]); 
 
   return { data: credentials, isLoading, error, refetch };
 }

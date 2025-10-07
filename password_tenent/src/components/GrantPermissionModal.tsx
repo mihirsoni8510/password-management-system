@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { GrantPermissionModalProps, User } from "@/types/types";
 import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
 import { Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 type PermissionLevel = 'view' | 'edit' | 'delete';
 
@@ -16,6 +17,7 @@ export default function GrantPermissionModal({
   onCancel,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const queryClient = useQueryClient();
   // Editing removed: no edit state
 
   const {
@@ -70,6 +72,32 @@ export default function GrantPermissionModal({
       return;
     }
 
+    const selectedUser = users.find(u => u.id === selectedUserId);
+    if (!selectedUser) return;
+
+    // Create optimistic permission for immediate UI update
+    const optimisticPermission: PermissionWithUser = {
+      id: `temp-${Date.now()}`, // Temporary ID
+      user_id: selectedUserId,
+      credential_id: credentialId,
+      can_view: true,
+      can_edit: false,
+      can_delete: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      profiles: {
+        id: selectedUserId,
+        email: selectedUser.email,
+        full_name: selectedUser.name || selectedUser.email
+      }
+    };
+
+    // Optimistically update the UI immediately
+    queryClient.setQueryData(
+      ["permissions", credentialId],
+      (oldData: PermissionWithUser[] = []) => [...oldData, optimisticPermission]
+    );
+
     try {
       const result = await createPermission({
         user_id: selectedUserId,
@@ -79,19 +107,26 @@ export default function GrantPermissionModal({
         can_delete: false
       });
       
-      // Update the local state with the new permission
-      const newPermission: PermissionWithUser = {
-        ...result,
-        profiles: users.find(u => u.id === selectedUserId) ? {
-          id: selectedUserId,
-          email: users.find(u => u.id === selectedUserId)?.email || '',
-          full_name: users.find(u => u.id === selectedUserId)?.name || ''
-        } : undefined
-      };
+      // Replace optimistic data with real data
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => 
+          oldData.map(p => p.id === optimisticPermission.id ? {
+            ...result,
+            profiles: optimisticPermission.profiles
+          } : p)
+      );
       
       onGrant({ success: true, message: 'Permission granted successfully' });
       setSelectedUserId("");
     } catch (error) {
+      // Remove optimistic data on error
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => 
+          oldData.filter(p => p.id !== optimisticPermission.id)
+      );
+      
       const message = error instanceof Error ? error.message : "Failed to grant permission";
       onGrant({ success: false, message });
     }
@@ -101,16 +136,29 @@ export default function GrantPermissionModal({
 
   // 🔹 Delete permission
   const handleDelete = async (id: string) => {
+    // Store the permission being deleted for rollback if needed
+    const permissionToDelete = permissions.find(p => p.id === id);
+    if (!permissionToDelete) return;
+
+    // Optimistically remove from UI immediately
+    queryClient.setQueryData(
+      ["permissions", credentialId],
+      (oldData: PermissionWithUser[] = []) => oldData.filter(p => p.id !== id)
+    );
+
     try {
       await deletePermission(id);
+      // Success - the optimistic update was correct
     } catch (error) {
+      // Rollback optimistic update on error
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => [...oldData, permissionToDelete]
+      );
+      
       console.error("Failed to delete permission:", error);
     }
   };
-
-  // Editing removed
-
-  // Editing removed
 
   // 🔹 Handle user selection change
   const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -151,14 +199,7 @@ export default function GrantPermissionModal({
           onClick={handleGrant} 
           disabled={!selectedUserId || isCreating}
         >
-          {isCreating ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Granting...
-            </>
-          ) : (
-            "Grant Access"
-          )}
+          Grant Access
         </Button>
       </div>
 
@@ -171,10 +212,7 @@ export default function GrantPermissionModal({
             {permissions.map((perm) => (
                 <div key={perm.id} className="p-3 flex justify-between items-center">
                 <div>
-                  <p className="font-medium">{getPermissionEmail(perm)}</p>
-                  <p className="text-sm text-gray-500">
-                    {formatDate(perm.created_at)}
-                  </p>
+                  <p className="font-medium">{getPermissionEmail(perm)}</p>              
                 </div>
                 <div className="flex gap-2">
                  
@@ -185,7 +223,10 @@ export default function GrantPermissionModal({
                     disabled={isDeleting}
                   >
                     {isDeleting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Removing...
+                      </>
                     ) : (
                       'Remove'
                     )}
