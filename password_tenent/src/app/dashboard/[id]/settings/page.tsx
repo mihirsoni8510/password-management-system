@@ -183,10 +183,36 @@ export default function SettingsPage() {
           void loadTenantAndUsers();
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'project_permissions'
+        },
+        (payload) => {
+          console.log('Real-time project permissions change:', payload);
+          // Reload data when project permissions change to update user's project list
+          void loadTenantAndUsers();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'credential_permissions'
+        },
+        (payload) => {
+          console.log('Real-time credential permissions change:', payload);
+          // Reload data when credential permissions change
+          void loadTenantAndUsers();
+        }
+      )
       .subscribe((status) => {
         console.log('Subscription status:', status);
         if (status === 'SUBSCRIBED') {
-          console.log('Successfully subscribed to tenant_members changes');
+          console.log('Successfully subscribed to tenant_members, project_permissions, and credential_permissions changes');
         } else if (status === 'CHANNEL_ERROR') {
           console.error('Channel subscription error');
         }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
   getCredentials, 
@@ -9,6 +10,7 @@ import {
   updatePermission,
   deletePermission
 } from '@/actions/credentials'
+import { supabase } from '@/lib/supabase'
 import type { Credential } from '@/types/types'
 
 export function useCredentials(projectId: string) {
@@ -20,6 +22,43 @@ export function useCredentials(projectId: string) {
 }
 
 export function useCredential(credentialId: string) {
+  const queryClient = useQueryClient();
+
+  // Set up real-time subscription for credential permissions
+  useEffect(() => {
+    if (!credentialId) return;
+
+    const channel = supabase
+      .channel(`credential-permissions-${credentialId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'credential_permissions',
+          filter: `credential_id=eq.${credentialId}`
+        },
+        (payload) => {
+          console.log('Real-time credential permissions update:', payload);
+          // Invalidate and refetch the credential data
+          queryClient.invalidateQueries({
+            queryKey: ['credentials', credentialId],
+          });
+        }
+      )
+      .subscribe((status) => {
+        console.log('Credential permissions subscription status:', status);
+      });
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch (error) {
+        console.error('Error removing credential permissions channel:', error);
+      }
+    };
+  }, [credentialId, queryClient]);
+
   return useQuery<Credential, Error>({
     queryKey: ['credentials', credentialId],
     queryFn: () => getCredential(credentialId) as Promise<Credential>,
@@ -75,8 +114,19 @@ export function useCreatePermission() {
   return useMutation({
     mutationFn: createPermission,
     onSuccess: (data) => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({ 
         queryKey: ['credentials', data.credential_id] 
+      })
+      
+      // Also invalidate tenant queries to update user lists
+      queryClient.invalidateQueries({
+        queryKey: ['tenants']
+      })
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ['credentials', data.credential_id]
       })
     },
   })
@@ -89,8 +139,19 @@ export function useUpdatePermission() {
     mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updatePermission>[1]) => 
       updatePermission(id, updates),
     onSuccess: (data) => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({ 
         queryKey: ['credentials', data.credential_id] 
+      })
+      
+      // Also invalidate tenant queries to update user lists
+      queryClient.invalidateQueries({
+        queryKey: ['tenants']
+      })
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ['credentials', data.credential_id]
       })
     },
   })
@@ -103,8 +164,19 @@ export function useDeletePermission() {
     mutationFn: ({ id, credentialId }: { id: string; credentialId: string }) => 
       deletePermission(id, credentialId),
     onSuccess: (_, { credentialId }) => {
+      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({ 
         queryKey: ['credentials', credentialId] 
+      })
+      
+      // Also invalidate tenant queries to update user lists
+      queryClient.invalidateQueries({
+        queryKey: ['tenants']
+      })
+      
+      // Force refetch immediately
+      queryClient.refetchQueries({
+        queryKey: ['credentials', credentialId]
       })
     },
   })
