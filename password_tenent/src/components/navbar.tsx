@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { User } from "@supabase/supabase-js";
-import { useMyTenants } from "@/hooks/useTenants";
+import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 
 // --- Breadcrumb helper ---
@@ -88,6 +88,7 @@ export default function Navbar() {
   const [openTenantMenu, setOpenTenantMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
+  const { data: allTenants = [], isLoading: allTenantsLoading } = useTenants();
   const queryClient = useQueryClient();
   const [currentTenantName, setCurrentTenantName] = useState<string>("");
   const [fallbackTenants, setFallbackTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
@@ -99,7 +100,10 @@ export default function Navbar() {
     
     role: string;
   };
-  const tenants = ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
+  // For super_admin, show all tenants; for others, show only their tenants
+  const tenants = (role === "super_admin" && allTenants && allTenants.length > 0) 
+    ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
+    : ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
   // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
     const base = [...tenants];
@@ -287,9 +291,52 @@ export default function Navbar() {
   return (
     <>
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
-        <Link href="#" className="text-lg font-bold">
-          Password System
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="#" className="text-lg font-bold">
+            Password System
+          </Link>
+          {/* Tenant Switcher: show as soon as we detect any membership (tenantId) */}
+          {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && (
+            <div className="relative" ref={menuRef}>
+              <button
+                onClick={() => setOpenTenantMenu((v) => !v)}
+                className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+              >
+                {(() => {
+                  const currentId = selectedTenantId || tenantId;
+                  const current = tenants.find((t) => t.id === currentId);
+                  return "Switch Tenant";
+                })()}
+              </button>
+              {openTenantMenu && (
+                <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
+                  <div className="py-1 max-h-72 overflow-auto">
+                    {displayTenants.map((t) => (
+                      <button
+                        key={t.id}
+                        className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${
+                          (selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
+                        }`}
+                        onClick={() => {
+                          setOpenTenantMenu(false);
+                          setSelectedTenantId(t.id);
+                          router.push(`/dashboard/${t.id}`);
+                        }}
+                      >
+                        <div className="flex flex-col">
+                          <span>{t.name}</span>
+                          {t.role && (
+                            <span className="text-xs text-gray-500">Role: {t.role}</span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <div className="flex items-center gap-6">
           {user ? (
             pathname === "/superadmin" ? (
@@ -325,6 +372,7 @@ export default function Navbar() {
 
                 {role === "super_admin" && (
                   <>
+                  <Link href="/superadmin">SuperAdmin</Link>
                     <Link
                       href={
                         selectedTenantId
@@ -341,52 +389,10 @@ export default function Navbar() {
                         Settings
                       </Link>
                     )}
-                    <Link href="/superadmin">SuperAdmin</Link>
+                    
                   </>
                 )}
 
-                {/* Tenant Switcher: show as soon as we detect any membership (tenantId) */}
-                {(!!tenantId || (!!myTenants && myTenants.length > 0)) && (
-                  <div className="relative" ref={menuRef}>
-                    <button
-                      onClick={() => setOpenTenantMenu((v) => !v)}
-                      className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
-                    >
-                      {(() => {
-                        const currentId = selectedTenantId || tenantId;
-                        const current = tenants.find((t) => t.id === currentId);
-                        const name = current?.name ?? currentTenantName;
-                        return name ? `Tenant: ${name}` : "Switch Tenant";
-                      })()}
-                    </button>
-                    {openTenantMenu && (
-                      <div className="absolute right-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
-                        <div className="py-1 max-h-72 overflow-auto">
-                          {displayTenants.map((t) => (
-                            <button
-                              key={t.id}
-                              className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${
-                                (selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
-                              }`}
-                              onClick={() => {
-                                setOpenTenantMenu(false);
-                                setSelectedTenantId(t.id);
-                                router.push(`/dashboard/${t.id}`);
-                              }}
-                            >
-                              <div className="flex flex-col">
-                                <span>{t.name}</span>
-                                {t.role && (
-                                  <span className="text-xs text-gray-500">Role: {t.role}</span>
-                                )}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 <button
                   className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"

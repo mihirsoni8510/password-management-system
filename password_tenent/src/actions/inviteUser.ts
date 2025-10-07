@@ -50,39 +50,19 @@ export async function inviteUserAction({
     const emailNormalized = (email || '').trim().toLowerCase();
 
     // Super admin invites admin:
-    // - If inside their own super_admin tenant → create a new tenant
-    // - If inside an admin tenant (tenantId provided and inviter is NOT super_admin for that tenant) → use that tenant
-    // - If no tenantId provided → create a new tenant
+    // - Only add admin to the current tenant (no new tenant creation)
+    // - Requires tenantId to be provided (must be in a tenant context)
     if (invitedByRole === "super_admin" && role === "admin") {
       const isInContext = typeof tenantId === 'string' && tenantId.length > 0;
-      const roleInContext = isInContext ? inviterMemberships.find(m => m.tenant_id === tenantId)?.role : undefined;
-
+      
       if (!isInContext) {
-        // no tenant context → create new tenant
-        const newTenantId = randomUUID();
-        const { error: tenantError } = await supabase.from("tenants").insert([
-          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
-        ]);
-        if (tenantError) throw tenantError;
-        targetTenantId = newTenantId;
-        status = "pending";
-        permission = "manage";
-      } else if (roleInContext === "super_admin") {
-        // inside super admin's own tenant → create new tenant
-        const newTenantId = randomUUID();
-        const { error: tenantError } = await supabase.from("tenants").insert([
-          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
-        ]);
-        if (tenantError) throw tenantError;
-        targetTenantId = newTenantId;
-        status = "pending";
-        permission = "manage";
-      } else {
-        // inside another tenant (admin tenant) → add to that tenant
-        targetTenantId = tenantId!;
-        status = "pending";
-        permission = "manage";
+        throw new Error("Super admin must be in a tenant context to invite admin users");
       }
+      
+      // Add admin to the current tenant
+      targetTenantId = tenantId!;
+      status = "pending";
+      permission = "manage";
     }
 
     // Admin invites admin

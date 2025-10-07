@@ -419,7 +419,7 @@ export default function ProjectDetails() {
                     </TableCell>
 
                     <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative"
+                      className="cursor-pointer text-gray-700 hover:text-black relative group"
                       onClick={() => {
                         if (cred.email) {
                           navigator.clipboard.writeText(cred.email);
@@ -430,15 +430,20 @@ export default function ProjectDetails() {
                       title={cred.email || undefined}
                     >
                       {cred.email || "-"}
+                      {cred.email && (
+                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 border">
+                          Copy
+                        </span>
+                      )}
                       {copiedEmailId === cred.id && (
-                        <span className="absolute -top-6 left-0 text-xs bg-gray-800 text-white px-2 py-1 rounded shadow">
+                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg z-10 border">
                           Copied!
                         </span>
                       )}
                     </TableCell>
 
                     <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative"
+                      className="cursor-pointer text-gray-700 hover:text-black relative group"
                       onClick={() => {
                         if (cred.password) {
                           navigator.clipboard.writeText(cred.password);
@@ -448,8 +453,13 @@ export default function ProjectDetails() {
                       }}
                     >
                       {cred.password || "-"}
+                      {cred.password && (
+                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 border">
+                          Copy
+                        </span>
+                      )}
                       {copiedId === cred.id && (
-                        <span className="absolute -top-6 left-0 text-xs bg-gray-800 text-white px-2 py-1 rounded shadow">
+                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg z-10 border">
                           Copied!
                         </span>
                       )}

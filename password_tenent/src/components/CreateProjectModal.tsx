@@ -59,6 +59,18 @@ export default function CreateProjectModal({
       return;
     }
     
+    // Validate start date - should not be in the future
+    if (startDate) {
+      const selectedDate = new Date(startDate);
+      const today = new Date();
+      today.setHours(23, 59, 59, 999); // End of today
+      
+      if (selectedDate > today) {
+        setError("Start date cannot be in the future");
+        return;
+      }
+    }
+    
     setIsSaving(true);
     setError(null);
 
@@ -137,6 +149,7 @@ export default function CreateProjectModal({
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
+              max={new Date().toISOString().split('T')[0]}
               disabled={isSaving}
             />
           </div>
