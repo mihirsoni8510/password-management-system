@@ -222,14 +222,7 @@ export default function GrantPermissionModal({
                     onClick={() => handleDelete(perm.id)}
                     disabled={isDeleting}
                   >
-                    {isDeleting ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Removing...
-                      </>
-                    ) : (
-                      'Remove'
-                    )}
+                    Remove
                   </Button>
                 </div>
               </div>
