@@ -61,7 +61,7 @@ export function usePermissions(
       queryClient.refetchQueries({
         queryKey: ["permissions", credentialId],
       });
-    }, 3000); // Poll every 3 seconds
+    }, 1000); // Poll every 1 second
 
     const channel = supabase
       .channel(`permissions-${credentialId}`)
@@ -196,9 +196,23 @@ export function usePermissions(
         queryKey: ["tenants"],
       });
       
+      // CRITICAL: Invalidate all project credentials queries since user may lose access to credentials
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
+      });
+      
       // Force refetch immediately
       queryClient.refetchQueries({
         queryKey: ["permissions", credentialId],
+      });
+      
+      // Force refetch all project credentials immediately
+      queryClient.refetchQueries({
+        predicate: (query) => {
+          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
+        }
       });
       
       toast.success("Permission removed successfully");

@@ -65,13 +65,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
           </select>
 
           <Button onClick={handleGrant} disabled={!selectedUserId || isSaving}>
-            {isSaving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Granting...
-              </>
-            ) : (
-              "Grant"
-            )}
+            Grant
           </Button>
         </div>
       </div>
@@ -98,7 +92,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                     onClick={() => handleRevoke(perm.user_id)}
                     disabled={isRevoking}
                   >
-                    {isRevoking ? <Loader2 className="h-4 w-4 animate-spin" /> : "Remove"}
+                    Remove
                   </Button>
                 </div>
               </div>
