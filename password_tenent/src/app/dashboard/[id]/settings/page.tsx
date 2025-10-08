@@ -2,7 +2,6 @@
   import { useState, useEffect, useCallback, JSX } from "react";
   import { supabase } from "@/lib/supabase";
   import { Button } from "@/components/ui/button";
-  import InviteUserModal from "@/components/InviteUserModal";
   import { useParams, useRouter } from "next/navigation";
   import Link from "next/link";
 
@@ -19,7 +18,6 @@ export default function SettingsPage() {
   const { id } = useParams(); // tenantId from URL
   const router = useRouter();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -308,7 +306,6 @@ export default function SettingsPage() {
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Settings</h1>
       <div className="flex gap-4 mb-6">
-        <Button onClick={() => setIsModalOpen(true)}>Invite User</Button>
         <Link href={`/dashboard/${id}/settings/assign`}>
           <Button variant="secondary">Assign Tenant</Button>
         </Link>
@@ -396,13 +393,6 @@ export default function SettingsPage() {
         </table>
       </div>
 
-      {/* Invite User Modal  */}
-      <InviteUserModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        tenantId={id as string}
-        onSuccess={() => void loadTenantAndUsers()}
-      />
     </div>
   );
 

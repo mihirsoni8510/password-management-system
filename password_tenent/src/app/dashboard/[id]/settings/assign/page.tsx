@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
+import { getAuthUsers } from '@/actions/tenants'
 
 type SearchParams = Record<string, string | string[] | undefined>
 type RouteParams = { id: string }
@@ -14,6 +15,9 @@ export default async function AssignMemberPage({
 }) {
   const { id } = await params
   const sp: SearchParams = searchParams ? await Promise.resolve(searchParams) : {}
+  
+  // Fetch all authenticated users
+  const authUsers = await getAuthUsers()
 
   async function action(formData: FormData) {
     'use server'
@@ -41,19 +45,24 @@ export default async function AssignMemberPage({
         ) : null
       })()}
       <p className="text-sm text-gray-600 mb-6">
-        Add an existing or future user to this tenant by email.
+        Select a user and assign them a role in this tenant.
       </p>
 
       <form action={action} className="space-y-4">
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium">User email</label>
-          <input
-            type="email"
+          <label className="text-sm font-medium">Select User</label>
+          <select
             name="email"
-            placeholder="user@example.com"
             required
             className="border rounded px-3 py-2"
-          />
+          >
+            <option value="">Choose a user...</option>
+            {authUsers.map((user) => (
+              <option key={user.id} value={user.email}>
+                {user.email}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium">Role</label>
@@ -64,7 +73,7 @@ export default async function AssignMemberPage({
         </div>
         <div className="flex items-center gap-3">
           <button type="submit" className="rounded bg-blue-600 text-white px-4 py-2">
-            Add to tenant
+            Assign to Tenant
           </button>
           <Link href={`/dashboard/${id}/settings`} className="text-sm text-gray-600 hover:underline">
             Cancel

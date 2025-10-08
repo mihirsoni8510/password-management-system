@@ -13,6 +13,7 @@ const displayNames = {
   dashboard: "Dashboard",
   settings: "Settings",
   projects: "Projects",
+  users: "Users",
   superadmin: "SuperAdmin",
 };
 
@@ -361,11 +362,18 @@ export default function Navbar() {
                       Dashboard
                     </Link>
                     {(selectedTenantId || tenantId) && (
-                      <Link
-                        href={`/dashboard/${selectedTenantId || tenantId}/settings`}
-                      >
-                        Settings
-                      </Link>
+                      <>
+                        <Link
+                          href={`/dashboard/${selectedTenantId || tenantId}/users`}
+                        >
+                          Users
+                        </Link>
+                        <Link
+                          href={`/dashboard/${selectedTenantId || tenantId}/settings`}
+                        >
+                          Settings
+                        </Link>
+                      </>
                     )}
                   </>
                 )}
@@ -383,11 +391,18 @@ export default function Navbar() {
                       Dashboard
                     </Link>
                     {selectedTenantId && (
-                      <Link
-                        href={`/dashboard/${selectedTenantId}/settings`}
-                      >
-                        Settings
-                      </Link>
+                      <>
+                        <Link
+                          href={`/dashboard/${selectedTenantId}/users`}
+                        >
+                          Users
+                        </Link>
+                        <Link
+                          href={`/dashboard/${selectedTenantId}/settings`}
+                        >
+                          Settings
+                        </Link>
+                      </>
                     )}
                     
                   </>

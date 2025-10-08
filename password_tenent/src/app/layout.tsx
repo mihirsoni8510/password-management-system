@@ -1,22 +1,25 @@
 // app/layout.tsx
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/navbar";
 import { Providers } from "./providers";
 import { GeistProviderWrapper } from "@/components/providers/geist-provider";
+import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({
+const inter = Inter({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-geist-sans',
+  variable: '--font-inter',
 });
 
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-geist-mono',
-});
+// Use system fonts for monospace as fallback
+const systemMono = {
+  variable: '--font-mono',
+  style: {
+    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace'
+  }
+};
 
 export const metadata: Metadata = {
   title: "My App",
@@ -30,7 +33,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} font-sans`} style={geistSans.style}>
+      <body className={`${inter.variable} ${systemMono.variable} font-sans`} style={inter.style}>
         <Providers>
           <GeistProviderWrapper>
             <div className="min-h-screen bg-background">
@@ -41,6 +44,7 @@ export default function RootLayout({
             </div>
           </GeistProviderWrapper>
         </Providers>
+        <Toaster position="top-center" />
       </body>
     </html>
   );

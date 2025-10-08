@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTenants, createTenant, updateTenant, deleteTenant, getTenant, getTenantUsers, getMyTenants } from '@/actions/tenants'
+import { getTenants, createTenant, updateTenant, deleteTenant, getTenant, getTenantUsers, getMyTenants, getAuthUsers, deleteAuthUser } from '@/actions/tenants'
 import { useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 
@@ -103,6 +103,13 @@ export function useMyTenants() {
   })
 }
 
+export function useAuthUsers() {
+  return useQuery({
+    queryKey: ['authUsers'],
+    queryFn: getAuthUsers,
+  })
+}
+
 export function useCreateTenant() {
   const queryClient = useQueryClient()
   
@@ -134,6 +141,17 @@ export function useDeleteTenant() {
     mutationFn: deleteTenant,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] })
+    },
+  })
+}
+
+export function useDeleteAuthUser() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: deleteAuthUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['authUsers'] })
     },
   })
 }

@@ -20,22 +20,19 @@ export default function InviteUserModal({
   tenantId,
   onSuccess,
 }: InviteUserModalProps & { onSuccess?: () => void }) {
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"user" | "admin">("user");
-  const [permission, setPermission] = useState<"view" | "manage">("view");
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    setPermission(role === "admin" ? "manage" : "view");
-  }, [role]);
+  const [email, setEmail] = useState("");
 
   const handleSubmit = async () => {
-    if (!email) return alert("Email is required");
-
     try {
       setLoading(true);
 
-      // ✅ get current logged-in user
+      // Invite new user by email
+      if (!email) {
+        alert("Email is required");
+        return;
+      }
+
       const {
         data: { user },
         error,
@@ -45,11 +42,10 @@ export default function InviteUserModal({
         throw new Error("You must be logged in to invite users.");
       }
 
-      // ✅ call server action directly
       const res = await inviteUserAction({
         email,
-        role,
-        tenantId,
+        role: "user",
+        tenantId: tenantId || "",
         invitedById: user.id,
       });
 
@@ -60,8 +56,6 @@ export default function InviteUserModal({
 
       // reset form
       setEmail("");
-      setRole("user");
-      setPermission("view");
       onClose();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "An unexpected error occurred.");
@@ -72,36 +66,32 @@ export default function InviteUserModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite User</DialogTitle>
+          <DialogTitle>Invite User to Tenant</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter email"
-            className="border p-2 rounded w-full"
-          />
-
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as "user" | "admin")}
-            className="border p-2 rounded w-full"
-          >
-            <option value="admin">Admin</option>
-            <option value="user">User</option>
-          </select>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter email to invite"
+              className="border p-2 rounded w-full"
+            />
+          </div>
         </div>
 
         <DialogFooter className="flex justify-end gap-2 mt-4">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
-            {loading ? "Inviting..." : "Invite"}
+          <Button 
+            onClick={handleSubmit} 
+            disabled={loading}
+          >
+            {loading ? "Sending..." : "Send Invite"}
           </Button>
         </DialogFooter>
       </DialogContent>
