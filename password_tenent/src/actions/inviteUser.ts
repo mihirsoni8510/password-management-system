@@ -23,7 +23,10 @@ export async function inviteUserAction({
       throw new Error("Email, role and invitedById are required");
     }
 
-    // Get inviter memberships; inviter may belong to multiple tenants
+    // Normalize email early for consistent usage
+    const emailNormalized = (email || '').trim().toLowerCase();
+
+    // Get inviter to verify permissions
     const { data: inviterMemberships, error: inviterError } = await supabase
       .from("tenant_members")
       .select("role, tenant_id")
@@ -33,103 +36,28 @@ export async function inviteUserAction({
       throw new Error("Inviter not found or invalid");
     }
 
-    // Determine effective inviter role and default tenant context
-    // Prefer super_admin if present in any tenant; otherwise, if inviting within a tenant
-    // prefer the membership that matches tenantId when provided; else fall back to first row
+    // Check if inviter has admin or super_admin role
     const hasSuperAdmin = inviterMemberships.some((m) => m.role === "super_admin");
-    const inviterMemberForTarget = tenantId
-      ? inviterMemberships.find((m) => m.tenant_id === tenantId) || inviterMemberships[0]
-      : inviterMemberships[0];
-
-    const invitedByRole = hasSuperAdmin ? "super_admin" : inviterMemberForTarget.role;
-    let targetTenantId = tenantId;
-    let status: "active" | "pending" = "pending";
-    let actualRole: "admin" | "user" = role;
-    let permission: "view" | "manage" = "view";
-    // Normalize email early for consistent usage in all branches
-    const emailNormalized = (email || '').trim().toLowerCase();
-
-    // Super admin invites admin:
-    // - Only add admin to the current tenant (no new tenant creation)
-    // - Requires tenantId to be provided (must be in a tenant context)
-    if (invitedByRole === "super_admin" && role === "admin") {
-      const isInContext = typeof tenantId === 'string' && tenantId.length > 0;
-      
-      if (!isInContext) {
-        throw new Error("Super admin must be in a tenant context to invite admin users");
-      }
-      
-      // Add admin to the current tenant
-      targetTenantId = tenantId!;
-      status = "pending";
-      permission = "manage";
+    const hasAdmin = inviterMemberships.some((m) => m.role === "admin");
+    
+    if (!hasSuperAdmin && !hasAdmin) {
+      throw new Error("Only admins and super admins can invite users");
     }
 
-    // Admin invites admin
-    else if (invitedByRole === "admin" && role === "admin") {
-      // If the current tenant has a super_admin member, treat it as the super admin's tenant
-      // and create a new tenant for the invited admin instead of adding to the same tenant.
-      let isSuperAdminsTenant = false;
-      if (tenantId) {
-        const { data: superRow, error: superCheckErr } = await supabase
-          .from("tenant_members")
-          .select("id")
-          .eq("tenant_id", tenantId)
-          .eq("role", "super_admin")
-          .maybeSingle<{ id: string }>();
-        if (!superCheckErr && superRow) {
-          isSuperAdminsTenant = true;
-        }
-      }
-
-      if (isSuperAdminsTenant) {
-        // create new tenant
-        const newTenantId = randomUUID();
-        const { error: tenantError } = await supabase.from("tenants").insert([
-          { id: newTenantId, name: `${emailNormalized.split("@")[0]}'s Tenant`, email: emailNormalized },
-        ]);
-        if (tenantError) throw tenantError;
-        targetTenantId = newTenantId;
-        status = "pending";
-        actualRole = "admin";
-        permission = "manage";
-      } else {
-        // same tenant
-        targetTenantId = inviterMemberForTarget.tenant_id;
-        status = "pending";
-        actualRole = "admin";
-        permission = "manage";
-      }
-    }
-
-    // Admin invites user → same tenant, view
-    else if (invitedByRole === "admin" && role === "user") {
-      targetTenantId = inviterMemberForTarget.tenant_id;
-      status = "pending";
-      actualRole = "user";
-      permission = "view";
-    }
-
-    // Other cases → tenantId must exist
-    else {
-      if (!targetTenantId) {
-        throw new Error("TenantId is required for this invitation");
-      }
-      permission = role === "admin" ? "manage" : "view";
-    }
-
-    // ✅ Use only NEXT_PUBLIC_APP_URL
+    // Use app URL for redirect
     const appUrl = getAppUrl();
 
-    // Invite user via Supabase Auth
+    // Invite user via Supabase Auth - this creates the user in auth.users but NOT in tenant_members
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(emailNormalized, {
         redirectTo: `${appUrl}/set-password`,
-        data: { tenant_id: targetTenantId, role: actualRole },
+        data: { 
+          // Don't set tenant_id in metadata since we're not adding to tenant yet
+          invited_by: invitedById,
+          invited_role: role 
+        },
       });
 
-    // If user already exists, do not abort. We'll still create membership with null user_id;
-    // the user will get access after they log in and we backfill user_id.
     if (inviteError) {
       type ErrLike = { message?: string; status?: number; statusCode?: number };
       const err = inviteError as unknown as ErrLike;
@@ -139,59 +67,14 @@ export async function inviteUserAction({
         : (typeof err.statusCode === 'number' ? err.statusCode : undefined);
       const conflict = status === 409 || status === 422 || /already\s*exists|already\s*registered/i.test(msg);
       if (!conflict) {
-        // Log and rethrow non-conflict errors
         console.error("inviteUserAction: invite error", inviteError);
         throw inviteError;
       }
     }
 
-    // ✅ Check if tenant member already exists before inserting
-    const { data: existingMember, error: checkErr } = await supabase
-      .from("tenant_members")
-      .select("id")
-      .eq("tenant_id", targetTenantId)
-      .eq("email", emailNormalized)
-      .eq("role", actualRole)
-      .maybeSingle();
-
-    if (checkErr && checkErr.code !== "PGRST116") {
-      throw checkErr;
-    }
-
-    if (!existingMember) {
-      const { error: insertError } = await supabase
-        .from("tenant_members")
-        .insert([
-          {
-            tenant_id: targetTenantId,
-            user_id: null,
-            role: actualRole,
-            email: emailNormalized,
-            status: "pending", 
-          },
-        ]);
-      if (insertError) {
-        console.error("inviteUserAction: tenant_members insert error", insertError);
-        throw insertError;
-      }
-    }
-
-    // Backfill tenants.email only if currently null
-    if (targetTenantId) {
-      const { error: tenantUpdateError } = await supabase
-        .from('tenants')
-        .update({ email: emailNormalized })
-        .eq('id', targetTenantId)
-        .is('email', null);
-      if (tenantUpdateError) {
-        // non-fatal, log and continue
-        console.error('inviteUserAction: tenants email backfill error', tenantUpdateError);
-      }
-    }
-
     return {
       success: true,
-      message: `Invitation sent to ${email}. Added to tenant ${targetTenantId} as ${actualRole} with ${permission} permission and ${status} status.`,
+      message: `Invitation sent to ${email}. User will be created as authenticated user. You can assign them to tenants later through the assign role functionality.`,
     };
   } catch (error: unknown) {
     console.error("inviteUserAction: uncaught error", error);

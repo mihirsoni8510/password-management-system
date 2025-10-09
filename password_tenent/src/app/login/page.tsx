@@ -24,6 +24,13 @@ export default function LoginPage() {
       return;
     }
 
+    // Handle unassigned users (invited but not assigned to any tenant)
+    if (result.role === 'unassigned') {
+      setError(result.message || 'You are not assigned to any tenant. Please contact an administrator.');
+      setLoading(false);
+      return;
+    }
+
     // Redirect based on role
     if (result.role === 'super_admin') {
       router.push('/superadmin');

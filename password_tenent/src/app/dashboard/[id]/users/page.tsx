@@ -96,7 +96,7 @@ export default function UsersPage() {
           <div className="text-center">
             <User className="h-12 w-12 mx-auto mb-4 opacity-50 text-red-500" />
             <h2 className="text-xl font-semibold text-red-600 mb-2">Access Denied</h2>
-            <p className="text-gray-600">You don't have permission to view the users page.</p>
+            <p className="text-gray-600">You don&apos;t have permission to view the users page.</p>
             <p className="text-sm text-gray-500 mt-2">Only admins and super admins can access this page.</p>
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function UsersPage() {
           <h1 className="text-2xl font-bold">All Authenticated Users</h1>
         </div>
         <Button onClick={() => setInviteModalOpen(true)}>
-          Invite New user
+          Invite New User
         </Button>
       </div>
 

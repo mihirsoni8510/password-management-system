@@ -41,7 +41,15 @@ export async function signInWithPassword(email: string, password: string) {
   }
 
   if (!tenantMember) {
-    return { error: 'No tenant membership found for this email.' };
+    // User exists but has no tenant membership - this is now expected behavior
+    // Allow login but redirect to a page where they can be assigned to tenants
+    revalidatePath('/');
+    return { 
+      success: true, 
+      role: 'unassigned', // Special role for users without tenant membership
+      tenantId: null,
+      message: 'User authenticated successfully but not assigned to any tenant. Please contact an administrator to assign you to a tenant.'
+    };
   }
 
   // If not super admin, activate tenant membership
