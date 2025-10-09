@@ -86,10 +86,11 @@ export default function Navbar() {
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [quickLoad, setQuickLoad] = useState(false);
   const [openTenantMenu, setOpenTenantMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
-  const { data: allTenants = [], isLoading: allTenantsLoading } = useTenants();
+  const { data: allTenants = [], isLoading: allTenantsLoading, refetch: refetchAllTenants } = useTenants();
   const queryClient = useQueryClient();
   const [currentTenantName, setCurrentTenantName] = useState<string>("");
   const [fallbackTenants, setFallbackTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
@@ -102,8 +103,10 @@ export default function Navbar() {
     role: string;
   };
   // For super_admin, show all tenants; for others, show only their tenants
-  const tenants = (role === "super_admin" && allTenants && allTenants.length > 0) 
-    ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
+  const tenants = (role === "super_admin") 
+    ? (allTenants && allTenants.length > 0 
+        ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
+        : fallbackTenants) as MyTenant[]
     : ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
   // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
@@ -147,6 +150,24 @@ export default function Navbar() {
       cancelled = true;
     };
   }, [selectedTenantId, tenantId, tenants]);
+
+  // Quick timeout to avoid prolonged loading screen
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setQuickLoad(true);
+    }, 300); // Show loading for max 300ms
+
+    return () => clearTimeout(timeout);
+  }, []);
+
+  // Immediately refetch all tenants when super admin is detected
+  useEffect(() => {
+    if (role === "super_admin" && !allTenantsLoading && allTenants.length === 0) {
+      refetchAllTenants();
+    }
+  }, [role, allTenants.length, allTenantsLoading, refetchAllTenants]);
+
+  // Remove caching logic for now
 
   // Close tenant menu when route changes
   useEffect(() => {
@@ -207,24 +228,45 @@ export default function Navbar() {
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
           setRole(data[0].role);
+          
+          const userRole = data[0].role;
+          
           // Fetch tenants for immediate switcher population (fallback until React Query server action resolves)
           try {
-            const { data: rows } = await supabase
-              .from("tenant_members")
-              .select("role, tenant:tenants(id, name)")
-              .eq("user_id", user.id);
-            if (rows && Array.isArray(rows)) {
-              // Strongly type the joined response to avoid 'any'
-              type TenantJoin = { id: string; name: string } | null;
-              type Row = { role: string | null; tenant: TenantJoin | TenantJoin[] | null };
-              const mapped = rows
-                .map((r: Row) => {
-                  const t = Array.isArray(r.tenant) ? r.tenant[0] : r.tenant;
-                  if (!t) return null;
-                  return { id: t.id as string, name: String(t.name || ""), role: String(r.role || "") };
-                })
-                .filter(Boolean) as Array<{ id: string; name: string; role: string }>;
-              setFallbackTenants(mapped);
+            if (userRole === "super_admin") {
+              // For super admin, fetch all tenants immediately
+              const { data: allTenantsData } = await supabase
+                .from("tenants")
+                .select("id, name")
+                .order("created_at", { ascending: false });
+              
+              if (allTenantsData && Array.isArray(allTenantsData)) {
+                const mapped = allTenantsData.map(t => ({
+                  id: t.id,
+                  name: t.name || "",
+                  role: userRole
+                }));
+                setFallbackTenants(mapped);
+              }
+            } else {
+              // For regular users, fetch only their tenants
+              const { data: rows } = await supabase
+                .from("tenant_members")
+                .select("role, tenant:tenants(id, name)")
+                .eq("user_id", user.id);
+              if (rows && Array.isArray(rows)) {
+                // Strongly type the joined response to avoid 'any'
+                type TenantJoin = { id: string; name: string } | null;
+                type Row = { role: string | null; tenant: TenantJoin | TenantJoin[] | null };
+                const mapped = rows
+                  .map((r: Row) => {
+                    const t = Array.isArray(r.tenant) ? r.tenant[0] : r.tenant;
+                    if (!t) return null;
+                    return { id: t.id as string, name: String(t.name || ""), role: String(r.role || "") };
+                  })
+                  .filter(Boolean) as Array<{ id: string; name: string; role: string }>;
+                setFallbackTenants(mapped);
+              }
             }
           } catch {
             // ignore
@@ -247,13 +289,17 @@ export default function Navbar() {
       setLoading(false);
     }
 
-    // Initial hydration
+    // Call rehydrate
     rehydrate();
 
     // Listen for auth changes and rehydrate immediately on sign-in
     const { data: listener } = supabase.auth.onAuthStateChange(async (event) => {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
-        setLoading(true);
+        // Only show loading for actual sign-in, not token refresh
+        const shouldShowLoading = event === "SIGNED_IN";
+        if (shouldShowLoading) {
+          setLoading(true);
+        }
         await rehydrate();
         // ensure client/server sync and queries updated
         queryClient.invalidateQueries({ queryKey: ["myTenants"] });
@@ -272,16 +318,17 @@ export default function Navbar() {
     return () => listener.subscription.unsubscribe();
   }, [pathname, queryClient, router]);
 
-  // ✅ hide navbar for auth/invite pages
+  // ✅ hide navbar for auth/invite/login pages
   if (
     pathname?.startsWith("/set-password") ||
-    pathname?.startsWith("/invite")
+    pathname?.startsWith("/invite") ||
+    pathname?.startsWith("/login")
   ) {
     return null;
   }
 
-  // ✅ show nothing while loading user + role
-  if (loading) {
+  // ✅ show nothing while loading user + role (but only for a short time)
+  if (loading && !quickLoad) {
     return (
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
         <span className="text-sm text-gray-400">Loading...</span>
@@ -344,9 +391,17 @@ export default function Navbar() {
               <>
                 <button
                   className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                  onClick={async () => {
-                    await supabase.auth.signOut();
+                  onClick={() => {
+                    // Immediately clear state and redirect
+                    setUser(null);
+                    setTenantId(null);
+                    setRole(null);
+                    setLoading(false);
+                    queryClient.clear();
+                    // Use router.push for navigation
                     router.push("/login");
+                    // Sign out in background
+                    supabase.auth.signOut();
                   }}
                 >
                   Logout
@@ -411,9 +466,17 @@ export default function Navbar() {
 
                 <button
                   className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                  onClick={async () => {
-                    await supabase.auth.signOut();
+                  onClick={() => {
+                    // Immediately clear state and redirect
+                    setUser(null);
+                    setTenantId(null);
+                    setRole(null);
+                    setLoading(false);
+                    queryClient.clear();
+                    // Use router.push for navigation
                     router.push("/login");
+                    // Sign out in background
+                    supabase.auth.signOut();
                   }}
                 >
                   Logout

@@ -62,20 +62,56 @@ export function useUpsertProjectPermission() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: upsertProjectPermission,
-    onSuccess: (data) => {
-      // Invalidate multiple related queries immediately
+    onMutate: async (variables) => {
+      // Cancel any outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ["project-permissions", variables.project_id] });
+
+      // Snapshot the previous value
+      const previousPermissions = queryClient.getQueryData<ProjectPermissionRecord[]>(["project-permissions", variables.project_id]);
+
+      // Optimistically update to the new value
+      if (previousPermissions) {
+        const newPermission: ProjectPermissionRecord = {
+          project_id: variables.project_id,
+          user_id: variables.user_id,
+          role: variables.role,
+          granted_at: new Date().toISOString(),
+        };
+
+        // Check if permission already exists (update) or is new (insert)
+        const existingIndex = previousPermissions.findIndex(p => p.user_id === variables.user_id);
+        let optimisticPermissions;
+        
+        if (existingIndex >= 0) {
+          // Update existing permission
+          optimisticPermissions = [...previousPermissions];
+          optimisticPermissions[existingIndex] = newPermission;
+        } else {
+          // Add new permission
+          optimisticPermissions = [...previousPermissions, newPermission];
+        }
+
+        queryClient.setQueryData(["project-permissions", variables.project_id], optimisticPermissions);
+      }
+
+      // Return a context object with the snapshotted value
+      return { previousPermissions };
+    },
+    onError: (err, variables, context) => {
+      // If the mutation fails, use the context returned from onMutate to roll back
+      if (context?.previousPermissions) {
+        queryClient.setQueryData(["project-permissions", variables.project_id], context.previousPermissions);
+      }
+    },
+    onSettled: (data, error, variables) => {
+      // Always refetch after error or success to ensure we have the latest data
       queryClient.invalidateQueries({
-        queryKey: ["project-permissions", data.project_id],
+        queryKey: ["project-permissions", variables.project_id],
       });
       
       // Also invalidate user's project list
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
-      });
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ["project-permissions", data.project_id],
       });
     },
   });
@@ -86,20 +122,37 @@ export function useRevokeProjectPermission() {
   return useMutation({
     mutationFn: ({ projectId, userId }: { projectId: string; userId: string }) =>
       revokeProjectPermission(projectId, userId),
-    onSuccess: (_, { projectId }) => {
-      // Invalidate multiple related queries immediately
+    onMutate: async (variables) => {
+      // Cancel any outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ["project-permissions", variables.projectId] });
+
+      // Snapshot the previous value
+      const previousPermissions = queryClient.getQueryData<ProjectPermissionRecord[]>(["project-permissions", variables.projectId]);
+
+      // Optimistically update by removing the permission
+      if (previousPermissions) {
+        const optimisticPermissions = previousPermissions.filter(p => p.user_id !== variables.userId);
+        queryClient.setQueryData(["project-permissions", variables.projectId], optimisticPermissions);
+      }
+
+      // Return a context object with the snapshotted value
+      return { previousPermissions };
+    },
+    onError: (err, variables, context) => {
+      // If the mutation fails, use the context returned from onMutate to roll back
+      if (context?.previousPermissions) {
+        queryClient.setQueryData(["project-permissions", variables.projectId], context.previousPermissions);
+      }
+    },
+    onSettled: (_, error, variables) => {
+      // Always refetch after error or success to ensure we have the latest data
       queryClient.invalidateQueries({
-        queryKey: ["project-permissions", projectId],
+        queryKey: ["project-permissions", variables.projectId],
       });
       
       // Also invalidate user's project list
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
-      });
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ["project-permissions", projectId],
       });
     },
   });

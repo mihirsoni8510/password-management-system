@@ -205,10 +205,10 @@ export default function SettingsPage() {
       )
       .subscribe();
 
-    // Fallback: Poll for updates every 10 seconds
+    // Fallback: Poll for updates every 2 seconds for more responsive UI
     const pollInterval = setInterval(() => {
       void loadTenantAndUsers();
-    }, 10000);
+    }, 2000);
 
     return () => {
       try {

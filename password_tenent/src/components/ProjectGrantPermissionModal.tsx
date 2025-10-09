@@ -36,13 +36,23 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
 
   async function handleGrant() {
     if (!selectedUserId) return;
-    await upsert({ project_id: projectId, user_id: selectedUserId, role: selectedRole });
-    setSelectedUserId("");
-    setSelectedRole("view");
+    try {
+      await upsert({ project_id: projectId, user_id: selectedUserId, role: selectedRole });
+      setSelectedUserId("");
+      setSelectedRole("view");
+    } catch (error) {
+      console.error('Error granting permission:', error);
+      // The optimistic update will be rolled back automatically
+    }
   }
 
   async function handleRevoke(userId: string) {
-    await revoke({ projectId, userId });
+    try {
+      await revoke({ projectId, userId });
+    } catch (error) {
+      console.error('Error revoking permission:', error);
+      // The optimistic update will be rolled back automatically
+    }
   }
 
   const Panel = (
