@@ -27,11 +27,11 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const formatDate = (value?: string) => {
     if (!value) return "";
     const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, '0');
-    const min = String(d.getMinutes()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
     return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
   };
 
@@ -42,7 +42,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       setSelectedUserId("");
       setSelectedRole("view");
     } catch (error) {
-      console.error('Error granting permission:', error);
+      console.error("Error granting permission:", error);
       // The optimistic update will be rolled back automatically
     }
   }
@@ -51,13 +51,13 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
     try {
       await revoke({ projectId, userId });
     } catch (error) {
-      console.error('Error revoking permission:', error);
+      console.error("Error revoking permission:", error);
       // The optimistic update will be rolled back automatically
     }
   }
 
   const Panel = (
-    <div className={`space-y-4 ${inline ? 'border rounded-md p-4 bg-white' : ''} ${className || ''}`}>
+    <div className={`space-y-4 ${inline ? "border rounded-md p-4 bg-white" : ""} ${className || ""}`}>
       <div>
         {!inline && <h3 className="text-lg font-medium mb-4">Grant Project Access</h3>}
         <div className="flex gap-2">
@@ -90,7 +90,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
               size="sm"
               onClick={() => setShowAllUsers(!showAllUsers)}
             >
-              {showAllUsers ? 'Show Less' : `Show All (${permissions.length})`}
+              {showAllUsers ? "Show Less" : `Show All (${permissions.length})`}
             </Button>
           )}
         </div>

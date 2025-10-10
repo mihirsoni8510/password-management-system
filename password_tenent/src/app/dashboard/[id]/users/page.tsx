@@ -37,8 +37,8 @@ const ROLE_COLORS: Record<RoleType, string> = {
 } as const;
 
 const STATUS_COLORS = {
-  confirmed: 'bg-green-100 text-green-800',
-  pending: 'bg-yellow-100 text-yellow-800'
+  active: 'bg-green-100 text-green-800',
+  inactive: 'bg-yellow-100 text-yellow-800'
 } as const;
 
 const DEFAULT_ROLE_COLOR = 'bg-gray-100 text-gray-800';
@@ -58,8 +58,8 @@ export default function UsersPage() {
 
   const getStatusBadge = useCallback((emailConfirmed: boolean) => {
     return {
-      color: emailConfirmed ? STATUS_COLORS.confirmed : STATUS_COLORS.pending,
-      text: emailConfirmed ? 'CONFIRMED' : 'PENDING'
+      color: emailConfirmed ? STATUS_COLORS.active : STATUS_COLORS.inactive,
+      text: emailConfirmed ? 'ACTIVE' : 'PENDING'
     };
   }, []);
 
@@ -162,7 +162,7 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Email</TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead>Email Status</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Created Date</TableHead>
                   <TableHead>Last Sign In</TableHead>
                   <TableHead className="text-right">Actions</TableHead>

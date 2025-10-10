@@ -141,6 +141,86 @@ export default function DashboardItemPage() {
     }
   }, [userProjects, userProjectsLoading, userRole]);
 
+  // Single real-time subscription to detect when user gets removed from this tenant
+  useEffect(() => {
+    if (!currentUserId || !tenantId) return;
+
+    let isChecking = false; // Prevent multiple simultaneous checks
+
+    // Check if user still has access to this tenant (with debouncing)
+    const checkTenantAccess = async () => {
+      if (isChecking) return; // Prevent multiple simultaneous calls
+      isChecking = true;
+
+      try {
+        // First check if user is still authenticated
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        
+        if (authError || !user) {
+          // User is not authenticated (cookies cleared, session expired, etc.)
+          router.replace('/login');
+          return;
+        }
+
+        // Check if user is super admin first
+        const { data: superAdminCheck } = await supabase
+          .from('tenant_members')
+          .select('role')
+          .eq('user_id', currentUserId)
+          .eq('role', 'super_admin');
+
+        // If user is super admin, they have access to all tenants
+        if (superAdminCheck && superAdminCheck.length > 0) {
+          return; // Super admin has access, no need to check further
+        }
+
+        const { data: membership } = await supabase
+          .from('tenant_members')
+          .select('role, tenant_id')
+          .eq('user_id', currentUserId)
+          .eq('tenant_id', tenantId);
+
+        // If user no longer has access to this tenant, redirect to main dashboard
+        if (!membership || membership.length === 0) {
+          toast.error('You have been removed from this organization');
+          router.replace('/dashboard');
+        }
+      } catch (error) {
+        console.error('Error checking tenant access:', error);
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    // Single real-time subscription for tenant membership changes
+    const channel = supabase
+      .channel(`tenant-access-${currentUserId}-${tenantId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `user_id=eq.${currentUserId}`
+        },
+        (payload) => {
+          // Single check when any change is detected
+          checkTenantAccess();
+        }
+      )
+      .subscribe();
+
+    // Minimal polling as backup (every 5 seconds)
+    const pollInterval = setInterval(() => {
+      checkTenantAccess();
+    }, 5000);
+
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(pollInterval);
+    };
+  }, [currentUserId, tenantId, router]);
+
   const handleCreateProject = async (projectData: Project) => {
     setProjects((prev) => [...prev, projectData]);
   };

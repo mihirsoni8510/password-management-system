@@ -92,6 +92,7 @@ export default function Dashboard() {
         return;
       }
 
+
       const userRole = determineUserRole(tenantMembers as TenantMember[]);
       setRole(userRole);
 
@@ -100,9 +101,24 @@ export default function Dashboard() {
         : null;
       setTenantId(userTenantId);
 
-      // If we know the tenant, redirect to the tenant-specific dashboard
+      // If we know the tenant, redirect to the tenant-specific dashboard IMMEDIATELY
       if (userTenantId) {
-        router.replace(`/dashboard/${userTenantId}`);
+        const currentPath = window.location.pathname;
+        const targetPath = `/dashboard/${userTenantId}`;
+        
+        // If already on correct tenant page, just stop loading
+        if (currentPath === targetPath) {
+          setLoading(false);
+          return;
+        }
+        
+        // If on main dashboard, redirect immediately
+        if (currentPath === '/dashboard') {
+          // Use window.location for immediate, reliable redirect
+          window.location.href = targetPath;
+          return; // Don't set loading false, let the redirect happen
+        }
+        
         return; // stop further loading of this generic page
       }
 
@@ -124,6 +140,95 @@ export default function Dashboard() {
 
   useEffect(() => {
     checkRoleAndLoad();
+  }, [checkRoleAndLoad]);
+
+  // Add focus and visibility change listeners for immediate updates
+  useEffect(() => {
+    const handleFocus = () => {
+      checkRoleAndLoad();
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        checkRoleAndLoad();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [checkRoleAndLoad]);
+
+  // Real-time subscription for tenant assignments - user side
+  useEffect(() => {
+    let cleanup: (() => void) | null = null;
+
+    const setupRealtimeSubscription = async () => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) return;
+
+        const userId = user.id;
+        
+        let isChecking = false; // Prevent multiple simultaneous checks
+
+        // Debounced checkRoleAndLoad to prevent excessive calls
+        const debouncedCheck = () => {
+          if (isChecking) return;
+          isChecking = true;
+          checkRoleAndLoad().finally(() => {
+            isChecking = false;
+          });
+        };
+
+        // Single real-time subscription for tenant membership changes
+        const channel = supabase
+          .channel(`user-tenant-assignments-${userId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'tenant_members',
+              filter: `user_id=eq.${userId}`
+            },
+            (payload) => {
+              // Single check when any change is detected
+              debouncedCheck();
+            }
+          )
+          .subscribe();
+
+        // Minimal polling as backup (every 3 seconds)
+        const pollInterval = setInterval(() => {
+          debouncedCheck();
+        }, 3000);
+
+        cleanup = () => {
+          try {
+            supabase.removeChannel(channel);
+            clearInterval(pollInterval);
+          } catch (error) {
+            console.error('Error cleaning up user tenant subscriptions:', error);
+          }
+        };
+      } catch (error) {
+        console.error('Error setting up real-time subscription:', error);
+      }
+    };
+
+    setupRealtimeSubscription();
+
+    return () => {
+      if (cleanup) cleanup();
+    };
   }, [checkRoleAndLoad]);
 
   // Memoized project handlers
@@ -168,6 +273,29 @@ export default function Dashboard() {
     <p className="text-muted-foreground">No projects found</p>
   ), []);
 
+  const UnassignedUserState = useMemo(() => (
+    <div className="text-center py-12">
+      <div className="max-w-md mx-auto">
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+          <div className="flex items-center justify-center w-12 h-12 mx-auto mb-4 bg-yellow-100 rounded-full">
+            <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-medium text-yellow-800 mb-2">
+            Account Pending Assignment
+          </h3>
+          <p className="text-yellow-700 mb-4">
+            Your account has been created successfully, but you have not been assigned to any organization yet.
+          </p>
+          <p className="text-sm text-yellow-600">
+            Please contact your administrator to assign you to an organization. Once assigned, you will be able to access projects and credentials.
+          </p>
+        </div>
+      </div>
+    </div>
+  ), []);
+
   const ProjectsList = useMemo(() => (
     projects.map((p) => (
       <Card key={p.id} className="w-full">
@@ -184,6 +312,24 @@ export default function Dashboard() {
 
   // Early return for loading state
   if (loading) return LoadingState;
+
+  // Show unassigned state if user has no tenant
+  if (!tenantId) {
+    return (
+      <div className="p-6 space-y-6">
+        {/* Header */}
+        <div className="flex justify-between items-center gap-4">
+          <h1 className="text-2xl font-bold">My Dashboard</h1>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-600">Name: {userName}</span>
+          </div>
+        </div>
+        
+        {/* Unassigned User State */}
+        {UnassignedUserState}
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">

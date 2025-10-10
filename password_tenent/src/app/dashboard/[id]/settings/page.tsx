@@ -4,6 +4,7 @@
   import { Button } from "@/components/ui/button";
   import { useParams, useRouter } from "next/navigation";
   import Link from "next/link";
+  import { toast } from "sonner";
 
 interface TenantUser {
   user_id: string | null;
@@ -147,13 +148,50 @@ export default function SettingsPage() {
     if (id) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers]);
 
+  // Add focus event listener to refresh data when user returns to the page
+  useEffect(() => {
+    const handleFocus = () => {
+      console.log('Page focused - refreshing tenant users');
+      void loadTenantAndUsers();
+    };
 
-  // Realtime: refresh when tenant_members for this tenant change (e.g., invite accepted -> status/user_id updates)
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        console.log('Page became visible - refreshing tenant users');
+        void loadTenantAndUsers();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [loadTenantAndUsers]);
+
+
+  // Enhanced Realtime: immediate updates for tenant member changes with optimistic UI
   useEffect(() => {
     if (!id) return;
     
     const channel = supabase
       .channel(`tenant-members-${id}`)
+      .on(
+        'postgres_changes',
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'tenant_members', 
+          filter: `tenant_id=eq.${id}` 
+        },
+        (payload) => {
+          console.log('Real-time: New tenant member added', payload);
+          // Immediate refresh with slight delay to ensure database consistency
+          setTimeout(() => void loadTenantAndUsers(), 100);
+        }
+      )
       .on(
         'postgres_changes',
         { 
@@ -163,14 +201,15 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}` 
         },
         (payload) => {
-          // Reload data immediately when we detect an update
-          void loadTenantAndUsers();
+          console.log('Real-time: Tenant member updated', payload);
+          // Immediate refresh with slight delay to ensure database consistency
+          setTimeout(() => void loadTenantAndUsers(), 100);
         }
       )
       .on(
         'postgres_changes',
         { 
-          event: 'INSERT', 
+          event: 'DELETE', 
           schema: 'public', 
           table: 'tenant_members', 
           filter: `tenant_id=eq.${id}` 
@@ -187,7 +226,6 @@ export default function SettingsPage() {
           table: 'project_permissions'
         },
         (payload) => {
-          // Reload data when project permissions change to update user's project list
           void loadTenantAndUsers();
         }
       )
@@ -199,23 +237,30 @@ export default function SettingsPage() {
           table: 'credential_permissions'
         },
         (payload) => {
-          // Reload data when credential permissions change
           void loadTenantAndUsers();
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (err) {
+          console.error('Real-time subscription error:', err);
+        }
+        if (status === 'CHANNEL_ERROR') {
+          // Force a manual refresh if real-time fails
+          setTimeout(() => void loadTenantAndUsers(), 1000);
+        }
+      });
 
-    // Fallback: Poll for updates every 2 seconds for more responsive UI
+    // Very aggressive polling for immediate updates
     const pollInterval = setInterval(() => {
       void loadTenantAndUsers();
-    }, 2000);
+    }, 250);
 
     return () => {
       try {
         supabase.removeChannel(channel);
         clearInterval(pollInterval);
       } catch (error) {
-        console.error('Error cleaning up:', error);
+        console.error('Error cleaning up real-time subscriptions:', error);
       }
     };
   }, [id, loadTenantAndUsers]);
@@ -226,8 +271,16 @@ export default function SettingsPage() {
     if (!confirm("Remove this user from the tenant? Their project and credential access will also be revoked.")) {
       return;
     }
+    
+    // Store original users for rollback
+    const originalUsers = [...users];
+    
     try {
       setDeletingId(userId);
+      
+      // Optimistic update: immediately remove user from UI
+      setUsers((prev) => prev.filter((u) => u.user_id !== userId));
+      
       // 1) Remove tenant membership
       const { error: tmErr } = await supabase
         .from("tenant_members")
@@ -268,11 +321,19 @@ export default function SettingsPage() {
         }
       }
 
-      // Update UI
-      setUsers((prev) => prev.filter((u) => u.user_id !== userId));
+      // Success - the optimistic update was correct, but force multiple refreshes to ensure consistency
+      void loadTenantAndUsers(); // Immediate refresh
+      setTimeout(() => {
+        void loadTenantAndUsers();
+      }, 100); 
+      setTimeout(() => {
+        void loadTenantAndUsers();
+      }, 500);
     } catch (error) {
       console.error("Failed to remove user:", error);
-      alert(error instanceof Error ? error.message : "Failed to remove user");
+      // Rollback optimistic update on error
+      setUsers(originalUsers);
+      toast.error(error instanceof Error ? error.message : "Failed to remove user");
     } finally {
       setDeletingId(null);
     }
@@ -281,9 +342,17 @@ export default function SettingsPage() {
   const handleRemovePending = useCallback(async (email: string) => {
     if (!id) return;
     if (!confirm("Cancel this pending invite?")) return;
+    
+    // Store original users for rollback
+    const originalUsers = [...users];
+    
     try {
       const deletingKey = `pending:${email}`;
       setDeletingId(deletingKey);
+      
+      // Optimistic update: immediately remove pending user from UI
+      setUsers((prev) => prev.filter((u) => u.email !== email));
+      
       const { error } = await supabase
         .from("tenant_members")
         .delete()
@@ -291,14 +360,24 @@ export default function SettingsPage() {
         .eq("email", email)
         .is("user_id", null);
       if (error) throw error;
-      setUsers((prev) => prev.filter((u) => u.email !== email));
+      
+      // Success - the optimistic update was correct, but force multiple refreshes to ensure consistency
+      void loadTenantAndUsers(); // Immediate refresh
+      setTimeout(() => {
+        void loadTenantAndUsers();
+      }, 100); 
+      setTimeout(() => {
+        void loadTenantAndUsers();
+      }, 500);
     } catch (error) {
       console.error("Failed to remove pending invite:", error);
-      alert(error instanceof Error ? error.message : "Failed to remove pending invite");
+      // Rollback optimistic update on error
+      setUsers(originalUsers);
+      toast.error(error instanceof Error ? error.message : "Failed to remove pending invite");
     } finally {
       setDeletingId(null);
     }
-  }, [id]);
+  }, [id, users]);
 
   if (loading) return <p className="p-6">Loading...</p>;
 
@@ -307,11 +386,12 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold mb-4">Settings</h1>
       <div className="flex gap-4 mb-6">
         <Link href={`/dashboard/${id}/settings/assign`}>
-          <Button variant="secondary">Assign Tenant</Button>
+          <Button variant="secondary">Assign User to Tenant</Button>
         </Link>
       </div>
-
+      
       {/* Users Table */}
+      <h2 className="text-Lg font-semibold mb-4">User Table</h2>
       <div className="overflow-x-auto">
         <table className="w-full border border-gray-200 rounded">
           <thead className="bg-gray-100">

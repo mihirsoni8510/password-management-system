@@ -86,7 +86,7 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
 
   return (
     <div className="max-w-lg p-6">
-      <h1 className="text-2xl font-semibold mb-4">Assign Tenant</h1>
+      <h1 className="text-2xl font-semibold mb-4"></h1>
       
       {/* Error Message Display */}
       {errorMessage && (

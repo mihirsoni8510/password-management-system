@@ -6,8 +6,9 @@ import { GrantPermissionModalProps, User } from "@/types/types";
 import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
 import { Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-type PermissionLevel = 'view' | 'edit' | 'delete';
+type PermissionLevel = "view" | "edit" | "delete";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -55,11 +56,11 @@ export default function GrantPermissionModal({
   const formatDate = (value?: string | null) => {
     if (!value) return "";
     const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, '0');
-    const min = String(d.getMinutes()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
     return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
   };
 
@@ -68,7 +69,7 @@ export default function GrantPermissionModal({
   // 🔹 Grant new permission
   const handleGrant = async () => {
     if (!selectedUserId) {
-      alert("Please select a user");
+      toast.error("Please select a user");
       return;
     }
 
@@ -117,7 +118,7 @@ export default function GrantPermissionModal({
           } : p)
       );
       
-      onGrant({ success: true, message: 'Permission granted successfully' });
+      onGrant({ success: true, message: "Permission granted successfully" });
       setSelectedUserId("");
     } catch (error) {
       // Remove optimistic data on error

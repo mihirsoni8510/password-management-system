@@ -343,8 +343,8 @@ export default function Navbar() {
           <Link href="#" className="text-lg font-bold">
             Password System
           </Link>
-          {/* Tenant Switcher: show as soon as we detect any membership (tenantId) */}
-          {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && (
+          {/* Tenant Switcher: show as soon as we detect any membership (tenantId), but hide on superadmin page */}
+          {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
             <div className="relative" ref={menuRef}>
               <button
                 onClick={() => setOpenTenantMenu((v) => !v)}
@@ -353,7 +353,7 @@ export default function Navbar() {
                 {(() => {
                   const currentId = selectedTenantId || tenantId;
                   const current = tenants.find((t) => t.id === currentId);
-                  return "Switch Tenant";
+                  return current?.name + " Tenant" || "Switch Tenant";
                 })()}
               </button>
               {openTenantMenu && (

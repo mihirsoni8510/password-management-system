@@ -227,7 +227,7 @@ const CreateCredentialsModal = memo(({
               name="password"
               label="Password"
               placeholder="Enter password"
-              type="password"
+              type="text"
               disabled={isSaving}
               helperText={isEditing ? "Leave empty to keep existing password" : undefined}
             />

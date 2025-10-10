@@ -8,12 +8,12 @@ import CreateProjectModal from "@/components/CreateProjectModal";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import GrantPermissionModal from "@/components/GrantPermissionModal";
 import { toast } from "sonner";
+import { Pencil, Trash2 } from "lucide-react";
 
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
 import { useCredentials } from "@/hooks/useCredentials";
-
 import {
   Table,
   TableBody,
@@ -155,7 +155,7 @@ export default function ProjectDetails() {
         .eq('id', proid);
 
       if (error) throw error;
-      
+
       toast.success('Project deleted successfully');
       router.push(`/dashboard/${id}`);
     } catch (error) {
@@ -235,16 +235,12 @@ export default function ProjectDetails() {
   return (
     <div className="p-6 space-y-6">
       {/* Project Info */}
-      <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
-
-      <div className="space-x-2">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
         {isAdminOrSuperAdmin && (
-          <>
-            <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
-            <Button variant="destructive" onClick={openDeleteModal}>
-              Delete Project
-            </Button>
-          </>
+          <Button variant="destructive" onClick={openDeleteModal}>
+            Delete Project
+          </Button>
         )}
       </div>
 
@@ -297,7 +293,7 @@ export default function ProjectDetails() {
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4">
+              <div className="flex justify-center space-x-3 pt-4">
                 <Button
                   variant="outline"
                   onClick={closeDeleteModal}
@@ -309,9 +305,8 @@ export default function ProjectDetails() {
                   variant="destructive"
                   onClick={handleDeleteProject}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${
-                    !isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
-                  }`}
+                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
+                    }`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Project"}
                 </Button>
@@ -361,11 +356,10 @@ export default function ProjectDetails() {
                   variant="destructive"
                   onClick={handleDeleteCredConfirm}
                   disabled={!isCredDeleteEnabled || deleteCredLoading}
-                  className={`${
-                    !isCredDeleteEnabled
+                  className={`${!isCredDeleteEnabled
                       ? "opacity-50 cursor-not-allowed"
                       : ""
-                  }`}
+                    }`}
                 >
                   {deleteCredLoading ? "Deleting..." : "Delete Credential"}
                 </Button>
@@ -377,7 +371,12 @@ export default function ProjectDetails() {
 
       {/* Project Metadata */}
       <div className="mt-4 border p-3 rounded">
-        <h2 className="font-semibold">Details</h2>
+        <div className="flex justify-between items-center mb-2">
+          <h2 className="font-semibold">Details</h2>
+          {isAdminOrSuperAdmin && (
+            <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
+          )}
+        </div>
         <p>Project Name: {project.name}</p>
         <p>Client Name: {project.client_name}</p>
         <p>
@@ -432,16 +431,16 @@ export default function ProjectDetails() {
                       {cred.service_name}
                     </TableCell>
 
-                    <TableCell className="max-w-[200px] truncate">
+                    <TableCell className="max-w-[200px]">
                       {cred.url ? (
                         <a
                           href={cred.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline"
+                          className="text-blue-600 hover:underline block truncate"
                           title={cred.url}
                         >
-                          {cred.url}
+                          {cred.url.length > 30 ? `${cred.url.substring(0, 30)}...` : cred.url}
                         </a>
                       ) : (
                         "-"
@@ -495,19 +494,20 @@ export default function ProjectDetails() {
                       <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
+                          variant="outline"
                           onClick={() => {
                             setEditingCred(cred);
                             setCredOpen(true);
                           }}
                         >
-                          Edit
+                          <Pencil className="h-4 w-4" />
                         </Button>
                         <Button
                           size="sm"
                           variant="destructive"
                           onClick={() => openDeleteCredModal(cred)}
                         >
-                          Delete
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
                     )}
@@ -560,14 +560,13 @@ function PermissionModal({
   credential: Credential;
   onClose: () => void;
 }) {
-  // Use server action via TanStack Query to load users for the project's tenant
+
   const { users, isLoading } = useProjectUsers(credential.project_id);
-  
-  // Add a key to force re-render when credential changes
+
+
   const [refreshKey, setRefreshKey] = useState(0);
 
   const handleGrant = useCallback(() => {
-    // Force refresh of the modal to show updated permissions
     setRefreshKey(prev => prev + 1);
   }, []);
 
@@ -579,7 +578,7 @@ function PermissionModal({
 
         <div className="mt-4">
           <GrantPermissionModal
-            key={`${credential.id}-${refreshKey}`} // Force re-render with key
+            key={`${credential.id}-${refreshKey}`}
             credentialId={credential.id}
             credential={credential}
             users={users as User[]}

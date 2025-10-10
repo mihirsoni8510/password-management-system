@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { inviteUserAction } from "@/actions/inviteUser";
+import { toast } from "sonner";
 
 import { InviteUserModalProps } from "@/types/types";
 
@@ -29,7 +30,7 @@ export default function InviteUserModal({
 
       // Invite new user by email
       if (!email) {
-        alert("Email is required");
+        toast.error("Email is required");
         return;
       }
 
@@ -49,7 +50,7 @@ export default function InviteUserModal({
         invitedById: user.id,
       });
 
-      alert(res.message);
+      toast.success(res.message);
 
       // notify parent to refresh data immediately
       onSuccess?.();
@@ -58,7 +59,7 @@ export default function InviteUserModal({
       setEmail("");
       onClose();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "An unexpected error occurred.");
+      toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
