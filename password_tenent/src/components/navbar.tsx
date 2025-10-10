@@ -26,8 +26,39 @@ function Breadcrumb({
 }) {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
+  const [projectName, setProjectName] = useState<string | null>(null);
 
-  // Hide breadcrumb for auth/invite/superadmin
+  // Check if we're on a project page: /dashboard/[tenantId]/project/[projectId]
+  const isProjectPage = segments.length >= 4 && 
+    segments[0] === "dashboard" && 
+    segments[2] === "project";
+
+  // Fetch project name if we're on a project page
+  useEffect(() => {
+    if (isProjectPage && segments[3]) {
+      const fetchProjectName = async () => {
+        try {
+          const { data, error } = await supabase
+            .from("projects")
+            .select("name")
+            .eq("id", segments[3])
+            .single();
+          
+          if (!error && data) {
+            setProjectName(data.name);
+          }
+        } catch (error) {
+          console.error("Error fetching project name:", error);
+        }
+      };
+      
+      fetchProjectName();
+    } else {
+      setProjectName(null);
+    }
+  }, [isProjectPage, segments]);
+
+  // Hide breadcrumb for auth/invite/superadmin (after all hooks)
   if (
     pathname.startsWith("/set-password") ||
     pathname.startsWith("/invite") ||
@@ -35,11 +66,29 @@ function Breadcrumb({
   )
     return null;
 
+  // For project pages, show "Dashboard / [Project Name]" or nothing while loading
+  if (isProjectPage) {
+    if (!projectName) {
+      // Don't show anything while loading to prevent the "Projects" flash
+      return null;
+    }
+    
+    return (
+      <nav className="text-xl text-black-300 mb-2">
+        <Link href={`/dashboard/${selectedTenantId || tenantId}`} className="hover:underline">
+          Dashboard
+        </Link>
+        <span className="mx-1">/</span>
+        <span>{projectName}</span>
+      </nav>
+    );
+  }
+
   const filtered: string[] = [];
   segments.forEach((x, i) => {
     if (
       (segments[0] === "dashboard" && i === 1 && segments.length > 1) ||
-      (segments[0] === "projects" && i === 1 && segments.length > 1)
+      (segments[0] === "project" && i === 1 && segments.length > 1)
     )
       return;
     if (x in displayNames) filtered.push(x);

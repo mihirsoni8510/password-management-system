@@ -272,7 +272,7 @@ export default function DashboardItemPage() {
                 <div key={p.id} className="space-y-2">
                   <Card
                     className="w-full bg-gray-50 cursor-pointer hover:shadow-md transition"
-                    onClick={() => router.push(`/dashboard/${item.id}/projects/${p.id}`)}
+                    onClick={() => router.push(`/dashboard/${item.id}/project/${p.id}`)}
                   >
                     <CardHeader className="flex justify-between items-center">
                       <CardTitle className="text-blue-600">{p.name}</CardTitle>

@@ -35,7 +35,7 @@ export async function createCredential(credential: Omit<Credential, 'id' | 'crea
     throw new Error(error.message)
   }
 
-  revalidatePath(`/dashboard/projects/${credential.project_id}/credentials`)
+  revalidatePath(`/dashboard/project/${credential.project_id}/credentials`)
   return data as Credential
 }
 
@@ -60,7 +60,7 @@ export async function updateCredential(
   }
 
   if (updates.project_id) {
-    revalidatePath(`/dashboard/projects/${updates.project_id}/credentials`)
+    revalidatePath(`/dashboard/project/${updates.project_id}/credentials`)
   }
   return data
 }
@@ -76,7 +76,7 @@ export async function deleteCredential(id: string, projectId: string): Promise<v
     throw new Error(error.message)
   }
 
-  revalidatePath(`/dashboard/projects/${projectId}/credentials`)
+  revalidatePath(`/dashboard/project/${projectId}/credentials`)
 }
 
 export async function getCredential(id: string): Promise<Credential> {

@@ -52,17 +52,11 @@ export function usePermissions(
 ): UsePermissionsResult {
   const queryClient = useQueryClient();
 
-  // Set up real-time subscription for credential permissions
+  // Minimal real-time subscription - no aggressive polling since we have optimistic updates
   useEffect(() => {
     if (!credentialId) return;
 
-    // Since real-time has RLS issues, let's use polling as a more reliable fallback
-    const pollInterval = setInterval(() => {
-      queryClient.refetchQueries({
-        queryKey: ["permissions", credentialId],
-      });
-    }, 1000); // Poll every 1 second
-
+    // Only use real-time subscription, no polling since optimistic updates handle immediate UI
     const channel = supabase
       .channel(`permissions-${credentialId}`)
       .on(
@@ -74,14 +68,9 @@ export function usePermissions(
           filter: `credential_id=eq.${credentialId}`
         },
         (payload) => {
-          // Force immediate refetch
-          queryClient.refetchQueries({
-            queryKey: ["permissions", credentialId],
-          });
-          
-          // Also invalidate broader queries
+          // Only invalidate, don't force refetch - let React Query handle it naturally
           queryClient.invalidateQueries({
-            queryKey: ["tenants"],
+            queryKey: ["permissions", credentialId],
           });
         }
       )
@@ -90,7 +79,6 @@ export function usePermissions(
     return () => {
       try {
         supabase.removeChannel(channel);
-        clearInterval(pollInterval);
       } catch (error) {
         console.error('Error removing credential permissions channel:', error);
       }
@@ -122,6 +110,10 @@ export function usePermissions(
       }));
     },
     enabled: !!credentialId && !!projectId,
+    // Optimize React Query behavior
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    refetchOnWindowFocus: false, // Don't refetch on window focus
+    refetchOnMount: false, // Don't refetch on component mount if data exists
   });
 
   const createPermissionMutation = useMutation({
@@ -133,19 +125,10 @@ export function usePermissions(
       can_delete: boolean;
     }) => createPermission(data),
     onSuccess: (data) => {
-      // Invalidate multiple related queries immediately
-      queryClient.invalidateQueries({
-        queryKey: ["permissions", credentialId],
-      });
-      
-      // Also invalidate tenant cache to update user lists
+      // Don't invalidate - let optimistic updates handle the UI
+      // Only invalidate tenant cache for user lists (less aggressive)
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
-      });
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ["permissions", credentialId],
       });
       
       toast.success("Permission granted successfully");
@@ -186,30 +169,14 @@ export function usePermissions(
   const deletePermissionMutation = useMutation({
     mutationFn: (id: string) => deletePermission(id, credentialId),
     onSuccess: () => {
-      // Invalidate multiple related queries immediately
-      queryClient.invalidateQueries({
-        queryKey: ["permissions", credentialId],
-      });
-      
-      // Also invalidate tenant cache
+      // Don't invalidate permissions - let optimistic updates handle the UI
+      // Only invalidate related caches that need updating
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
       });
       
       // CRITICAL: Invalidate all project credentials queries since user may lose access to credentials
       queryClient.invalidateQueries({
-        predicate: (query) => {
-          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
-        }
-      });
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ["permissions", credentialId],
-      });
-      
-      // Force refetch all project credentials immediately
-      queryClient.refetchQueries({
         predicate: (query) => {
           return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
         }

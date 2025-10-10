@@ -41,7 +41,7 @@ export async function updateProject(id: string, updates: Partial<Project>) {
     throw new Error(error.message)
   }
 
-  revalidatePath(`/dashboard/${updates.tenant_id}/projects/${id}`)
+  revalidatePath(`/dashboard/${updates.tenant_id}/project/${id}`)
   return data
 }
 

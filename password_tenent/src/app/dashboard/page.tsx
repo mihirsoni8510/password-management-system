@@ -301,7 +301,7 @@ export default function Dashboard() {
       <Card key={p.id} className="w-full">
         <CardHeader className="flex justify-between items-center">
           <CardTitle className="text-blue-600 underline">
-            <Link href={`/dashboard/${tenantId}/projects/${p.id}`}>
+            <Link href={`/dashboard/${tenantId}/project/${p.id}`}>
               {p.name}
             </Link>
           </CardTitle>

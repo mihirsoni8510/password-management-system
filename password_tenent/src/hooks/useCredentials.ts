@@ -43,7 +43,7 @@ export function useCredentials(projectId: string) {
           filter: `project_id=eq.${projectId}`
         },
         (payload) => {
-         
+          // Minimal invalidation - only when necessary
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
         }
       )
@@ -62,18 +62,9 @@ export function useCredentials(projectId: string) {
           // Remove the filter to listen to all permission changes, we'll filter in the callback
         },
         (payload) => {
-       
-          // Always invalidate project credentials when any permission changes
+          // Minimal invalidation - let optimistic updates handle most UI changes
+          // Only invalidate project credentials for security-critical updates
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
-          // Also invalidate individual credential queries
-          const newRecord = payload.new as PermissionPayload | null;
-          const oldRecord = payload.old as PermissionPayload | null;
-          if (newRecord?.credential_id) {
-            queryClient.invalidateQueries({ queryKey: ['credentials', newRecord.credential_id] });
-          }
-          if (oldRecord?.credential_id) {
-            queryClient.invalidateQueries({ queryKey: ['credentials', oldRecord.credential_id] });
-          }
         }
       )
       .subscribe((status) => {
@@ -204,32 +195,10 @@ export function useCreatePermission() {
   return useMutation({
     mutationFn: createPermission,
     onSuccess: (data) => {
-      // Invalidate multiple related queries immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['credentials', data.credential_id] 
-      })
-      
-      // Invalidate all project credentials queries since we don't have project_id in permission data
-      queryClient.invalidateQueries({
-        predicate: (query) => {
-          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
-        }
-      })
-      
-      // Also invalidate tenant queries to update user lists
+      // Minimal invalidation - let optimistic updates handle the UI
+      // Only invalidate tenant queries for user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
-      })
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ['credentials', data.credential_id]
-      })
-      // Refetch all project credentials queries
-      queryClient.refetchQueries({
-        predicate: (query) => {
-          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
-        }
       })
     },
   })
@@ -242,32 +211,10 @@ export function useUpdatePermission() {
     mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updatePermission>[1]) => 
       updatePermission(id, updates),
     onSuccess: (data) => {
-      // Invalidate multiple related queries immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['credentials', data.credential_id] 
-      })
-      
-      // Invalidate all project credentials queries since we don't have project_id in permission data
-      queryClient.invalidateQueries({
-        predicate: (query) => {
-          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
-        }
-      })
-      
-      // Also invalidate tenant queries to update user lists
+      // Minimal invalidation - let optimistic updates handle the UI
+      // Only invalidate tenant queries for user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
-      })
-      
-      // Force refetch immediately
-      queryClient.refetchQueries({
-        queryKey: ['credentials', data.credential_id]
-      })
-      // Refetch all project credentials queries
-      queryClient.refetchQueries({
-        predicate: (query) => {
-          return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
-        }
       })
     },
   })

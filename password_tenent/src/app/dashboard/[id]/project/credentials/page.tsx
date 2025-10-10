@@ -65,7 +65,7 @@ export default function CredentialsPage({ params }: Props) {
             <div
               key={cred.id}
               className="p-4 border rounded-lg hover:shadow-md transition-shadow cursor-pointer"
-              onClick={() => router.push(`/dashboard/${params.id}/projects/credentials/${cred.id}`)}
+              onClick={() => router.push(`/dashboard/${params.id}/project/credentials/${cred.id}`)}
             >
               <div className="flex justify-between items-center">
                 <div>
