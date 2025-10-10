@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +26,11 @@ import {
 import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
+
+// Constants
+const DELETE_CONFIRM_TEXT = "delete my credential";
+const PROJECT_DELETE_CONFIRM_TEXT = "delete my project";
+const COPY_TIMEOUT = 1500;
 
 export default function ProjectDetails() {
   const { id, proid } = useParams();
@@ -59,80 +64,84 @@ export default function ProjectDetails() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
 
+  // Memoized user role fetching
+  const fetchUserRole = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setRole(null);
+      return;
+    }
+
+    const { data: tenantMembers, error } = await supabase
+      .from("tenant_members")
+      .select("role")
+      .eq("user_id", user.id);
+
+    if (error || !tenantMembers) {
+      setRole(null);
+      return;
+    }
+
+    if (tenantMembers.some((m) => m.role === "super_admin")) {
+      setRole("super_admin");
+    } else if (tenantMembers.some((m) => m.role === "admin")) {
+      setRole("admin");
+    } else {
+      setRole("user");
+    }
+  }, []);
+
   // Fetch current user role
   useEffect(() => {
-    async function fetchUserRole() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setRole(null);
-        return;
-      }
-
-      const { data: tenantMembers, error } = await supabase
-        .from("tenant_members")
-        .select("role")
-        .eq("user_id", user.id);
-
-      if (error || !tenantMembers) {
-        setRole(null);
-        return;
-      }
-
-      if (tenantMembers.some((m) => m.role === "super_admin")) {
-        setRole("super_admin");
-      } else if (tenantMembers.some((m) => m.role === "admin")) {
-        setRole("admin");
-      } else {
-        setRole("user");
-      }
-    }
     fetchUserRole();
-  }, []);
+  }, [fetchUserRole]);
+
+  // Memoized project fetching
+  const fetchProject = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await getProjectDetails(proid as string);
+      if (data && !('error' in data)) {
+        setProject(data.project);
+      } else {
+        toast.error(data?.error || 'Failed to load project');
+      }
+    } catch (error) {
+      console.error('Error loading project:', error);
+      toast.error('Failed to load project');
+    } finally {
+      setLoading(false);
+    }
+  }, [proid]);
 
   // Load project details
   useEffect(() => {
-    async function fetchProject() {
-      try {
-        setLoading(true);
-        const data = await getProjectDetails(proid as string);
-        if (data && !('error' in data)) {
-          setProject(data.project);
-        } else {
-          toast.error(data?.error || 'Failed to load project');
-        }
-      } catch (error) {
-        console.error('Error loading project:', error);
-        toast.error('Failed to load project');
-      } finally {
-        setLoading(false);
-      }
-    }
     if (proid) fetchProject();
-  }, [proid]);
+  }, [proid, fetchProject]);
 
-  // Project delete
-  function openDeleteModal() {
+  // Memoized modal handlers
+  const openDeleteModal = useCallback(() => {
     setDeleteModalOpen(true);
     setDeleteProjectName("");
     setDeleteConfirmText("");
-  }
+  }, []);
 
-  function closeDeleteModal() {
+  const closeDeleteModal = useCallback(() => {
     setDeleteModalOpen(false);
     setDeleteProjectName("");
     setDeleteConfirmText("");
     setDeleteLoading(false);
-  }
+  }, []);
 
-  async function handleDeleteProject() {
+  const handleDeleteProject = useCallback(async () => {
     if (!project) return;
 
     if (
       deleteProjectName !== project.name ||
-      deleteConfirmText !== "delete my project"
+      deleteConfirmText !== PROJECT_DELETE_CONFIRM_TEXT
     ) {
       return;
     }
@@ -154,26 +163,26 @@ export default function ProjectDetails() {
       toast.error(error instanceof Error ? error.message : 'Failed to delete project');
       setDeleteLoading(false);
     }
-  }
+  }, [project, deleteProjectName, deleteConfirmText, proid, router, id]);
 
-  // Credential delete
-  function openDeleteCredModal(cred: Credential) {
+  // Memoized credential modal handlers
+  const openDeleteCredModal = useCallback((cred: Credential) => {
     setDeleteCred(cred);
     setDeleteCredConfirmText("");
     setDeleteCredModalOpen(true);
-  }
+  }, []);
 
-  function closeDeleteCredModal() {
+  const closeDeleteCredModal = useCallback(() => {
     setDeleteCred(null);
     setDeleteCredConfirmText("");
     setDeleteCredLoading(false);
     setDeleteCredModalOpen(false);
-  }
+  }, []);
 
-  async function handleDeleteCredConfirm() {
+  const handleDeleteCredConfirm = useCallback(async () => {
     if (!deleteCred) return;
 
-    if (deleteCredConfirmText !== "delete my credential") {
+    if (deleteCredConfirmText !== DELETE_CONFIRM_TEXT) {
       return;
     }
 
@@ -189,15 +198,39 @@ export default function ProjectDetails() {
       toast.error(error instanceof Error ? error.message : 'Failed to delete credential');
       setDeleteCredLoading(false);
     }
-  }
+  }, [deleteCred, deleteCredConfirmText, proid, closeDeleteCredModal]);
 
+  // Memoized computed values
+  const isDeleteEnabled = useMemo(() => {
+    return project &&
+      deleteProjectName === project.name &&
+      deleteConfirmText === PROJECT_DELETE_CONFIRM_TEXT;
+  }, [project, deleteProjectName, deleteConfirmText]);
+
+  const isCredDeleteEnabled = useMemo(() => {
+    return deleteCredConfirmText === DELETE_CONFIRM_TEXT;
+  }, [deleteCredConfirmText]);
+
+  const isAdminOrSuperAdmin = useMemo(() => {
+    return role === "admin" || role === "super_admin";
+  }, [role]);
+
+  // Copy handlers with cleanup
+  const handleCopyEmail = useCallback((email: string, credId: string) => {
+    navigator.clipboard.writeText(email);
+    setCopiedEmailId(credId);
+    setTimeout(() => setCopiedEmailId(null), COPY_TIMEOUT);
+  }, []);
+
+  const handleCopyPassword = useCallback((password: string, credId: string) => {
+    navigator.clipboard.writeText(password);
+    setCopiedId(credId);
+    setTimeout(() => setCopiedId(null), COPY_TIMEOUT);
+  }, []);
+
+  // Early returns
   if (loading) return <p className="p-6">Loading...</p>;
   if (!project) return <p className="p-6">Project not found</p>;
-
-  const isDeleteEnabled =
-    project &&
-    deleteProjectName === project.name &&
-    deleteConfirmText === "delete my project";
 
   return (
     <div className="p-6 space-y-6">
@@ -205,7 +238,7 @@ export default function ProjectDetails() {
       <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
 
       <div className="space-x-2">
-        {(role === "admin" || role === "super_admin") && (
+        {isAdminOrSuperAdmin && (
           <>
             <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
             <Button variant="destructive" onClick={openDeleteModal}>
@@ -253,7 +286,7 @@ export default function ProjectDetails() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    To confirm, type &quot;delete my project&quot;
+                    To confirm, type &quot;{PROJECT_DELETE_CONFIRM_TEXT}&quot;
                   </label>
                   <input
                     type="text"
@@ -306,7 +339,7 @@ export default function ProjectDetails() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  To confirm, type &quot;delete my credential&quot;
+                  To confirm, type &quot;{DELETE_CONFIRM_TEXT}&quot;
                 </label>
                 <input
                   type="text"
@@ -327,12 +360,9 @@ export default function ProjectDetails() {
                 <Button
                   variant="destructive"
                   onClick={handleDeleteCredConfirm}
-                  disabled={
-                    deleteCredConfirmText !== "delete my credential" ||
-                    deleteCredLoading
-                  }
+                  disabled={!isCredDeleteEnabled || deleteCredLoading}
                   className={`${
-                    deleteCredConfirmText !== "delete my credential"
+                    !isCredDeleteEnabled
                       ? "opacity-50 cursor-not-allowed"
                       : ""
                   }`}
@@ -362,7 +392,7 @@ export default function ProjectDetails() {
       <div className="mt-6">
         <div className="flex justify-between items-center mb-3">
           <h2 className="text-xl font-semibold">Credentials</h2>
-          {(role === "admin" || role === "super_admin") && (
+          {isAdminOrSuperAdmin && (
             <Button
               onClick={() => {
                 setEditingCred(null);
@@ -387,7 +417,7 @@ export default function ProjectDetails() {
                   <TableHead>URL</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Password</TableHead>
-                  {(role === "admin" || role === "super_admin") && (
+                  {isAdminOrSuperAdmin && (
                     <>
                       <TableHead className="text-right">Actions</TableHead>
                       <TableHead className="text-right">Manage</TableHead>
@@ -422,9 +452,7 @@ export default function ProjectDetails() {
                       className="cursor-pointer text-gray-700 hover:text-black relative group"
                       onClick={() => {
                         if (cred.email) {
-                          navigator.clipboard.writeText(cred.email);
-                          setCopiedEmailId(cred.id);
-                          setTimeout(() => setCopiedEmailId(null), 1500);
+                          handleCopyEmail(cred.email, cred.id);
                         }
                       }}
                       title={cred.email || undefined}
@@ -446,9 +474,7 @@ export default function ProjectDetails() {
                       className="cursor-pointer text-gray-700 hover:text-black relative group"
                       onClick={() => {
                         if (cred.password) {
-                          navigator.clipboard.writeText(cred.password);
-                          setCopiedId(cred.id); // set copied state
-                          setTimeout(() => setCopiedId(null), 1500); // reset after 1.5s
+                          handleCopyPassword(cred.password, cred.id);
                         }
                       }}
                     >
@@ -465,7 +491,7 @@ export default function ProjectDetails() {
                       )}
                     </TableCell>
 
-                    {(role === "admin" || role === "super_admin") && (
+                    {isAdminOrSuperAdmin && (
                       <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
@@ -486,7 +512,7 @@ export default function ProjectDetails() {
                       </TableCell>
                     )}
 
-                    {(role === "admin" || role === "super_admin") && (
+                    {isAdminOrSuperAdmin && (
                       <TableCell className="text-right">
                         <Button
                           size="sm"
@@ -540,6 +566,11 @@ function PermissionModal({
   // Add a key to force re-render when credential changes
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const handleGrant = useCallback(() => {
+    // Force refresh of the modal to show updated permissions
+    setRefreshKey(prev => prev + 1);
+  }, []);
+
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
@@ -552,10 +583,7 @@ function PermissionModal({
             credentialId={credential.id}
             credential={credential}
             users={users as User[]}
-            onGrant={(res) => {
-              // Force refresh of the modal to show updated permissions
-              setRefreshKey(prev => prev + 1);
-            }}
+            onGrant={handleGrant}
           />
         </div>
 

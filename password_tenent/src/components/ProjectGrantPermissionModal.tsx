@@ -14,6 +14,7 @@ import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<Role>(fixedRole ?? "view");
+  const [showAllUsers, setShowAllUsers] = useState(false);
 
   const { data: permissions = [], isLoading } = useProjectPermissions(projectId);
   const { mutateAsync: upsert, isPending: isSaving } = useUpsertProjectPermission();
@@ -81,12 +82,24 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       </div>
 
       <div>
-        <h4 className="font-medium mb-2">Current Access</h4>
+        <div className="flex items-center justify-between mb-2">
+          <h4 className="font-medium">Current Access</h4>
+          {permissions.length > 2 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAllUsers(!showAllUsers)}
+            >
+              {showAllUsers ? 'Show Less' : `Show All (${permissions.length})`}
+            </Button>
+          )}
+        </div>
+        
         {permissions.length === 0 ? (
           <p className="text-sm text-gray-500">No users have access yet.</p>
         ) : (
           <div className="border rounded divide-y">
-            {permissions.map((perm) => (
+            {(showAllUsers || permissions.length <= 2 ? permissions : permissions.slice(0, 2)).map((perm) => (
               <div key={`${perm.project_id}:${perm.user_id}`} className="p-3 flex items-center justify-between">
                 <div>
                   <p className="font-medium">{getUserEmail(perm.user_id)}</p>
@@ -107,6 +120,19 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                 </div>
               </div>
             ))}
+            
+            {!showAllUsers && permissions.length > 2 && (
+              <div className="p-3 text-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllUsers(true)}
+                  className="text-blue-600"
+                >
+                  + {permissions.length - 2} more users
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

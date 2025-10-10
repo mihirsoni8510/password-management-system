@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useCallback, useMemo, memo } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { CreateCredentialsModalProps, Credential } from "@/types/types";
 import { useCreateCredential, useUpdateCredential } from "@/hooks/useCredentials";
-import { useForm } from "react-hook-form";
+import { useForm, Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Loading } from "@/components/ui/loading";
 
+// Memoized form schema to prevent recreation on every render
 const formSchema = z.object({
   service_name: z.string().min(1, "Service name is required"),
   url: z.string().url("Please enter a valid URL").or(z.literal("")),
@@ -34,41 +35,91 @@ const formSchema = z.object({
   password: z.string().min(1, "Password is required").or(z.literal("")),
 });
 
-export default function CreateCredentialsModal({
+// Memoized form field component for better performance
+const MemoizedFormField = memo(({ 
+  control, 
+  name, 
+  label, 
+  placeholder, 
+  type = "text", 
+  disabled,
+  helperText 
+}: {
+  control: Control<z.infer<typeof formSchema>>;
+  name: keyof z.infer<typeof formSchema>;
+  label: string;
+  placeholder: string;
+  type?: string;
+  disabled: boolean;
+  helperText?: string;
+}) => (
+  <FormField
+    control={control}
+    name={name}
+    render={({ field }) => (
+      <FormItem>
+        <FormLabel>{label}</FormLabel>
+        <FormControl>
+          <Input
+            placeholder={placeholder}
+            type={type}
+            {...field}
+            disabled={disabled}
+            autoComplete={type === "password" ? "new-password" : undefined}
+          />
+        </FormControl>
+        {helperText && (
+          <p className="text-xs text-muted-foreground mt-1">
+            {helperText}
+          </p>
+        )}
+        <FormMessage />
+      </FormItem>
+    )}
+  />
+));
+
+MemoizedFormField.displayName = 'MemoizedFormField';
+
+const CreateCredentialsModal = memo(({
   open,
   credential,
   projectId,
   onClose,
   onSaved,
-}: CreateCredentialsModalProps) {
+}: CreateCredentialsModalProps) => {
+  // Memoized default values to prevent form recreation
+  const defaultValues = useMemo(() => ({
+    service_name: credential?.service_name || "",
+    url: credential?.url || "",
+    email: credential?.email || "",
+    password: "",
+  }), [credential]);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      service_name: credential?.service_name || "",
-      url: credential?.url || "",
-      email: credential?.email || "",
-      password: "", 
-    },
+    defaultValues,
   });
 
-  // Reset form when credential changes or modal opens/closes
+  // Optimized form reset with memoized values
   useEffect(() => {
     if (open) {
-      form.reset({
-        service_name: credential?.service_name || "",
-        url: credential?.url || "",
-        email: credential?.email || "",
-        password: "",
-      
-      });
+      form.reset(defaultValues);
     }
-  }, [open, credential, form]);
+  }, [open, defaultValues, form]);
 
   const { mutate: createCred, isPending: isCreating } = useCreateCredential();
   const { mutate: updateCred, isPending: isUpdating } = useUpdateCredential();
-  const isSaving = isCreating || isUpdating;
+  
+  // Memoized derived state
+  const isSaving = useMemo(() => isCreating || isUpdating, [isCreating, isUpdating]);
+  const isEditing = useMemo(() => Boolean(credential), [credential]);
+  const modalTitle = useMemo(() => isEditing ? "Edit Credential" : "Add New Credential", [isEditing]);
+  const submitButtonText = useMemo(() => isEditing ? "Update Credential" : "Create Credential", [isEditing]);
+  const loadingText = useMemo(() => isEditing ? "Updating..." : "Creating...", [isEditing]);
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  // Memoized submit handler
+  const onSubmit = useCallback((values: z.infer<typeof formSchema>) => {
     const credentialData = {
       project_id: projectId,
       ...values,
@@ -129,115 +180,72 @@ export default function CreateCredentialsModal({
         },
       });
     }
-  };
+  }, [credential, projectId, createCred, updateCred, onSaved, onClose]);
+
+  // Memoized close handler
+  const handleClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>
-            {credential ? "Edit Credential" : "Add New Credential"}
-          </DialogTitle>
+          <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
+            <MemoizedFormField
               control={form.control}
               name="service_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Service Name </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="e.g., AWS Console"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Service Name"
+              placeholder="e.g., AWS Console"
+              disabled={isSaving}
             />
 
-            <FormField
+            <MemoizedFormField
               control={form.control}
               name="url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>URL</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="https://"
-                      type="url"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="URL"
+              placeholder="https://"
+              type="url"
+              disabled={isSaving}
             />
 
-            <FormField
+            <MemoizedFormField
               control={form.control}
               name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="user@example.com"
-                      type="email"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Email"
+              placeholder="user@example.com"
+              type="email"
+              disabled={isSaving}
             />
 
-            <FormField
+            <MemoizedFormField
               control={form.control}
               name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Password </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="text"
-                      autoComplete="new-password"
-                      {...field}
-                      disabled={isSaving}
-                    />
-                  </FormControl>
-                  {credential ? (
-                    <p className="text-xs text-muted-foreground mt-1">
-                     
-                    </p>
-                  ) : null}
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Password"
+              placeholder="Enter password"
+              type="password"
+              disabled={isSaving}
+              helperText={isEditing ? "Leave empty to keep existing password" : undefined}
             />
 
             <DialogFooter className="pt-4">
               <Button
                 type="button"
                 variant="outline"
-                onClick={onClose}
+                onClick={handleClose}
                 disabled={isSaving}
               >
                 Cancel
               </Button>
               <Button type="submit" disabled={isSaving}>
                 {isSaving ? (
-                  <Loading text={credential ? "Updating..." : "Creating..."} className="px-4" />
-                ) : credential ? (
-                  "Update Credential"
+                  <Loading text={loadingText} className="px-4" />
                 ) : (
-                  "Create Credential"
+                  submitButtonText
                 )}
               </Button>
             </DialogFooter>
@@ -246,4 +254,8 @@ export default function CreateCredentialsModal({
       </DialogContent>
     </Dialog>
   );
-}
+});
+
+CreateCredentialsModal.displayName = 'CreateCredentialsModal';
+
+export default CreateCredentialsModal;

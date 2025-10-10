@@ -104,6 +104,16 @@ export function useCreateCredential() {
   return useMutation<Credential, Error, Omit<Credential, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>>({
     mutationFn: (data) => createCredential(data) as Promise<Credential>,
     onSuccess: (data) => {
+      // Immediate cache update for faster UI response
+      queryClient.setQueryData(
+        ['projects', data.project_id, 'credentials'],
+        (old: Credential[] | undefined) => {
+          if (!old) return [data]
+          return [...old, data]
+        }
+      )
+      
+      // Also invalidate to ensure fresh data
       queryClient.invalidateQueries({ 
         queryKey: ['projects', data.project_id, 'credentials'] 
       })
@@ -119,6 +129,17 @@ export function useUpdateCredential() {
       return updateCredential(id, updates) as Promise<Credential>
     },
     onSuccess: (data) => {
+      // Immediate cache update for faster UI response
+      queryClient.setQueryData(['credentials', data.id], data)
+      queryClient.setQueryData(
+        ['projects', data.project_id, 'credentials'],
+        (old: Credential[] | undefined) => {
+          if (!old) return [data]
+          return old.map(cred => cred.id === data.id ? data : cred)
+        }
+      )
+      
+      // Also invalidate to ensure fresh data
       queryClient.invalidateQueries({ queryKey: ['credentials', data.id] })
       queryClient.invalidateQueries({ 
         queryKey: ['projects', data.project_id, 'credentials'] 
@@ -130,9 +151,46 @@ export function useUpdateCredential() {
 export function useDeleteCredential() {
   const queryClient = useQueryClient()
   
-  return useMutation<void, Error, { id: string; projectId: string }>({
+  return useMutation<
+    void, 
+    Error, 
+    { id: string; projectId: string },
+    { previousCredentials: unknown; projectId: string }
+  >({
     mutationFn: ({ id, projectId }) => deleteCredential(id, projectId) as Promise<void>,
-    onSuccess: (_, { projectId }) => {
+    // Optimistic update - immediately remove from UI
+    onMutate: async ({ id, projectId }) => {
+      // Cancel any outgoing refetches (so they don't overwrite our optimistic update)
+      await queryClient.cancelQueries({ 
+        queryKey: ['projects', projectId, 'credentials'] 
+      })
+
+      // Snapshot the previous value
+      const previousCredentials = queryClient.getQueryData(['projects', projectId, 'credentials'])
+
+      // Optimistically update to remove the credential
+      queryClient.setQueryData(
+        ['projects', projectId, 'credentials'],
+        (old: Credential[] | undefined) => {
+          if (!old) return []
+          return old.filter((credential) => credential.id !== id)
+        }
+      )
+
+      // Return a context object with the snapshotted value
+      return { previousCredentials, projectId }
+    },
+    onError: (err, { projectId }, context) => {
+      // If the mutation fails, use the context returned from onMutate to roll back
+      if (context?.previousCredentials) {
+        queryClient.setQueryData(
+          ['projects', projectId, 'credentials'],
+          context.previousCredentials
+        )
+      }
+    },
+    onSettled: (_, __, { projectId }) => {
+      // Always refetch after error or success to ensure we have the latest data
       queryClient.invalidateQueries({ 
         queryKey: ['projects', projectId, 'credentials'] 
       })

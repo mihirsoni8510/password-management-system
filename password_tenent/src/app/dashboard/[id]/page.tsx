@@ -21,6 +21,7 @@ export default function DashboardItemPage() {
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(true);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -62,8 +63,7 @@ export default function DashboardItemPage() {
           setItem(tenantData.tenant);
           setType("tenant");
           setTenantId(tenantData.tenant.id);
-          // default to full list; may be overridden below for normal users
-          setProjects(tenantData.projects || []);
+          // Don't set projects yet - wait for role determination
 
           // Determine current user's role for this tenant
           try {
@@ -93,11 +93,17 @@ export default function DashboardItemPage() {
 
               setUserRole(role);
 
-              // If plain user, projects will be loaded via the TanStack Query hook
-              // No need to set projects here for regular users
+              // For admin/super_admin, set projects immediately
+              // For regular users, projects will be loaded via the TanStack Query hook
+              if (role === 'admin' || role === 'super_admin') {
+                setProjects(tenantData.projects || []);
+              }
+              
+              setRoleLoading(false);
             }
           } catch {
             setUserRole(null);
+            setRoleLoading(false);
           }
           return;
         }
@@ -131,6 +137,7 @@ export default function DashboardItemPage() {
   useEffect(() => {
     if (userRole === 'user' && userProjects && !userProjectsLoading) {
       setProjects(userProjects);
+      setRoleLoading(false);
     }
   }, [userProjects, userProjectsLoading, userRole]);
 
@@ -138,7 +145,7 @@ export default function DashboardItemPage() {
     setProjects((prev) => [...prev, projectData]);
   };
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading || roleLoading) return <p className="p-6">Loading...</p>;
   if (!item) return <p className="p-6">Not found</p>;
 
   return (
@@ -173,8 +180,13 @@ export default function DashboardItemPage() {
           </div>
 
           <div className="space-y-3">
-            {projects.length === 0 ? (
-              <p className="text-gray-500">No projects found.</p>
+            {/* Show loading state while determining user permissions */}
+            {roleLoading ? (
+              <p className="text-gray-500">Loading projects...</p>
+            ) : projects.length === 0 ? (
+              <p className="text-gray-500">
+                {userRole === 'user' ? 'No projects assigned to you.' : 'No projects found.'}
+              </p>
             ) : (
               projects.map((p: Project) => (
                 <div key={p.id} className="space-y-2">

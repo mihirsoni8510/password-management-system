@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { activateMembershipAfterPassword, updatePasswordWithToken } from "@/actions/auth";
 
+// Types
 interface TokenResponse {
   access_token: string | null;
   refresh_token: string | null;
@@ -10,32 +14,50 @@ interface TokenResponse {
   expires_in: string | null;
   token_type: string | null;
 }
-import { supabase } from "@/lib/supabase";
-import { Button } from "@/components/ui/button";
-import { activateMembershipAfterPassword, signInWithPassword, updatePasswordWithToken } from "@/actions/auth";
 
+interface AuthState {
+  loading: boolean;
+  tokenValid: boolean;
+  errorMessage: string | null;
+  tokens: TokenResponse | null;
+}
+
+// Constants
+const ERROR_MESSAGES = {
+  NO_TOKEN: 'No access token found. Please use a valid invite link.',
+  INVALID_LINK: 'This invite link is invalid or has expired. Please request a new one.',
+  SESSION_EXPIRED: 'Your session has expired. Please request a new invite link.',
+  VERIFICATION_FAILED: 'Failed to verify your session. Please try again.',
+  PASSWORD_REQUIRED: 'Please enter a password',
+  TOKEN_MISSING: 'Invalid invite link: access token missing. Please request a new invite link.',
+  REFRESH_TOKEN_REQUIRED: 'Password reset flow requires refresh token',
+  AUTH_FAILED: 'Failed to authenticate with the provided token.',
+  NO_USER_DATA: 'No user data returned from server password update',
+  PASSWORD_UPDATE_FAILED: 'Failed to set password. Please try again.',
+  NO_USER_AFTER_UPDATE: 'No user data returned after password update'
+} as const;
+
+const DEFAULT_TOKEN_RESPONSE: TokenResponse = {
+  access_token: null,
+  refresh_token: null,
+  type: null,
+  expires_in: null,
+  token_type: null
+};
+
+// Utility functions
 function getTokensFromHash(): TokenResponse {
   if (typeof window === "undefined") {
-    return {
-      access_token: null,
-      refresh_token: null,
-      type: null,
-      expires_in: null,
-      token_type: null
-    };
+    return DEFAULT_TOKEN_RESPONSE;
   }
   
   try {
-    
-    // Get URL and search parameters
     const url = new URL(window.location.href);
     const searchParams = new URLSearchParams(url.search);
-    
-    // Get hash parameters if they exist
     const hash = window.location.hash.substring(1);
     const hashParams = new URLSearchParams(hash);
   
-    // For invite flow, we expect token and type in the search params
+    // Handle invite flow
     if (searchParams.has('token') && searchParams.get('type') === 'invite') {
       return {
         access_token: searchParams.get('token'),
@@ -46,267 +68,210 @@ function getTokensFromHash(): TokenResponse {
       };
     }
     
-    // For recovery flow (handles both hash and search params)
-    // Supabase invite/reset links put tokens in the hash: #access_token=...&refresh_token=...
-    // We read from hash first, then fall back to search params.
-    const accessToken = 
-      hashParams.get('access_token') ||
-      searchParams.get('access_token') || 
-      searchParams.get('token') || 
-      null;
-      
-    const refreshToken = 
-      hashParams.get('refresh_token') ||
-      searchParams.get('refresh_token') || 
-      null;
-      
-    const type = 
-      searchParams.get('type') || 
-      hashParams.get('type') || 
-      null;
-      
-    const expiresIn = 
-      searchParams.get('expires_in') || 
-      hashParams.get('expires_in') || 
-      null;
-      
-    const tokenType = 
-      searchParams.get('token_type') || 
-      hashParams.get('token_type') || 
-      'bearer';
-      
+    // Handle recovery flow - prioritize hash params over search params
     return {
-      access_token: accessToken,
-      refresh_token: refreshToken,
-      type: type,
-      expires_in: expiresIn,
-      token_type: tokenType
+      access_token: hashParams.get('access_token') || searchParams.get('access_token') || searchParams.get('token'),
+      refresh_token: hashParams.get('refresh_token') || searchParams.get('refresh_token'),
+      type: searchParams.get('type') || hashParams.get('type'),
+      expires_in: searchParams.get('expires_in') || hashParams.get('expires_in'),
+      token_type: searchParams.get('token_type') || hashParams.get('token_type') || 'bearer'
     };
-    
   } catch (error) {
-    return {
-      access_token: null,
-      refresh_token: null,
-      type: null,
-      expires_in: null,
-      token_type: null
-    };
+    return DEFAULT_TOKEN_RESPONSE;
   }
+}
+
+function getErrorMessage(error: unknown, defaultMessage: string): string {
+  if (!(error instanceof Error)) return defaultMessage;
+  
+  const message = error.message;
+  if (message.includes('Invalid login credentials') || 
+      message.includes('invalid_grant') ||
+      message.includes('invalid token')) {
+    return ERROR_MESSAGES.INVALID_LINK;
+  }
+  
+  return `Failed to verify your invite: ${message}`;
+}
+
+// Custom hook for token management
+function useTokens() {
+  const [tokens, setTokens] = useState<TokenResponse | null>(null);
+  
+  const getTokens = useCallback(() => {
+    const urlTokens = getTokensFromHash();
+    return tokens || urlTokens;
+  }, [tokens]);
+  
+  const isInviteFlow = useMemo(() => {
+    const currentTokens = getTokens();
+    return currentTokens.type === 'invite';
+  }, [getTokens]);
+  
+  return { tokens, setTokens, getTokens, isInviteFlow };
 }
 
 export default function SetPasswordPage() {
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [tokenValid, setTokenValid] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [tokens, setTokens] = useState<TokenResponse | null>(null);
+  const [authState, setAuthState] = useState<AuthState>({
+    loading: true,
+    tokenValid: false,
+    errorMessage: null,
+    tokens: null
+  });
+  const { tokens, setTokens, getTokens, isInviteFlow } = useTokens();
   const router = useRouter();
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function authenticate() {
-      try {
-       
-        setLoading(true);
-        
-        // Store the current URL before any modifications
-        const originalUrl = new URL(window.location.href);
-        
-        // Get tokens from URL
-        const urlTokens = getTokensFromHash();
-        
-        if (!urlTokens.access_token) {
-          if (isMounted) {
-            setTokenValid(false);
-            setLoading(false);
-            setErrorMessage('No access token found. Please use a valid invite link.');
-          }
-          return;
-        }
-        
-        // Store tokens in state for later use
-        setTokens(urlTokens);
-
-        // Clear any existing session first
-        await supabase.auth.signOut();
-        
-        // For password reset flow, we don't need to set a session
-        // Just verify the token is valid and show the password form
-        
-        try {
-          // Use the token directly from URL parameters
-          const { data: { user }, error } = await supabase.auth.getUser(urlTokens.access_token);
-          
-          
-          if (isMounted) {
-            if (error) {
-              setTokenValid(false);
-              setErrorMessage(
-                error.message.includes('Invalid login credentials') || 
-                error.message.includes('invalid_grant') ||
-                error.message.includes('invalid token') ?
-                'This invite link is invalid or has expired. Please request a new one.' :
-                `Failed to verify your invite: ${error instanceof Error ? error.message : 'Unknown error'}`
-              );
-            } else if (user) {
-              setTokenValid(true);
-              setErrorMessage(null);
-              // Keep URL intact (tokens are also saved in state) so form can proceed
-              window.history.replaceState({}, document.title, originalUrl.toString());
-            } else {
-              throw new Error('No user data in token');
-            }
-          }
-        } catch (authError) {
-          if (isMounted) {
-            setTokenValid(false);
-            setErrorMessage('Failed to verify your session. Please try again.');
-          }
-        }
-      } catch (error: unknown) {
-        if (isMounted) {
-          setTokenValid(false);
-          setErrorMessage(
-            (error instanceof Error && error.message.includes('Invalid login credentials')) || 
-            (error instanceof Error && error.message.includes('invalid_grant')) ||
-            (error instanceof Error && error.message.includes('invalid token')) ?
-            'This invite link is invalid or has expired. Please request a new one.' :
-            `Failed to verify your invite: ${error instanceof Error ? error.message : 'Unknown error occurred'}`
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    authenticate();
-
-    return () => {
-      isMounted = false;
-    };
+  
+  const updateAuthState = useCallback((updates: Partial<AuthState>) => {
+    setAuthState(prev => ({ ...prev, ...updates }));
   }, []);
 
-  async function handleSetPassword() {
-    
+  const authenticate = useCallback(async () => {
+    try {
+      updateAuthState({ loading: true });
+      
+      const originalUrl = new URL(window.location.href);
+      const urlTokens = getTokensFromHash();
+      
+      if (!urlTokens.access_token) {
+        updateAuthState({
+          tokenValid: false,
+          loading: false,
+          errorMessage: ERROR_MESSAGES.NO_TOKEN
+        });
+        return;
+      }
+      
+      setTokens(urlTokens);
+      await supabase.auth.signOut();
+      
+      try {
+        const { data: { user }, error } = await supabase.auth.getUser(urlTokens.access_token);
+        
+        if (error) {
+          updateAuthState({
+            tokenValid: false,
+            errorMessage: getErrorMessage(error, ERROR_MESSAGES.VERIFICATION_FAILED)
+          });
+        } else if (user) {
+          updateAuthState({
+            tokenValid: true,
+            errorMessage: null
+          });
+          window.history.replaceState({}, document.title, originalUrl.toString());
+        } else {
+          throw new Error('No user data in token');
+        }
+      } catch (authError) {
+        updateAuthState({
+          tokenValid: false,
+          errorMessage: ERROR_MESSAGES.VERIFICATION_FAILED
+        });
+      }
+    } catch (error: unknown) {
+      updateAuthState({
+        tokenValid: false,
+        errorMessage: getErrorMessage(error, 'Unknown error occurred')
+      });
+    } finally {
+      updateAuthState({ loading: false });
+    }
+  }, [updateAuthState, setTokens]);
+
+  const handleSetPassword = useCallback(async () => {
     if (!password) {
-      setErrorMessage('Please enter a password');
+      updateAuthState({ errorMessage: ERROR_MESSAGES.PASSWORD_REQUIRED });
       return;
     }
     
     try {
-      // Get the token directly from URL as a fallback
-      const urlTokens = getTokensFromHash();
+      updateAuthState({ loading: true, errorMessage: null });
       
-      const tokenToUse = tokens?.access_token || urlTokens.access_token;
-      const refreshToUse = tokens?.refresh_token || urlTokens.refresh_token;
+      const currentTokens = getTokens();
+      const tokenToUse = currentTokens.access_token;
+      const refreshToUse = currentTokens.refresh_token;
       
       if (!tokenToUse) {
-        const errorMsg = 'Invalid invite link: access token missing. Please request a new invite link.';
-        setErrorMessage(errorMsg);
+        updateAuthState({ errorMessage: ERROR_MESSAGES.TOKEN_MISSING });
         return;
       }
       
-      // Check if this is an invite flow (which typically doesn't have refresh token)
-      const isInviteFlow = tokens?.type === 'invite' || urlTokens.type === 'invite';
-      
-      setErrorMessage(null);
-      
-      // First, verify the token is still valid
+      // Verify token is still valid
       const { data: { user: verifiedUser }, error: verifyError } = 
         await supabase.auth.getUser(tokenToUse);
 
-      
       if (verifyError || !verifiedUser) {
-        const errorMsg = verifyError?.message || 'Your session has expired. Please request a new invite link.';
+        const errorMsg = verifyError?.message || ERROR_MESSAGES.SESSION_EXPIRED;
         throw new Error(errorMsg);
       }
       
-      // For invite flows, we don't need to set session since we only have access token
-      // For password reset flows, we need both tokens to set session
-      if (isInviteFlow) {
-        // We already verified the token above, so we can proceed directly to password update
-      } else {
-        
+      // Handle session setup for password reset flows
+      if (!isInviteFlow) {
         if (!refreshToUse) {
-          throw new Error('Password reset flow requires refresh token');
+          throw new Error(ERROR_MESSAGES.REFRESH_TOKEN_REQUIRED);
         }
         
-        // IMPORTANT: setSession requires both access_token and refresh_token
         const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
           access_token: tokenToUse,
           refresh_token: refreshToUse
         });
          
-        
         if (sessionError || !sessionData?.session) {
-          const errorMsg = sessionError?.message || 'Failed to authenticate with the provided token.';
+          const errorMsg = sessionError?.message || ERROR_MESSAGES.AUTH_FAILED;
           throw new Error(errorMsg);
         }
       }
       
+      // Update password based on flow type
       let updatedEmail: string | undefined;
       
-      try {
-        if (isInviteFlow) {
-          // For invite flows, use server action since we don't have a proper session
-          const serverResult = await updatePasswordWithToken(tokenToUse, password);
-          
-          if (serverResult.error) {
-            throw new Error(serverResult.error);
-          }
-          
-          if (!serverResult.user) {
-            throw new Error('No user data returned from server password update');
-          }
-          
-          updatedEmail = serverResult.user.email ?? undefined;
-        } else {
-          // For password reset flows, use client method since we have a session
-          const updateResult = await supabase.auth.updateUser({ 
-            password: password 
-          });
-          
-          
-          const { data, error } = updateResult;
-          
-          if (error) {
-            throw error;
-          }
-          
-          if (!data?.user) {
-            const errorMsg = 'No user data returned after password update';
-            throw new Error(errorMsg);
-          }
-          updatedEmail = data.user.email ?? undefined;
+      if (isInviteFlow) {
+        const serverResult = await updatePasswordWithToken(tokenToUse, password);
+        
+        if (serverResult.error) {
+          throw new Error(serverResult.error);
         }
         
-        // 6.1 Link membership and set status active using service role
-        const activateRes = await activateMembershipAfterPassword(tokenToUse);
-        if (activateRes?.error) {
-          throw new Error(activateRes.error);
+        if (!serverResult.user) {
+          throw new Error(ERROR_MESSAGES.NO_USER_DATA);
         }
-      } catch (error) {
-        const updateError = error as Error;
-        throw updateError;
+        
+        updatedEmail = serverResult.user.email ?? undefined;
+      } else {
+        const { data, error } = await supabase.auth.updateUser({ password });
+        
+        if (error) {
+          throw error;
+        }
+        
+        if (!data?.user) {
+          throw new Error(ERROR_MESSAGES.NO_USER_AFTER_UPDATE);
+        }
+        updatedEmail = data.user.email ?? undefined;
+      }
+      
+      // Activate membership
+      const activateRes = await activateMembershipAfterPassword(tokenToUse);
+      if (activateRes?.error) {
+        throw new Error(activateRes.error);
       }
 
-     
       router.push('/login');
       
     } catch (error: unknown) {
-      
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to set password. Please try again.');
+      updateAuthState({
+        errorMessage: error instanceof Error ? error.message : ERROR_MESSAGES.PASSWORD_UPDATE_FAILED
+      });
     } finally {
-      setLoading(false);
+      updateAuthState({ loading: false });
     }
-  }
+  }, [password, getTokens, isInviteFlow, updateAuthState, router]);
 
- 
+  useEffect(() => {
+    authenticate();
+  }, [authenticate]);
 
-  if (loading) {
+  if (authState.loading) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
@@ -316,7 +281,7 @@ export default function SetPasswordPage() {
     );
   }
 
-  if (!tokenValid) {
+  if (!authState.tokenValid) {
     return (
       <div className="flex items-center justify-center h-screen px-4">
         <div className="bg-white shadow-md rounded-lg p-8 max-w-md w-full text-center">
@@ -329,7 +294,7 @@ export default function SetPasswordPage() {
             Unable to verify your invite
           </h2>
           <p className="mb-6 text-gray-600">
-            {errorMessage || 'The invite link is invalid or has expired.'}
+            {authState.errorMessage || 'The invite link is invalid or has expired.'}
           </p>
           <div className="space-y-3">
             <Button 
@@ -360,9 +325,9 @@ export default function SetPasswordPage() {
         </div>
         
         <div className="space-y-4">
-          {errorMessage && (
+          {authState.errorMessage && (
             <div className="p-3 text-sm text-red-700 bg-red-100 rounded-md">
-              {errorMessage}
+              {authState.errorMessage}
             </div>
           )}
           
@@ -377,16 +342,16 @@ export default function SetPasswordPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-2 mt-1 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter a strong password"
-              disabled={loading}
+              disabled={authState.loading}
             />
           </div>
 
           <Button
             onClick={handleSetPassword}
             className="w-full py-2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-            disabled={loading}
+            disabled={authState.loading}
           >
-            {loading ? 'Setting up...' : 'Set Password'}
+            {authState.loading ? 'Setting up...' : 'Set Password'}
           </Button>
         </div>
       </div>

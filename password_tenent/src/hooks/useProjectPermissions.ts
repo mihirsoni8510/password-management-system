@@ -176,7 +176,14 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          // Invalidate and refetch the user's projects
+          console.log('Project permission change detected:', payload);
+          
+          // Immediately refetch the user's projects for instant updates
+          queryClient.refetchQueries({
+            queryKey: ["tenants", tenantId, "projects", "for-user", userId],
+          });
+          
+          // Also invalidate to ensure cache consistency
           queryClient.invalidateQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],
           });
@@ -197,5 +204,8 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
     queryKey: ["tenants", tenantId, "projects", "for-user", userId],
     queryFn: () => getProjectsForUserInTenant(tenantId, userId),
     enabled: !!tenantId && !!userId,
+    refetchInterval: 500, // Poll every 500ms for faster updates
+    refetchIntervalInBackground: true,
+    staleTime: 0, // Always consider data stale for immediate updates
   });
 }
