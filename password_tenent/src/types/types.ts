@@ -17,10 +17,12 @@ export interface Credential {
   id: string;
   project_id: string;
   service_name: string;
-  url?: string;
-  email?: string;
-  password?: string;
-  created_at: string;
+  metadata?: Record<string, unknown> | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  url?: string | null;
+  password?: string | null;
+  email?: string | null;
 }
 
 export type TenantMember = {
@@ -34,8 +36,8 @@ export type CredentialPermission = {
   id: string;
   credential_id: string;
   user_id: string;
-  permission: string;
-  granted_by: string;
+  permission: 'view' | 'edit' | 'delete';
+  granted_at?: string | null;
 };
 
 export interface Permission {
@@ -57,19 +59,18 @@ export type TenantMemberWithUser = {
   } | null;
 };
 
-
-export type User = { id: string; name: string };
+export type User = { id: string; name: string; email: string };
 export type GrantResult = Permission | { success: boolean; message?: string };
 
-export  type InvitePayload = {
-    email: string;
-    role: string;
-    permission: string;
-    invitedByRole: string;
-    tenantId?: string;
-  };
+export type InvitePayload = {
+  email: string;
+  role: string;
+  permission: string;
+  invitedById: string;
+  tenantId?: string;
+};
 
-export   interface CreateProjectModalProps {
+export interface CreateProjectModalProps {
   open: boolean;
   project: Project | null;
   tenantId: string | null;
@@ -89,7 +90,7 @@ export type GrantPermissionModalProps = {
   credential: Credential;
   users: User[];
   onGrant: (result: GrantResult) => void;
-  onCancel?: () => void; 
+  onCancel?: () => void;
 };
 
 export type InviteUserModalProps = {
@@ -104,4 +105,48 @@ export interface CreateCredentialsModalProps {
   projectId: string;
   onClose: () => void;
   onSaved: (credential: Credential) => void;
+}
+
+export interface PermissionRecord {
+  id: string;
+  user_id: string;
+  credential_id: string;
+  can_view: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+  created_at: string;
+  updated_at: string;
+  profiles?: {
+    id: string;
+    email: string;
+    full_name: string;
+  };
+};
+
+export type ProjectPermissionRecord = {
+  project_id: string;
+  user_id: string;
+  role: 'view' | 'manage';
+  granted_at: string;
+};
+
+export interface ProjectGrantPermissionModalProps {
+  projectId: string;
+  users: User[];
+  onClose?: () => void;
+  inline?: boolean; 
+  className?: string;
+  open?: boolean;
+  fixedRole?: Role; 
+}
+
+export type Role = "view" | "manage";
+
+export interface TenantUser {
+  user_id: string;
+  role: string;
+  email: string;
+  status?: string;
+  permission?: string;
+  projects?: string; // comma-separated project names
 }

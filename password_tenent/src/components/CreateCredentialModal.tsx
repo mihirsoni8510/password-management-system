@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useCallback, useMemo, memo } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -10,147 +12,250 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { CreateCredentialsModalProps, Credential } from "@/types/types";
+import { useCreateCredential, useUpdateCredential } from "@/hooks/useCredentials";
+import { useForm, Control } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Loading } from "@/components/ui/loading";
 
-export default function CreateCredentialsModal({
+// Memoized form schema to prevent recreation on every render
+const formSchema = z.object({
+  service_name: z.string().min(1, "Service name is required"),
+  url: z.string().url("Please enter a valid URL").or(z.literal("")),
+  email: z.string().email("Please enter a valid email").or(z.literal("")),
+  // Allow empty string during edit; we'll enforce non-empty on create in onSubmit
+  password: z.string().min(1, "Password is required").or(z.literal("")),
+});
+
+// Memoized form field component for better performance
+const MemoizedFormField = memo(({ 
+  control, 
+  name, 
+  label, 
+  placeholder, 
+  type = "text", 
+  disabled,
+  helperText 
+}: {
+  control: Control<z.infer<typeof formSchema>>;
+  name: keyof z.infer<typeof formSchema>;
+  label: string;
+  placeholder: string;
+  type?: string;
+  disabled: boolean;
+  helperText?: string;
+}) => (
+  <FormField
+    control={control}
+    name={name}
+    render={({ field }) => (
+      <FormItem>
+        <FormLabel>{label}</FormLabel>
+        <FormControl>
+          <Input
+            placeholder={placeholder}
+            type={type}
+            {...field}
+            disabled={disabled}
+            autoComplete={type === "password" ? "new-password" : undefined}
+          />
+        </FormControl>
+        {helperText && (
+          <p className="text-xs text-muted-foreground mt-1">
+            {helperText}
+          </p>
+        )}
+        <FormMessage />
+      </FormItem>
+    )}
+  />
+));
+
+MemoizedFormField.displayName = 'MemoizedFormField';
+
+const CreateCredentialsModal = memo(({
   open,
   credential,
   projectId,
   onClose,
   onSaved,
-}: CreateCredentialsModalProps) {
-  const [serviceName, setServiceName] = useState("");
-  const [url, setUrl] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+}: CreateCredentialsModalProps) => {
+  // Memoized default values to prevent form recreation
+  const defaultValues = useMemo(() => ({
+    service_name: credential?.service_name || "",
+    url: credential?.url || "",
+    email: credential?.email || "",
+    password: "",
+  }), [credential]);
 
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues,
+  });
+
+  // Optimized form reset with memoized values
   useEffect(() => {
+    if (open) {
+      form.reset(defaultValues);
+    }
+  }, [open, defaultValues, form]);
+
+  const { mutate: createCred, isPending: isCreating } = useCreateCredential();
+  const { mutate: updateCred, isPending: isUpdating } = useUpdateCredential();
+  
+  // Memoized derived state
+  const isSaving = useMemo(() => isCreating || isUpdating, [isCreating, isUpdating]);
+  const isEditing = useMemo(() => Boolean(credential), [credential]);
+  const modalTitle = useMemo(() => isEditing ? "Edit Credential" : "Add New Credential", [isEditing]);
+  const submitButtonText = useMemo(() => isEditing ? "Update Credential" : "Create Credential", [isEditing]);
+  const loadingText = useMemo(() => isEditing ? "Updating..." : "Creating...", [isEditing]);
+
+  // Memoized submit handler
+  const onSubmit = useCallback((values: z.infer<typeof formSchema>) => {
+    const credentialData = {
+      project_id: projectId,
+      ...values,
+      // Convert empty strings to null for database
+      url: values.url || null,
+      email: values.email || null,
+    };
+
     if (credential) {
-      setServiceName(credential.service_name);
-      setUrl(credential.url || "");
-      setEmail(credential.email || "");
-      setPassword(credential.password || "");
-    } else {
-      setServiceName("");
-      setUrl("");
-      setEmail("");
-      setPassword("");
-    }
-    setError(null);
-  }, [credential, open]);
-
-  async function handleSave() {
-    if (!serviceName.trim()) {
-      setError("Service name is required");
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const method = credential?.id ? "PATCH" : "POST";
-      const body = credential?.id
-        ? JSON.stringify({
-            id: credential.id,
-            service_name: serviceName,
-            url,
-            email,
-            password,
-          })
-        : JSON.stringify({
-            project_id: projectId,
-            service_name: serviceName,
-            url,
-            email,
-            password,
-          });
-
-      const res = await fetch(`/api/projects/${projectId}/credentials`, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body,
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to save credential");
+      // Update existing credential
+      const updatePayload: Partial<Credential> & { id: string } & { project_id: string } = {
+        id: credential.id,
+        project_id: credentialData.project_id,
+        service_name: credentialData.service_name,
+        url: credentialData.url as string | null,
+        email: credentialData.email as string | null,
+        password: credentialData.password as string | undefined,
+      } as Partial<Credential> & { id: string } & { project_id: string };
+      // If password is empty string on edit, do not send it to keep existing password
+      if (!values.password) {
+        delete updatePayload.password;
       }
-
-      const saved: Credential = await res.json();
-      onSaved(saved);
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Unexpected error");
-    } finally {
-      setSaving(false);
+      updateCred(
+        updatePayload,
+        {
+          onSuccess: (updatedCredential) => {
+            onSaved(updatedCredential);
+            toast.success("Credential updated successfully");
+            onClose();
+          },
+          onError: (error) => {
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : "Failed to update credential"
+            );
+          },
+        }
+      );
+    } else {
+      // Create new credential
+      if (!values.password) {
+        toast.error("Password is required");
+        return;
+      }
+      createCred(credentialData, {
+        onSuccess: (newCredential) => {
+          onSaved(newCredential);
+          toast.success("Credential created successfully");
+          onClose();
+        },
+        onError: (error) => {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Failed to create credential"
+          );
+        },
+      });
     }
-  }
+  }, [credential, projectId, createCred, updateCred, onSaved, onClose]);
+
+  // Memoized close handler
+  const handleClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>
-            {credential ? "Edit Credential" : "Add Credential"}
-          </DialogTitle>
+          <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3 mt-2">
-          <div>
-            <label className="block font-medium mb-1">Service Name</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={serviceName}
-              onChange={(e) => setServiceName(e.target.value)}
-              disabled={saving}
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <MemoizedFormField
+              control={form.control}
+              name="service_name"
+              label="Service Name"
+              placeholder="e.g., AWS Console"
+              disabled={isSaving}
             />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">URL</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={saving}
-            />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Email</label>
-            <input
-              type="text"
-              className="w-full rounded border px-3 py-2"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={saving}
-            />
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Password</label>
-            <input
-              type="password"
-              className="w-full rounded border px-3 py-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={saving}
-            />
-          </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-        </div>
+            <MemoizedFormField
+              control={form.control}
+              name="url"
+              label="URL"
+              placeholder="https://"
+              type="url"
+              disabled={isSaving}
+            />
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save"}
-          </Button>
-        </DialogFooter>
+            <MemoizedFormField
+              control={form.control}
+              name="email"
+              label="Email"
+              placeholder="user@example.com"
+              type="email"
+              disabled={isSaving}
+            />
+
+            <MemoizedFormField
+              control={form.control}
+              name="password"
+              label="Password"
+              placeholder="Enter password"
+              type="text"
+              disabled={isSaving}
+              helperText={isEditing ? "Leave empty to keep existing password" : undefined}
+            />
+
+            <DialogFooter className="pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClose}
+                disabled={isSaving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? (
+                  <Loading text={loadingText} className="px-4" />
+                ) : (
+                  submitButtonText
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
-}
+});
+
+CreateCredentialsModal.displayName = 'CreateCredentialsModal';
+
+export default CreateCredentialsModal;

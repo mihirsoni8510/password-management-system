@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GrantPermissionModalProps } from "@/types/types";
-import { supabase } from "@/lib/supabase";
+import { GrantPermissionModalProps, User } from "@/types/types";
+import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
+import { Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-type PermissionRecord = {
-  id: string;
-  user_id: string;
-  permission: string;
-  granted_at: string;
-};
+type PermissionLevel = "view" | "edit" | "delete";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -20,230 +18,221 @@ export default function GrantPermissionModal({
   onCancel,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const [loading, setLoading] = useState(false);
-  const [permissions, setPermissions] = useState<PermissionRecord[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editPermission, setEditPermission] = useState<string>("");
+  const queryClient = useQueryClient();
+  // Editing removed: no edit state
 
-  // 🔹 Load existing permissions on mount
-  useEffect(() => {
-    const fetchPermissions = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
+  const {
+    permissions = [],
+    isLoading,
+    createPermission,
+    // updatePermission, // editing removed
+    deletePermission,
+    isCreating,
+    // isUpdating, // editing removed
+    isDeleting,
+  } = usePermissions(credentialId, credential.project_id);
 
-      const res = await fetch(
-        `/api/projects/${credential.project_id}/credentials/${credentialId}/permission`,
-        { headers: { "x-user-id": user.id } }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setPermissions(data);
-      }
-    };
-    fetchPermissions();
-  }, [credentialId, credential.project_id]);
+
+  // Filter out users who already have permissions
+  const availableUsers = users.filter(
+    (user) => !permissions.some((p) => p.user_id === user.id)
+  ) as User[];
+
+  // Get permission text
+  const getPermissionText = (perm: PermissionWithUser): string => {
+    if (perm.can_delete) return "Can delete";
+    if (perm.can_edit) return "Can edit";
+    if (perm.can_view) return "Can view";
+    return "No access";
+  };
+
+  // Resolve display email for a permission (prefer profiles.email, else from users list, else user_id)
+  const getPermissionEmail = (perm: PermissionWithUser): string => {
+    if (perm.profiles?.email) return perm.profiles.email;
+    const m = users.find(u => u.id === perm.user_id);
+    return m?.email || perm.user_id;
+  };
+
+  const formatDate = (value?: string | null) => {
+    if (!value) return "";
+    const d = new Date(value);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+  };
+
+  // Editing removed: no level selection UI
 
   // 🔹 Grant new permission
   const handleGrant = async () => {
-    if (!selectedUserId) return alert("Please select a user");
-    setLoading(true);
+    if (!selectedUserId) {
+      toast.error("Please select a user");
+      return;
+    }
+
+    const selectedUser = users.find(u => u.id === selectedUserId);
+    if (!selectedUser) return;
+
+    // Create optimistic permission for immediate UI update
+    const optimisticPermission: PermissionWithUser = {
+      id: `temp-${Date.now()}`, // Temporary ID
+      user_id: selectedUserId,
+      credential_id: credentialId,
+      can_view: true,
+      can_edit: false,
+      can_delete: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      profiles: {
+        id: selectedUserId,
+        email: selectedUser.email,
+        full_name: selectedUser.name || selectedUser.email
+      }
+    };
+
+    // Optimistically update the UI immediately
+    queryClient.setQueryData(
+      ["permissions", credentialId],
+      (oldData: PermissionWithUser[] = []) => [...oldData, optimisticPermission]
+    );
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        alert("Not authenticated");
-        setLoading(false);
-        return;
-      }
-
-      const res = await fetch(
-        `/api/projects/${credential.project_id}/credentials/${credentialId}/permission`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-user-id": user.id,
-          },
-          body: JSON.stringify({ user_id: selectedUserId, permission: "view" }),
-        }
+      const result = await createPermission({
+        user_id: selectedUserId,
+        credential_id: credentialId,
+        can_view: true,
+        can_edit: false,
+        can_delete: false
+      });
+      
+      // Replace optimistic data with real data
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => 
+          oldData.map(p => p.id === optimisticPermission.id ? {
+            ...result,
+            profiles: optimisticPermission.profiles
+          } : p)
       );
-
-      const data = await res.json();
-      if (res.ok) {
-        setPermissions((prev) => [data, ...prev]); 
-        onGrant(data);
-      } else {
-        onGrant({ success: false, message: data.error || "Failed to grant" });
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to grant";
+      
+      onGrant({ success: true, message: "Permission granted successfully" });
+      setSelectedUserId("");
+    } catch (error) {
+      // Remove optimistic data on error
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => 
+          oldData.filter(p => p.id !== optimisticPermission.id)
+      );
+      
+      const message = error instanceof Error ? error.message : "Failed to grant permission";
       onGrant({ success: false, message });
-    } finally {
-      setLoading(false);
     }
   };
+
+  // Editing removed
 
   // 🔹 Delete permission
   const handleDelete = async (id: string) => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    // Store the permission being deleted for rollback if needed
+    const permissionToDelete = permissions.find(p => p.id === id);
+    if (!permissionToDelete) return;
 
-    const res = await fetch(
-      `/api/projects/${credential.project_id}/credentials/${credentialId}/permission/${id}`,
-      {
-        method: "DELETE",
-        headers: { "x-user-id": user.id },
-      }
+    // Optimistically remove from UI immediately
+    queryClient.setQueryData(
+      ["permissions", credentialId],
+      (oldData: PermissionWithUser[] = []) => oldData.filter(p => p.id !== id)
     );
 
-    if (res.ok) {
-      setPermissions((prev) => prev.filter((p) => p.id !== id));
-    }
-  };
-
-  // 🔹 Save edited permission
-  const handleEditSave = async (id: string) => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const res = await fetch(
-      `/api/projects/${credential.project_id}/credentials/${credentialId}/permission/${id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-user-id": user.id },
-        body: JSON.stringify({ permission: editPermission }),
-      }
-    );
-
-    if (res.ok) {
-      setPermissions((prev) =>
-        prev.map((p) =>
-          p.id === id ? { ...p, permission: editPermission } : p
-        )
+    try {
+      await deletePermission(id);
+      // Success - the optimistic update was correct
+    } catch (error) {
+      // Rollback optimistic update on error
+      queryClient.setQueryData(
+        ["permissions", credentialId],
+        (oldData: PermissionWithUser[] = []) => [...oldData, permissionToDelete]
       );
-      setEditing(null);
+      
+      console.error("Failed to delete permission:", error);
     }
   };
+
+  // 🔹 Handle user selection change
+  const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSelectedUserId(e.target.value);
+  };
+
+  // If permissions are loading or we cannot yet resolve user emails (profiles absent and users list empty), show loader
+  const needsEmailResolution = permissions.some((p) => !p.profiles?.email);
+  const showInitialLoader = isLoading || (needsEmailResolution && users.length === 0);
+
+  if (showInitialLoader) {
+    return (
+      <div className="p-4 flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-2 border-t pt-4">
-      <h3 className="mb-2 font-semibold">Grant Permission</h3>
-      <div className="flex gap-2">
+    <div className="p-4">
+      <h3 className="text-lg font-medium mb-4">Grant Permission</h3>
+      
+      <div className="flex gap-2 mb-6">
         <select
-          className="border rounded px-2 py-1 flex-1"
+          className="flex-1 p-2 border rounded"
           value={selectedUserId}
-          onChange={(e) => setSelectedUserId(e.target.value)}
+          onChange={handleUserChange}
+          disabled={isCreating || availableUsers.length === 0}
         >
-          <option value="">Select user</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
+          <option value="">Select a user</option>
+          {availableUsers.map((user) => (
+            <option key={user.id} value={user.id}>
+              {user.email}
             </option>
           ))}
-          
         </select>
-
-        <Button
-          variant="outline"
-          onClick={onCancel ? onCancel : () => setSelectedUserId("")}
-          disabled={loading}
+        <Button 
+          onClick={handleGrant} 
+          disabled={!selectedUserId || isCreating}
         >
-          Cancel
-        </Button>
-
-        <Button onClick={handleGrant} disabled={loading}>
-          {loading ? "Granting..." : "Grant"}
+          Grant Access
         </Button>
       </div>
 
-      {/* 🔹 Permissions table */}
-      <div className="mt-4">
-        <h4 className="font-medium mb-2">Existing Permissions</h4>
-        <table className="w-full border text-sm">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border px-2 py-1 text-left">User</th>
-              <th className="border px-2 py-1">Permission</th>
-              <th className="border px-2 py-1">Granted At</th>
-              <th className="border px-2 py-1">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {permissions.map((p) => {
-              const user = users.find((u) => u.id === p.user_id);
-              return (
-                <tr key={p.id}>
-                  <td className="border px-2 py-1">{user?.name || p.user_id}</td>
-                  <td className="border px-2 py-1">
-                    {editing === p.id ? (
-                      <select
-                        value={editPermission}
-                        onChange={(e) => setEditPermission(e.target.value)}
-                        className="border rounded px-1 py-0.5"
-                      >
-                        <option value="view">View</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    ) : (
-                      p.permission
-                    )}
-                  </td>
-                  <td className="border px-2 py-1">
-                    {new Date(p.granted_at).toLocaleString()}
-                  </td>
-                  <td className="border px-2 py-1 space-x-2">
-                    {editing === p.id ? (
-                      <>
-                        <Button
-                          size="sm"
-                          onClick={() => handleEditSave(p.id)}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setEditing(null)}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDelete(p.id)}
-                        >
-                          Delete
-                        </Button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-            {permissions.length === 0 && (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="text-center text-gray-500 py-2 border"
-                >
-                  No permissions yet
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="space-y-4">
+        <h4 className="font-medium">Current Permissions ({permissions.length})</h4>
+        {permissions.length === 0 ? (
+          <p className="text-sm text-gray-500">No permissions granted yet</p>
+        ) : (
+          <div className="border rounded divide-y">
+            {permissions.map((perm) => (
+                <div key={perm.id} className="p-3 flex justify-between items-center">
+                <div>
+                  <p className="font-medium">{getPermissionEmail(perm)}</p>              
+                </div>
+                <div className="flex gap-2">
+                 
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleDelete(perm.id)}
+                    disabled={isDeleting}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      
     </div>
   );
 }

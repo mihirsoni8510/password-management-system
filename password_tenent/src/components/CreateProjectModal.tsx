@@ -1,5 +1,8 @@
 "use client";
+
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,9 +11,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { CreateProjectModalProps, Project } from "@/types/types";
-
-
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CreateProjectModalProps } from "@/types/types";
+import { useCreateProject, useUpdateProject } from "@/hooks/useProjects";
 
 export default function CreateProjectModal({
   open,
@@ -19,17 +23,22 @@ export default function CreateProjectModal({
   onClose,
   onSaved,
 }: CreateProjectModalProps) {
+  const { toast } = useToast();
+  const router = useRouter();
+  const createProject = useCreateProject();
+  const updateProject = useUpdateProject();
+  
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [clientName, setClientName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (project) {
       setName(project.name || "");
       setStartDate(
-        project.start_date ? project.start_date.toString().substring(0, 10) : ""
+        project.start_date ? new Date(project.start_date).toISOString().split('T')[0] : ""
       );
       setClientName(project.client_name || "");
     } else {
@@ -40,53 +49,80 @@ export default function CreateProjectModal({
     setError(null);
   }, [project, open]);
 
-
   async function handleSave() {
-  if (!name.trim()) {
-    setError("Project name is required");
-    return;
-  }
-  setSaving(true);
-  setError(null);
-
-  try {
-    const method = project?.id ? "PATCH" : "POST";
-    const payload = project?.id
-      ? {
-          name: name.trim(),
-          start_date: startDate || null,
-          client_name: clientName.trim() || null,
-        }
-      : {
-          tenant_id: tenantId,
-          name: name.trim(),
-          start_date: startDate || null,
-          client_name: clientName.trim() || null,
-        };
-
-    const url = project?.id ? `/api/projects/${project.id}` : "/api/projects";
-
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      credentials: "include",
-    });
-
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(data.error || "Failed to save project");
+    if (!name.trim()) {
+      setError("Project name is required");
+      return;
     }
+    if (!tenantId) {
+      setError("Tenant is required to create a project");
+      return;
+    }
+    
+    // Validate start date - should not be in the future
+    if (startDate) {
+      const selectedDate = new Date(startDate);
+      const today = new Date();
+      today.setHours(23, 59, 59, 999); // End of today
+      
+      if (selectedDate > today) {
+        setError("Start date cannot be in the future");
+        return;
+      }
+    }
+    
+    setIsSaving(true);
+    setError(null);
 
-    const saved = await res.json();
-    onSaved(saved);
-    onClose();
-  } catch (err: unknown) {
-    setError(err instanceof Error ? err.message : "Unexpected error");
-  } finally {
-    setSaving(false);
+    try {
+      const projectData = {
+        name: name.trim(),
+        start_date: startDate || undefined,
+        client_name: clientName.trim() || undefined,
+      };
+
+      if (project?.id) {
+        // Update existing project
+        const updatedProject = await updateProject.mutateAsync({
+          id: project.id,
+          ...projectData
+        });
+        
+        toast({
+          title: "Success",
+          description: "Project updated successfully",
+        });
+        
+        onSaved(updatedProject);
+      } else {
+        // Create new project
+        const newProject = await createProject.mutateAsync({
+          tenant_id: tenantId,
+          ...projectData
+        });
+        
+        toast({
+          title: "Success",
+          description: "Project created successfully",
+        });
+        
+        onSaved(newProject);
+      }
+      
+      onClose();
+      router.refresh();
+    } catch (error) {
+      console.error("Error saving project:", error);
+      setError(error instanceof Error ? error.message : "Failed to save project");
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to save project",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   }
-}
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -96,43 +132,46 @@ export default function CreateProjectModal({
         </DialogHeader>
         <div className="space-y-3 mt-2">
           <div>
-            <label className="block font-medium mb-1">Project Name</label>
-            <input
+            <Label htmlFor="project-name">Project Name</Label>
+            <Input
+              id="project-name"
               type="text"
-              className="w-full rounded border px-3 py-2"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              disabled={saving}
+              placeholder="Enter project name"
+              disabled={isSaving}
             />
           </div>
           <div>
-            <label className="block font-medium mb-1">Start Date</label>
-            <input
+            <Label htmlFor="start-date">Start Date</Label>
+            <Input
+              id="start-date"
               type="date"
-              className="w-full rounded border px-3 py-2"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              disabled={saving}
+              max={new Date().toISOString().split('T')[0]}
+              disabled={isSaving}
             />
           </div>
           <div>
-            <label className="block font-medium mb-1">Client Name</label>
-            <input
+            <Label htmlFor="client-name">Client Name</Label>
+            <Input
+              id="client-name"
               type="text"
-              className="w-full rounded border px-3 py-2"
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
-              disabled={saving}
+              placeholder="Enter client name"
+              disabled={isSaving}
             />
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save"}
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
