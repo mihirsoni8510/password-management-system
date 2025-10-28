@@ -1,10 +1,10 @@
 "use client";
-  import { useState, useEffect, useCallback, JSX } from "react";
-  import { supabase } from "@/lib/supabase";
-  import { Button } from "@/components/ui/button";
-  import { useParams, useRouter } from "next/navigation";
-  import Link from "next/link";
-  import { toast } from "sonner";
+import { useState, useEffect, useCallback, useMemo, memo, JSX } from "react";
+import { supabase } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
 
 interface TenantUser {
   user_id: string | null;
@@ -12,8 +12,87 @@ interface TenantUser {
   email: string;
   status?: string;
   permission?: string;
-  projects?: string; 
+  projects?: string;
 }
+
+interface UserRowProps {
+  user: TenantUser;
+  currentUserId: string | null;
+  isSuperAdmin: boolean;
+  deletingId: string | null;
+  onDeleteUser: (userId: string) => void;
+  onRemovePending: (email: string) => void;
+}
+
+// Memoized UserRow component to prevent unnecessary re-renders
+const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteUser, onRemovePending }: UserRowProps) => {
+  const isSelf = currentUserId !== null && currentUserId === user.user_id;
+  const targetRole = (user.role || "").toLowerCase();
+  const hasUserId = typeof user.user_id === 'string';
+  const isPending = (user.status || '').toLowerCase() === 'pending';
+
+  return (
+    <tr key={`${user.user_id ?? 'pending'}:${user.email}:${user.role || ''}`}>
+      <td className="p-2 border">{user.email}</td>
+      <td className="p-2 border capitalize">{user.role}</td>
+      <td className="p-2 border">
+        <span className={`capitalize px-2 py-1 rounded text-xs font-medium ${(user.status || '').toLowerCase() === 'active'
+            ? 'bg-green-100 text-green-800'
+            : (user.status || '').toLowerCase() === 'pending'
+              ? 'bg-yellow-100 text-yellow-800'
+              : 'bg-gray-100 text-gray-800'
+          }`}>
+          {user.status || "Unknown"}
+        </span>
+      </td>
+      <td className="p-2 border capitalize">{user.permission || "—"}</td>
+      <td className="p-2 border">{user.projects || "—"}</td>
+      <td className="p-2 border text-right">
+        {(() => {
+          const actions: JSX.Element[] = [];
+          // Remove button rules:
+          // - Allow removing 'user' (if not self)
+          // - Allow removing 'admin' if current viewer is admin or super admin (admin can remove admin they invited)
+          if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
+            const uid = user.user_id as string;
+            actions.push(
+              <Button
+                key="remove"
+                variant="destructive"
+                size="sm"
+                onClick={() => onDeleteUser(uid)}
+                disabled={deletingId === uid}
+                className="ml-2"
+              >
+                {deletingId === uid ? 'Removing...' : 'Remove'}
+              </Button>
+            );
+          }
+          // Allow removing pending invites (both admin and user, no user_id yet)
+          if (!hasUserId && isPending) {
+            const deletingKey = `pending:${user.email}`;
+            actions.push(
+              <Button
+                key="remove-pending"
+                variant="destructive"
+                size="sm"
+                onClick={() => onRemovePending(user.email)}
+                disabled={deletingId === deletingKey}
+                className="ml-2"
+              >
+                {deletingId === deletingKey ? 'Removing...' : 'Remove'}
+              </Button>
+            );
+          }
+          if (actions.length === 0) return null;
+          return <div className="flex justify-end gap-2">{actions}</div>;
+        })()}
+      </td>
+    </tr>
+  );
+});
+
+UserRow.displayName = 'UserRow';
 
 export default function SettingsPage() {
   const { id } = useParams(); // tenantId from URL
@@ -25,194 +104,175 @@ export default function SettingsPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(false);
 
+  // Memoized data loading function with optimized queries
   const loadTenantAndUsers = useCallback(async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+    if (!id) return;
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-      if (!user) {
-        router.push("/login");
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    setCurrentUserId(user.id);
+
+    // Check membership of this tenant
+    const { data: membership, error: memberError } = await supabase
+      .from("tenant_members")
+      .select("role")
+      .eq("tenant_id", id)
+      .eq("user_id", user.id);
+
+    // Determine if viewer is super admin (local flag for consistent logic below)
+    let viewerIsSuperAdmin = false;
+
+    if (memberError || !membership || membership.length === 0) {
+      // Check if user has super_admin role in any tenant
+      const { data: superAdminMembership, error: superAdminError } =
+        await supabase
+          .from("tenant_members")
+          .select("role")
+          .eq("user_id", user.id)
+          .eq("role", "super_admin");
+
+      if (superAdminError || !superAdminMembership || superAdminMembership.length === 0) {
+        router.push("/dashboard");
         return;
       }
-
-      setCurrentUserId(user.id);
-
-      // Check membership of this tenant
-      const { data: membership, error: memberError } = await supabase
-        .from("tenant_members")
-        .select("role")
-        .eq("tenant_id", id)
-        .eq("user_id", user.id);
-
-      // Determine if viewer is super admin (local flag for consistent logic below)
-      let viewerIsSuperAdmin = false;
-
-      if (memberError || !membership || membership.length === 0) {
-        // Check if user has super_admin role in any tenant
-        const { data: superAdminMembership, error: superAdminError } =
-          await supabase
-            .from("tenant_members")
-            .select("role")
-            .eq("user_id", user.id)
-            .eq("role", "super_admin");
-
-        if (superAdminError || !superAdminMembership || superAdminMembership.length === 0) {
-          router.push("/dashboard");
-          return;
-        }
+      viewerIsSuperAdmin = true;
+      setIsSuperAdmin(true);
+    }
+    if (membership && membership.length > 0) {
+      if ((membership[0].role || '').toLowerCase() === 'super_admin') {
         viewerIsSuperAdmin = true;
         setIsSuperAdmin(true);
+      } else {
+        viewerIsSuperAdmin = false;
+        setIsSuperAdmin(false);
       }
-      if (membership && membership.length > 0) {
-        if ((membership[0].role || '').toLowerCase() === 'super_admin') {
-          viewerIsSuperAdmin = true;
-          setIsSuperAdmin(true);
-        } else {
-          viewerIsSuperAdmin = false;
-          setIsSuperAdmin(false);
-        }
-      }
+    }
 
-      // Fetch all members of this tenant (including email and status) via RLS-enabled client
-      const { data: members, error: membersError } = await supabase
-        .from("tenant_members")
-        .select("user_id, role, email, status")
-        .eq("tenant_id", id);
+    // Fetch all members of this tenant (including email and status) via RLS-enabled client
+    const { data: members, error: membersError } = await supabase
+      .from("tenant_members")
+      .select("user_id, role, email, status")
+      .eq("tenant_id", id);
 
-      if (membersError || !members) {
-        console.error(membersError);
-        setLoading(false);
-        return;
-      }
-
-      // Fetch permissions for these users
-      const memberIds = members.map((m) => m.user_id);
-      const { data: permissions } = await supabase
-        .from("credential_permissions")
-        .select("user_id, permission")
-        .in("user_id", memberIds);
-
-      // Fetch projects in this tenant and project-level permissions (access)
-      type ProjectRow = { id: string; name: string };
-      type ProjectPermRow = { user_id: string; project_id: string };
-
-      const { data: tenantProjects } = await supabase
-        .from("projects")
-        .select("id, name")
-        .eq("tenant_id", id);
-
-      const projectIdList = (tenantProjects as ProjectRow[] | null || []).map((p) => p.id);
-      const projectAccessByUser = new Map<string, string[]>();
-      if (projectIdList.length > 0) {
-        const { data: projPerms } = await supabase
-          .from("project_permissions")
-          .select("user_id, project_id")
-          .in("project_id", projectIdList);
-
-        const nameById = new Map<string, string>((tenantProjects as ProjectRow[] | null || []).map((p) => [p.id, p.name]));
-        for (const row of (projPerms as ProjectPermRow[] | null || [])) {
-          const arr = projectAccessByUser.get(row.user_id) || [];
-          const name = nameById.get(row.project_id);
-          if (name && !arr.includes(name)) arr.push(name);
-          projectAccessByUser.set(row.user_id, arr);
-        }
-      }
-
-      // Map users + permissions
-      const mapped = members
-        .filter((m) => m.email) // remove rows without email
-        .map((m) => {
-          const userPerms =
-            permissions?.filter((p) => p.user_id === m.user_id) || [];
-          const perms = userPerms.map((p) => p.permission);
-
-          if (m.role.toLowerCase() === "admin" && perms.length === 0) {
-            perms.push("manage");
-          }
-
-          return {
-            user_id: m.user_id,
-            role: m.role,
-            status: (m as { status?: string }).status,
-            permission: perms.join(", "),
-            email: m.email,
-            projects: (projectAccessByUser.get(m.user_id) || []).join(", "),
-          };
-        });
-
-      setUsers(mapped);
+    if (membersError || !members) {
+      console.error(membersError);
       setLoading(false);
-    }, [id, router]);
+      return;
+    }
+
+    // Fetch permissions for these users
+    const memberIds = members.map((m) => m.user_id);
+    const { data: permissions } = await supabase
+      .from("credential_permissions")
+      .select("user_id, permission")
+      .in("user_id", memberIds);
+
+    // Fetch projects in this tenant and project-level permissions (access)
+    type ProjectRow = { id: string; name: string };
+    type ProjectPermRow = { user_id: string; project_id: string };
+
+    const { data: tenantProjects } = await supabase
+      .from("projects")
+      .select("id, name")
+      .eq("tenant_id", id);
+
+    const projectIdList = (tenantProjects as ProjectRow[] | null || []).map((p) => p.id);
+    const projectAccessByUser = new Map<string, string[]>();
+    if (projectIdList.length > 0) {
+      const { data: projPerms } = await supabase
+        .from("project_permissions")
+        .select("user_id, project_id")
+        .in("project_id", projectIdList);
+
+      const nameById = new Map<string, string>((tenantProjects as ProjectRow[] | null || []).map((p) => [p.id, p.name]));
+      for (const row of (projPerms as ProjectPermRow[] | null || [])) {
+        const arr = projectAccessByUser.get(row.user_id) || [];
+        const name = nameById.get(row.project_id);
+        if (name && !arr.includes(name)) arr.push(name);
+        projectAccessByUser.set(row.user_id, arr);
+      }
+    }
+
+    // Map users + permissions
+    const mapped = members
+      .filter((m) => m.email) // remove rows without email
+      .map((m) => {
+        const userPerms =
+          permissions?.filter((p) => p.user_id === m.user_id) || [];
+        const perms = userPerms.map((p) => p.permission);
+
+        if (m.role.toLowerCase() === "admin" && perms.length === 0) {
+          perms.push("manage");
+        }
+
+        return {
+          user_id: m.user_id,
+          role: m.role,
+          status: (m as { status?: string }).status,
+          permission: perms.join(", "),
+          email: m.email,
+          projects: (projectAccessByUser.get(m.user_id) || []).join(", "),
+        };
+      });
+
+    setUsers(mapped);
+    setLoading(false);
+  }, [id, router]);
 
   useEffect(() => {
     if (id) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers]);
 
-  // Add focus event listener to refresh data when user returns to the page
-  useEffect(() => {
-    const handleFocus = () => {
-      console.log('Page focused - refreshing tenant users');
-      void loadTenantAndUsers();
-    };
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        console.log('Page became visible - refreshing tenant users');
-        void loadTenantAndUsers();
-      }
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [loadTenantAndUsers]);
+  // Removed aggressive focus/visibility event handlers to reduce API calls
 
 
   // Enhanced Realtime: immediate updates for tenant member changes with optimistic UI
   useEffect(() => {
     if (!id) return;
-    
+
     const channel = supabase
       .channel(`tenant-members-${id}`)
       .on(
         'postgres_changes',
-        { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'tenant_members', 
-          filter: `tenant_id=eq.${id}` 
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `tenant_id=eq.${id}`
         },
         (payload) => {
           console.log('Real-time: New tenant member added', payload);
-          // Immediate refresh with slight delay to ensure database consistency
-          setTimeout(() => void loadTenantAndUsers(), 100);
+          // Single refresh with minimal delay
+          setTimeout(() => void loadTenantAndUsers(), 500);
         }
       )
       .on(
         'postgres_changes',
-        { 
-          event: 'UPDATE', 
-          schema: 'public', 
-          table: 'tenant_members', 
-          filter: `tenant_id=eq.${id}` 
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `tenant_id=eq.${id}`
         },
         (payload) => {
           console.log('Real-time: Tenant member updated', payload);
-          // Immediate refresh with slight delay to ensure database consistency
-          setTimeout(() => void loadTenantAndUsers(), 100);
+          // Single refresh with minimal delay
+          setTimeout(() => void loadTenantAndUsers(), 500);
         }
       )
       .on(
         'postgres_changes',
-        { 
-          event: 'DELETE', 
-          schema: 'public', 
-          table: 'tenant_members', 
-          filter: `tenant_id=eq.${id}` 
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `tenant_id=eq.${id}`
         },
         (payload) => {
           void loadTenantAndUsers();
@@ -250,10 +310,10 @@ export default function SettingsPage() {
         }
       });
 
-    // Very aggressive polling for immediate updates
+    // Reduced polling interval for better performance
     const pollInterval = setInterval(() => {
       void loadTenantAndUsers();
-    }, 250);
+    }, 5000); // Changed from 250ms to 5 seconds
 
     return () => {
       try {
@@ -271,16 +331,16 @@ export default function SettingsPage() {
     if (!confirm("Remove this user from the tenant? Their project and credential access will also be revoked.")) {
       return;
     }
-    
+
     // Store original users for rollback
     const originalUsers = [...users];
-    
+
     try {
       setDeletingId(userId);
-      
+
       // Optimistic update: immediately remove user from UI
       setUsers((prev) => prev.filter((u) => u.user_id !== userId));
-      
+
       // 1) Remove tenant membership
       const { error: tmErr } = await supabase
         .from("tenant_members")
@@ -321,11 +381,7 @@ export default function SettingsPage() {
         }
       }
 
-      // Success - the optimistic update was correct, but force multiple refreshes to ensure consistency
-      void loadTenantAndUsers(); // Immediate refresh
-      setTimeout(() => {
-        void loadTenantAndUsers();
-      }, 100); 
+      // Success - single refresh to ensure consistency
       setTimeout(() => {
         void loadTenantAndUsers();
       }, 500);
@@ -342,17 +398,17 @@ export default function SettingsPage() {
   const handleRemovePending = useCallback(async (email: string) => {
     if (!id) return;
     if (!confirm("Cancel this pending invite?")) return;
-    
+
     // Store original users for rollback
     const originalUsers = [...users];
-    
+
     try {
       const deletingKey = `pending:${email}`;
       setDeletingId(deletingKey);
-      
+
       // Optimistic update: immediately remove pending user from UI
       setUsers((prev) => prev.filter((u) => u.email !== email));
-      
+
       const { error } = await supabase
         .from("tenant_members")
         .delete()
@@ -360,12 +416,8 @@ export default function SettingsPage() {
         .eq("email", email)
         .is("user_id", null);
       if (error) throw error;
-      
-      // Success - the optimistic update was correct, but force multiple refreshes to ensure consistency
-      void loadTenantAndUsers(); // Immediate refresh
-      setTimeout(() => {
-        void loadTenantAndUsers();
-      }, 100); 
+
+      // Success - single refresh to ensure consistency
       setTimeout(() => {
         void loadTenantAndUsers();
       }, 500);
@@ -379,7 +431,40 @@ export default function SettingsPage() {
     }
   }, [id, users]);
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  // Memoized computed values
+  const hasUsers = useMemo(() => users.length > 0, [users.length]);
+  const usersCount = useMemo(() => users.length, [users.length]);
+
+  // Memoized loading state component
+  const LoadingState = useMemo(() => (
+    <div className="p-6">
+      <div className="animate-pulse">
+        <div className="h-8 bg-gray-200 rounded w-48 mb-4"></div>
+        <div className="h-10 bg-gray-200 rounded w-64 mb-6"></div>
+        <div className="h-6 bg-gray-200 rounded w-32 mb-4"></div>
+        <div className="border border-gray-200 rounded">
+          <div className="bg-gray-100 p-4 border-b">
+            <div className="flex gap-4">
+              {['Email', 'Role', 'Status', 'Permission', 'Projects', 'Actions'].map((header, i) => (
+                <div key={i} className="h-4 bg-gray-200 rounded flex-1"></div>
+              ))}
+            </div>
+          </div>
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="p-4 border-b">
+              <div className="flex gap-4">
+                {[...Array(6)].map((_, j) => (
+                  <div key={j} className="h-4 bg-gray-200 rounded flex-1"></div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  ), []);
+
+  if (loading) return LoadingState;
 
   return (
     <div className="p-6">
@@ -389,7 +474,7 @@ export default function SettingsPage() {
           <Button variant="secondary">Assign User to Tenant</Button>
         </Link>
       </div>
-      
+
       {/* Users Table */}
       <h2 className="text-Lg font-semibold mb-4">User Table</h2>
       <div className="overflow-x-auto">
@@ -406,68 +491,15 @@ export default function SettingsPage() {
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}>
-                <td className="p-2 border">{u.email}</td>
-                <td className="p-2 border capitalize">{u.role}</td>
-                <td className="p-2 border">
-                  <span className={`capitalize px-2 py-1 rounded text-xs font-medium ${
-                    (u.status || '').toLowerCase() === 'active' 
-                      ? 'bg-green-100 text-green-800' 
-                      : (u.status || '').toLowerCase() === 'pending'
-                      ? 'bg-yellow-100 text-yellow-800'
-                      : 'bg-gray-100 text-gray-800'
-                  }`}>
-                    {u.status || "Unknown"}
-                  </span>
-                </td>
-                <td className="p-2 border capitalize">{u.permission || "—"}</td>
-                <td className="p-2 border">{u.projects || "—"}</td>
-                <td className="p-2 border text-right">
-                  {(() => {
-                    const isSelf = currentUserId !== null && currentUserId === u.user_id;
-                    const targetRole = (u.role || "").toLowerCase();
-                    const hasUserId = typeof u.user_id === 'string';
-                    const isPending = (u.status || '').toLowerCase() === 'pending';
-                    const actions: JSX.Element[] = [];
-                    // Remove button rules:
-                    // - Allow removing 'user' (if not self)
-                    // - Allow removing 'admin' if current viewer is admin or super admin (admin can remove admin they invited)
-                    if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
-                      const uid = u.user_id as string;
-                      actions.push(
-                        <Button
-                          key="remove"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handleDeleteUser(uid)}
-                          disabled={deletingId === uid}
-                          className="ml-2"
-                        >
-                          {deletingId === uid ? 'Removing...' : 'Remove'}
-                        </Button>
-                      );
-                    }
-                    // Allow removing pending invites (both admin and user, no user_id yet)
-                    if (!hasUserId && isPending) {
-                      const deletingKey = `pending:${u.email}`;
-                      actions.push(
-                        <Button
-                          key="remove-pending"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handleRemovePending(u.email)}
-                          disabled={deletingId === deletingKey}
-                          className="ml-2"
-                        >
-                          {deletingId === deletingKey ? 'Removing...' : 'Remove'}
-                        </Button>
-                      );
-                    }
-                    if (actions.length === 0) return null;
-                    return <div className="flex justify-end gap-2">{actions}</div>;
-                  })()}
-                </td>
-              </tr>
+              <UserRow
+                key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}
+                user={u}
+                currentUserId={currentUserId}
+                isSuperAdmin={isSuperAdmin}
+                deletingId={deletingId}
+                onDeleteUser={handleDeleteUser}
+                onRemovePending={handleRemovePending}
+              />
             ))}
           </tbody>
         </table>

@@ -5,6 +5,7 @@ import "./globals.css";
 import Navbar from "@/components/navbar";
 import { Providers } from "./providers";
 import { GeistProviderWrapper } from "@/components/providers/geist-provider";
+import { LoadingBoundary } from "@/components/loading-boundary";
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
@@ -36,12 +37,14 @@ export default function RootLayout({
       <body className={`${inter.variable} ${systemMono.variable} font-sans`} style={inter.style}>
         <Providers>
           <GeistProviderWrapper>
-            <div className="min-h-screen bg-background">
-              <Navbar />
-              <main className="container mx-auto px-4 py-8">
-                {children}
-              </main>
-            </div>
+            <LoadingBoundary>
+              <div className="min-h-screen bg-background">
+                <Navbar />
+                <main className="container mx-auto px-4 py-8">
+                  {children}
+                </main>
+              </div>
+            </LoadingBoundary>
           </GeistProviderWrapper>
         </Providers>
         <Toaster position="top-center" />
