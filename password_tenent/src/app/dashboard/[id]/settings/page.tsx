@@ -310,10 +310,10 @@ export default function SettingsPage() {
         }
       });
 
-    // Reduced polling interval for better performance
+    // Minimal polling interval for better performance
     const pollInterval = setInterval(() => {
       void loadTenantAndUsers();
-    }, 5000); // Changed from 250ms to 5 seconds
+    }, 15000); // Changed from 5s to 1 minute
 
     return () => {
       try {

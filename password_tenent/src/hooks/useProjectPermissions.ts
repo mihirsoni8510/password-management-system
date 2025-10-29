@@ -204,8 +204,8 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
     queryKey: ["tenants", tenantId, "projects", "for-user", userId],
     queryFn: () => getProjectsForUserInTenant(tenantId, userId),
     enabled: !!tenantId && !!userId,
-    refetchInterval: 500, // Poll every 500ms for faster updates
-    refetchIntervalInBackground: true,
-    staleTime: 0, // Always consider data stale for immediate updates
+ 
+    refetchIntervalInBackground: false, // Disable background polling
+    staleTime: 5 * 60 * 1000, // 5 minutes stale time
   });
 }

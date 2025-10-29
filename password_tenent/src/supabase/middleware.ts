@@ -72,30 +72,58 @@ export async function updateSession(request: NextRequest) {
   let role = "user"; // default role
   
   try {
-    // Add timeout to prevent middleware from hanging
+    // Add timeout to prevent middleware from hanging (increased from 2s to 5s)
     const rolePromise = supabase
       .from("tenant_members")
       .select("role")
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .single(); // Use single() for better performance if expecting one result
 
     const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error("Role fetch timeout")), 2000)
+      setTimeout(() => reject(new Error("Role fetch timeout")), 5000)
     );
 
-    const { data: tenantMembers } = await Promise.race([
-      rolePromise,
-      timeoutPromise
-    ]) as { data: { role: string }[] };
+    // Add retry logic for failed requests
+    let retryCount = 0;
+    const maxRetries = 2;
+    
+    while (retryCount <= maxRetries) {
+      try {
+        const result = await Promise.race([
+          rolePromise,
+          timeoutPromise
+        ]) as { data: { role: string } | null };
 
-    if (tenantMembers && tenantMembers.length > 0) {
-      // Determine the highest role if user has multiple tenant memberships
-      const roles = tenantMembers.map((m: { role: string }) => m.role);
-      if (roles.includes("super_admin")) {
-        role = "super_admin";
-      } else if (roles.includes("admin")) {
-        role = "admin";
-      } else {
-        role = "user";
+        if (result?.data?.role) {
+          role = result.data.role;
+          break; // Success, exit retry loop
+        } else {
+          // If no role found, try fetching all roles for this user
+          const { data: tenantMembers } = await supabase
+            .from("tenant_members")
+            .select("role")
+            .eq("user_id", user.id);
+
+          if (tenantMembers && tenantMembers.length > 0) {
+            // Determine the highest role if user has multiple tenant memberships
+            const roles = tenantMembers.map((m: { role: string }) => m.role);
+            if (roles.includes("super_admin")) {
+              role = "super_admin";
+            } else if (roles.includes("admin")) {
+              role = "admin";
+            } else {
+              role = "user";
+            }
+          }
+          break; // Exit retry loop after successful query
+        }
+      } catch (retryError) {
+        retryCount++;
+        if (retryCount > maxRetries) {
+          throw retryError;
+        }
+        // Wait briefly before retry
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
     }
   } catch (error) {

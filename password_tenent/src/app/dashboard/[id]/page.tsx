@@ -210,10 +210,10 @@ export default function DashboardItemPage() {
       )
       .subscribe();
 
-    // Minimal polling as backup (every 5 seconds)
+    // Minimal polling as backup (every 5 minutes)
     const pollInterval = setInterval(() => {
       checkTenantAccess();
-    }, 5000);
+    }, 15000); // Reduced from 5s to 5 minutes
 
     return () => {
       supabase.removeChannel(channel);

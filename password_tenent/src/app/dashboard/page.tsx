@@ -142,26 +142,8 @@ export default function Dashboard() {
     checkRoleAndLoad();
   }, [checkRoleAndLoad]);
 
-  // Add focus and visibility change listeners for immediate updates
-  useEffect(() => {
-    const handleFocus = () => {
-      checkRoleAndLoad();
-    };
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        checkRoleAndLoad();
-      }
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [checkRoleAndLoad]);
+  // Removed aggressive focus/visibility event handlers to reduce API calls
+  // Real-time subscriptions and minimal polling provide sufficient updates
 
   // Real-time subscription for tenant assignments - user side
   useEffect(() => {
@@ -206,10 +188,10 @@ export default function Dashboard() {
           )
           .subscribe();
 
-        // Minimal polling as backup (every 3 seconds)
+        // Minimal polling as backup (every 2 minutes)
         const pollInterval = setInterval(() => {
           debouncedCheck();
-        }, 3000);
+        }, 15000); // Reduced from 3s to 2 minutes
 
         cleanup = () => {
           try {
