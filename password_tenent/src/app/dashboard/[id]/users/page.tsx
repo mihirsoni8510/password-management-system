@@ -149,12 +149,24 @@ export default function UsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created Date</TableHead>
-                <TableHead>Last Sign In</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-10"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-12"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
+                </TableHead>
+                <TableHead className="text-right">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14 ml-auto"></div>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

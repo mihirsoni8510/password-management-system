@@ -29,8 +29,8 @@ function Breadcrumb({
   const [projectName, setProjectName] = useState<string | null>(null);
 
   // Check if we're on a project page: /dashboard/[tenantId]/project/[projectId]
-  const isProjectPage = segments.length >= 4 && 
-    segments[0] === "dashboard" && 
+  const isProjectPage = segments.length >= 4 &&
+    segments[0] === "dashboard" &&
     segments[2] === "project";
 
   // Fetch project name if we're on a project page
@@ -43,7 +43,7 @@ function Breadcrumb({
             .select("name")
             .eq("id", segments[3])
             .single();
-          
+
           if (!error && data) {
             setProjectName(data.name);
           }
@@ -51,7 +51,7 @@ function Breadcrumb({
           console.error("Error fetching project name:", error);
         }
       };
-      
+
       fetchProjectName();
     } else {
       setProjectName(null);
@@ -72,7 +72,7 @@ function Breadcrumb({
       // Don't show anything while loading to prevent the "Projects" flash
       return null;
     }
-    
+
     return (
       <nav className="text-xl text-black-300 mb-2">
         <Link href={`/dashboard/${selectedTenantId || tenantId}`} className="hover:underline">
@@ -148,14 +148,14 @@ export default function Navbar() {
   type MyTenant = {
     id: string;
     name: string;
-    
+
     role: string;
   };
   // For super_admin, show all tenants; for others, show only their tenants
-  const tenants = (role === "super_admin") 
-    ? (allTenants && allTenants.length > 0 
-        ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
-        : fallbackTenants) as MyTenant[]
+  const tenants = (role === "super_admin")
+    ? (allTenants && allTenants.length > 0
+      ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
+      : fallbackTenants) as MyTenant[]
     : ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
   // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
@@ -216,8 +216,6 @@ export default function Navbar() {
     }
   }, [role, allTenants.length, allTenantsLoading, refetchAllTenants]);
 
-  // Remove caching logic for now
-
   // Close tenant menu when route changes
   useEffect(() => {
     setOpenTenantMenu(false);
@@ -277,9 +275,9 @@ export default function Navbar() {
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
           setRole(data[0].role);
-          
+
           const userRole = data[0].role;
-          
+
           // Fetch tenants for immediate switcher population (fallback until React Query server action resolves)
           try {
             if (userRole === "super_admin") {
@@ -288,7 +286,7 @@ export default function Navbar() {
                 .from("tenants")
                 .select("id, name")
                 .order("created_at", { ascending: false });
-              
+
               if (allTenantsData && Array.isArray(allTenantsData)) {
                 const mapped = allTenantsData.map(t => ({
                   id: t.id,
@@ -367,7 +365,7 @@ export default function Navbar() {
     return () => listener.subscription.unsubscribe();
   }, [pathname, queryClient, router]);
 
-  // ✅ hide navbar for auth/invite/login pages
+
   if (
     pathname?.startsWith("/set-password") ||
     pathname?.startsWith("/invite") ||
@@ -376,168 +374,167 @@ export default function Navbar() {
     return null;
   }
 
-  // ✅ show nothing while loading user + role (but only for a short time)
-  if (loading && !quickLoad) {
-    return (
-      <nav className="flex items-center justify-between bg-gray-900 p-4 text-white">
-        <span className="text-sm text-gray-400">Loading...</span>
-      </nav>
-    );
-  }
+  // Remove loading spinner entirely; always render navbar (show minimal/empty state if user is null)
 
   return (
     <>
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
-        <div className="flex items-center gap-4">
-          <Link href="#" className="text-lg font-bold">
-            Password System
-          </Link>
-          {/* Tenant Switcher: show as soon as we detect any membership (tenantId), but hide on superadmin page */}
-          {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
-            <div className="relative" ref={menuRef}>
-              <button
-                onClick={() => setOpenTenantMenu((v) => !v)}
-                className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
-              >
-                {(() => {
-                  const currentId = selectedTenantId || tenantId;
-                  const current = tenants.find((t) => t.id === currentId);
-                  return current?.name + " Tenant" || "Switch Tenant";
-                })()}
-              </button>
-              {openTenantMenu && (
-                <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
-                  <div className="py-1 max-h-72 overflow-auto">
-                    {displayTenants.map((t) => (
-                      <button
-                        key={t.id}
-                        className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${
-                          (selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
-                        }`}
-                        onClick={() => {
-                          setOpenTenantMenu(false);
-                          setSelectedTenantId(t.id);
-                          router.push(`/dashboard/${t.id}`);
-                        }}
-                      >
-                        <div className="flex flex-col">
-                          <span>{t.name}</span>
-                          {t.role && (
-                            <span className="text-xs text-gray-500">Role: {t.role}</span>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+        {/* Only show navbar content when loading is done */}
+        {loading ? (
+          <div style={{ height: 24, width: '100%' }} />
+        ) : (
+          <>
+            <div className="flex items-center gap-4">
+              <Link href="#" className="text-lg font-bold">
+                Password System
+              </Link>
+              {/* Tenant Switcher */}
+              {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
+                <div className="relative" ref={menuRef}>
+                  <button
+                    onClick={() => setOpenTenantMenu((v) => !v)}
+                    className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+                  >
+                    {(() => {
+                      const currentId = selectedTenantId || tenantId;
+                      const current = tenants.find((t) => t.id === currentId);
+                      return current?.name + " Tenant" || "Switch Tenant";
+                    })()}
+                  </button>
+                  {openTenantMenu && (
+                    <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
+                      <div className="py-1 max-h-72 overflow-auto">
+                        {displayTenants.map((t) => (
+                          <button
+                            key={t.id}
+                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${(selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
+                              }`}
+                            onClick={() => {
+                              setOpenTenantMenu(false);
+                              setSelectedTenantId(t.id);
+                              router.push(`/dashboard/${t.id}`);
+                            }}
+                          >
+                            <div className="flex flex-col">
+                              <span>{t.name}</span>
+                              {t.role && (
+                                <span className="text-xs text-gray-500">Role: {t.role}</span>
+                              )}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
-        <div className="flex items-center gap-6">
-          {user ? (
-            pathname === "/superadmin" ? (
-              <>
-                <button
-                  className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                  onClick={() => {
-                    // Immediately clear state and redirect
-                    setUser(null);
-                    setTenantId(null);
-                    setRole(null);
-                    setLoading(false);
-                    queryClient.clear();
-                    // Use router.push for navigation
-                    router.push("/login");
-                    // Sign out in background
-                    supabase.auth.signOut();
-                  }}
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <>
-                {role === "admin" && (
+            <div className="flex items-center gap-6">
+              {user ? (
+                pathname === "/superadmin" ? (
                   <>
-                    <Link
-                      href={`/dashboard/${selectedTenantId || tenantId}`}
+                    <button
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      onClick={() => {
+
+                        setUser(null);
+                        setTenantId(null);
+                        setRole(null);
+                        setLoading(false);
+                        queryClient.clear();
+                        router.push("/login");
+                        supabase.auth.signOut();
+                      }}
                     >
-                      Dashboard
-                    </Link>
-                    {(selectedTenantId || tenantId) && (
+                      Logout
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {role === "admin" && (
                       <>
                         <Link
-                          href={`/dashboard/${selectedTenantId || tenantId}/users`}
+                          href={`/dashboard/${selectedTenantId || tenantId}`}
                         >
-                          Users
+                          Dashboard
                         </Link>
-                        <Link
-                          href={`/dashboard/${selectedTenantId || tenantId}/settings`}
-                        >
-                          Settings
-                        </Link>
+                        {(selectedTenantId || tenantId) && (
+                          <>
+                            <Link
+                              href={`/dashboard/${selectedTenantId || tenantId}/users`}
+                            >
+                              Users
+                            </Link>
+                            <Link
+                              href={`/dashboard/${selectedTenantId || tenantId}/settings`}
+                            >
+                              Settings
+                            </Link>
+                          </>
+                        )}
                       </>
                     )}
-                  </>
-                )}
 
-                {role === "super_admin" && (
-                  <>
-                  <Link href="/superadmin">SuperAdmin</Link>
-                    <Link
-                      href={
-                        selectedTenantId
-                          ? `/dashboard/${selectedTenantId}`
-                          : "/dashboard"
-                      }
-                    >
-                      Dashboard
-                    </Link>
-                    {selectedTenantId && (
+                    {role === "super_admin" && (
                       <>
+                        <Link href="/superadmin">SuperAdmin</Link>
                         <Link
-                          href={`/dashboard/${selectedTenantId}/users`}
+                          href={
+                            selectedTenantId
+                              ? `/dashboard/${selectedTenantId}`
+                              : "/dashboard"
+                          }
                         >
-                          Users
+                          Dashboard
                         </Link>
-                        <Link
-                          href={`/dashboard/${selectedTenantId}/settings`}
-                        >
-                          Settings
-                        </Link>
+                        {selectedTenantId && (
+                          <>
+                            <Link
+                              href={`/dashboard/${selectedTenantId}/users`}
+                            >
+                              Users
+                            </Link>
+                            <Link
+                              href={`/dashboard/${selectedTenantId}/settings`}
+                            >
+                              Settings
+                            </Link>
+                          </>
+                        )}
+
                       </>
                     )}
-                    
+
+
+                    <button
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      onClick={() => {
+                        // Immediately clear state and redirect
+                        setUser(null);
+                        setTenantId(null);
+                        setRole(null);
+                        setLoading(false);
+                        queryClient.clear();
+                        // Use router.push for navigation
+                        router.push("/login");
+                        // Sign out in background
+                        supabase.auth.signOut();
+                      }}
+                    >
+                      Logout
+                    </button>
                   </>
-                )}
-
-
-                <button
-                  className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                  onClick={() => {
-                    // Immediately clear state and redirect
-                    setUser(null);
-                    setTenantId(null);
-                    setRole(null);
-                    setLoading(false);
-                    queryClient.clear();
-                    // Use router.push for navigation
-                    router.push("/login");
-                    // Sign out in background
-                    supabase.auth.signOut();
-                  }}
-                >
-                  Logout
-                </button>
-              </>
-            )
-          ) : (
-            <Link href="/login">Login</Link>
-          )}
-        </div>
+                )
+              ) : (
+                <Link href="/login">Login</Link>
+              )}
+            </div>
+          </>
+        )}
       </nav>
-      <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
+      {!loading && (
+        <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
+      )}
     </>
   );
 }

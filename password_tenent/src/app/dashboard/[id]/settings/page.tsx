@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
+import { useSession } from '@/components/providers/session-provider';
 
 interface TenantUser {
   user_id: string | null;
@@ -97,6 +98,7 @@ UserRow.displayName = 'UserRow';
 export default function SettingsPage() {
   const { id } = useParams(); // tenantId from URL
   const router = useRouter();
+  const { user, loading: sessionLoading } = useSession();
 
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,16 +108,8 @@ export default function SettingsPage() {
 
   // Memoized data loading function with optimized queries
   const loadTenantAndUsers = useCallback(async () => {
-    if (!id) return;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-
+    if (!id || !user) return;
+    // No more supabase.auth.getUser() - use user from provider
     setCurrentUserId(user.id);
 
     // Check membership of this tenant
@@ -223,18 +217,18 @@ export default function SettingsPage() {
 
     setUsers(mapped);
     setLoading(false);
-  }, [id, router]);
+  }, [id, router, user]);
 
   useEffect(() => {
-    if (id) void loadTenantAndUsers();
-  }, [id, loadTenantAndUsers]);
+    if (id && !sessionLoading && user) void loadTenantAndUsers();
+  }, [id, loadTenantAndUsers, sessionLoading, user]);
 
   // Removed aggressive focus/visibility event handlers to reduce API calls
 
 
   // Enhanced Realtime: immediate updates for tenant member changes with optimistic UI
   useEffect(() => {
-    if (!id) return;
+    if (!id || sessionLoading || !user) return;
 
     const channel = supabase
       .channel(`tenant-members-${id}`)
@@ -323,76 +317,80 @@ export default function SettingsPage() {
         console.error('Error cleaning up real-time subscriptions:', error);
       }
     };
-  }, [id, loadTenantAndUsers]);
+  }, [id, loadTenantAndUsers, sessionLoading, user]);
 
 
   async function handleDeleteUser(userId: string) {
     if (!id) return;
-    if (!confirm("Remove this user from the tenant? Their project and credential access will also be revoked.")) {
-      return;
-    }
 
-    // Store original users for rollback
-    const originalUsers = [...users];
-
-    try {
-      setDeletingId(userId);
-
-      // Optimistic update: immediately remove user from UI
-      setUsers((prev) => prev.filter((u) => u.user_id !== userId));
-
-      // 1) Remove tenant membership
-      const { error: tmErr } = await supabase
-        .from("tenant_members")
-        .delete()
-        .eq("tenant_id", id)
-        .eq("user_id", userId);
-      if (tmErr) throw tmErr;
-
-      // 2) Revoke project permissions for projects in this tenant
-      const { data: tenantProjects, error: projErr } = await supabase
-        .from("projects")
-        .select("id")
-        .eq("tenant_id", id);
-      if (projErr) throw projErr;
-      const projectIds = (tenantProjects || []).map((p: { id: string }) => p.id);
-      if (projectIds.length > 0) {
-        const { error: ppErr } = await supabase
-          .from("project_permissions")
-          .delete()
-          .in("project_id", projectIds)
-          .eq("user_id", userId);
-        if (ppErr) throw ppErr;
-
-        // 3) Revoke credential permissions for credentials under those projects
-        const { data: creds, error: credErr } = await supabase
-          .from("credentials")
-          .select("id")
-          .in("project_id", projectIds);
-        if (credErr) throw credErr;
-        const credIds = (creds || []).map((c: { id: string }) => c.id);
-        if (credIds.length > 0) {
-          const { error: cpErr } = await supabase
-            .from("credential_permissions")
-            .delete()
-            .in("credential_id", credIds)
-            .eq("user_id", userId);
-          if (cpErr) throw cpErr;
-        }
-      }
-
-      // Success - single refresh to ensure consistency
-      setTimeout(() => {
-        void loadTenantAndUsers();
-      }, 500);
-    } catch (error) {
-      console.error("Failed to remove user:", error);
-      // Rollback optimistic update on error
-      setUsers(originalUsers);
-      toast.error(error instanceof Error ? error.message : "Failed to remove user");
-    } finally {
-      setDeletingId(null);
-    }
+    // Use toast confirmation instead of window.confirm
+    toast(`Remove this user from the tenant? Their project and credential access will also be revoked.`, {
+      description: '',
+      action: {
+        label: 'OK',
+        onClick: async () => {
+          // Store original users for rollback
+          const originalUsers = [...users];
+          try {
+            setDeletingId(userId);
+            // Optimistic update: immediately remove user from UI
+            setUsers((prev) => prev.filter((u) => u.user_id !== userId));
+            // 1) Remove tenant membership
+            const { error: tmErr } = await supabase
+              .from("tenant_members")
+              .delete()
+              .eq("tenant_id", id)
+              .eq("user_id", userId);
+            if (tmErr) throw tmErr;
+            // 2) Revoke project permissions for projects in this tenant
+            const { data: tenantProjects, error: projErr } = await supabase
+              .from("projects")
+              .select("id")
+              .eq("tenant_id", id);
+            if (projErr) throw projErr;
+            const projectIds = (tenantProjects || []).map((p: { id: string }) => p.id);
+            if (projectIds.length > 0) {
+              const { error: ppErr } = await supabase
+                .from("project_permissions")
+                .delete()
+                .in("project_id", projectIds)
+                .eq("user_id", userId);
+              if (ppErr) throw ppErr;
+              // 3) Revoke credential permissions for credentials under those projects
+              const { data: creds, error: credErr } = await supabase
+                .from("credentials")
+                .select("id")
+                .in("project_id", projectIds);
+              if (credErr) throw credErr;
+              const credIds = (creds || []).map((c: { id: string }) => c.id);
+              if (credIds.length > 0) {
+                const { error: cpErr } = await supabase
+                  .from("credential_permissions")
+                  .delete()
+                  .in("credential_id", credIds)
+                  .eq("user_id", userId);
+                if (cpErr) throw cpErr;
+              }
+            }
+            // Success - single refresh to ensure consistency
+            setTimeout(() => {
+              void loadTenantAndUsers();
+            }, 500);
+          } catch (error) {
+            console.error("Failed to remove user:", error);
+            // Rollback optimistic update on error
+            setUsers(originalUsers);
+            toast.error(error instanceof Error ? error.message : "Failed to remove user");
+          } finally {
+            setDeletingId(null);
+          }
+        },
+      },
+      cancel: {
+        label: 'Cancel',
+        onClick: () => toast.dismiss(),
+      },
+    });
   }
 
   const handleRemovePending = useCallback(async (email: string) => {
@@ -464,7 +462,7 @@ export default function SettingsPage() {
     </div>
   ), []);
 
-  if (loading) return LoadingState;
+  if (loading || sessionLoading) return LoadingState;
 
   return (
     <div className="p-6">

@@ -19,7 +19,7 @@ export default function GrantPermissionModal({
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const queryClient = useQueryClient();
-  // Editing removed: no edit state
+
 
   const {
     permissions = [],
@@ -64,7 +64,6 @@ export default function GrantPermissionModal({
     return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
   };
 
-  // Editing removed: no level selection UI
 
   // 🔹 Grant new permission
   const handleGrant = async () => {
@@ -231,8 +230,6 @@ export default function GrantPermissionModal({
           </div>
         )}
       </div>
-
-      
     </div>
   );
 }

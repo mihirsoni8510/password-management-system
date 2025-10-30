@@ -32,7 +32,7 @@ export default function CreateTenantModal({
 
   useEffect(() => {
     setTenantName(tenant?.name || "");
-    setAdminEmail(""); // reset admin email when modal opens or tenant changes
+    setAdminEmail(""); 
   }, [tenant, open]);
 
   async function handleSave() {

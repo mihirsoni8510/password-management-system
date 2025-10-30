@@ -26,6 +26,7 @@ import {
 import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
+import { useSession } from '@/components/providers/session-provider';
 
 // Constants
 const DELETE_CONFIRM_TEXT = "delete my credential";
@@ -35,6 +36,7 @@ const COPY_TIMEOUT = 1500;
 export default function ProjectDetails() {
   const { id, proid } = useParams();
   const router = useRouter();
+  const { user, loading: sessionLoading } = useSession();
 
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,27 +66,20 @@ export default function ProjectDetails() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
 
-  // Memoized user role fetching
+  // Memoized user role fetching (use Provider)
   const fetchUserRole = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
     if (!user) {
       setRole(null);
       return;
     }
-
     const { data: tenantMembers, error } = await supabase
-      .from("tenant_members")
-      .select("role")
-      .eq("user_id", user.id);
-
+        .from("tenant_members")
+        .select("role")
+        .eq("user_id", user.id);
     if (error || !tenantMembers) {
       setRole(null);
       return;
     }
-
     if (tenantMembers.some((m) => m.role === "super_admin")) {
       setRole("super_admin");
     } else if (tenantMembers.some((m) => m.role === "admin")) {
@@ -92,12 +87,13 @@ export default function ProjectDetails() {
     } else {
       setRole("user");
     }
-  }, []);
+  }, [user]);
 
-  // Fetch current user role
   useEffect(() => {
-    fetchUserRole();
-  }, [fetchUserRole]);
+    if (!sessionLoading) {
+      fetchUserRole();
+    }
+  }, [fetchUserRole, sessionLoading]);
 
   // Memoized project fetching
   const fetchProject = useCallback(async () => {
@@ -229,7 +225,7 @@ export default function ProjectDetails() {
   }, []);
 
   // Early returns
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
   if (!project) return <p className="p-6">Project not found</p>;
 
   return (

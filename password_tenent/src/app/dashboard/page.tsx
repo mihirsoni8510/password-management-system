@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
 
 import { Project } from "@/types/types";
+import { useSession } from '@/components/providers/session-provider';
 
 // Types
 interface TenantMember {
@@ -27,6 +28,7 @@ const USER_ROLES = {
 type UserRole = typeof USER_ROLES[keyof typeof USER_ROLES];
 
 export default function Dashboard() {
+  const { user, loading: sessionLoading } = useSession();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [tenantId, setTenantId] = useState<string | null>(null);
@@ -70,17 +72,11 @@ export default function Dashboard() {
 
   const checkRoleAndLoad = useCallback(async () => {
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
       if (!user) {
         router.push("/login");
         return;
       }
-
       setUserName(getUserDisplayName(user));
-
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
         .select("role, tenant_id")
@@ -91,7 +87,6 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
-
 
       const userRole = determineUserRole(tenantMembers as TenantMember[]);
       setRole(userRole);
@@ -105,30 +100,24 @@ export default function Dashboard() {
       if (userTenantId) {
         const currentPath = window.location.pathname;
         const targetPath = `/dashboard/${userTenantId}`;
-        
+
         // If already on correct tenant page, just stop loading
         if (currentPath === targetPath) {
           setLoading(false);
           return;
         }
-        
         // If on main dashboard, redirect immediately
         if (currentPath === '/dashboard') {
-          // Use window.location for immediate, reliable redirect
           window.location.href = targetPath;
-          return; // Don't set loading false, let the redirect happen
+          return;
         }
-        
         return; // stop further loading of this generic page
       }
-
       if (!userTenantId) {
         setProjects([]);
         setLoading(false);
         return;
       }
-
-      // Load projects for the tenant
       const projectsData = await loadProjects(userTenantId);
       setProjects(projectsData);
       setLoading(false);
@@ -136,11 +125,13 @@ export default function Dashboard() {
       console.error("Error in checkRoleAndLoad:", error);
       setLoading(false);
     }
-  }, [router, determineUserRole, getUserDisplayName, loadProjects]);
+  }, [router, determineUserRole, getUserDisplayName, loadProjects, user]);
 
   useEffect(() => {
-    checkRoleAndLoad();
-  }, [checkRoleAndLoad]);
+    if (!sessionLoading) {
+      checkRoleAndLoad();
+    }
+  }, [checkRoleAndLoad, sessionLoading]);
 
   // Removed aggressive focus/visibility event handlers to reduce API calls
   // Real-time subscriptions and minimal polling provide sufficient updates
@@ -150,68 +141,62 @@ export default function Dashboard() {
     let cleanup: (() => void) | null = null;
 
     const setupRealtimeSubscription = async () => {
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+      if (!user) return;
 
-        if (!user) return;
+      const userId = user.id;
+      
+      let isChecking = false; // Prevent multiple simultaneous checks
 
-        const userId = user.id;
-        
-        let isChecking = false; // Prevent multiple simultaneous checks
+      // Debounced checkRoleAndLoad to prevent excessive calls
+      const debouncedCheck = () => {
+        if (isChecking) return;
+        isChecking = true;
+        checkRoleAndLoad().finally(() => {
+          isChecking = false;
+        });
+      };
 
-        // Debounced checkRoleAndLoad to prevent excessive calls
-        const debouncedCheck = () => {
-          if (isChecking) return;
-          isChecking = true;
-          checkRoleAndLoad().finally(() => {
-            isChecking = false;
-          });
-        };
-
-        // Single real-time subscription for tenant membership changes
-        const channel = supabase
-          .channel(`user-tenant-assignments-${userId}`)
-          .on(
-            'postgres_changes',
-            {
-              event: '*',
-              schema: 'public',
-              table: 'tenant_members',
-              filter: `user_id=eq.${userId}`
-            },
-            (payload) => {
-              // Single check when any change is detected
-              debouncedCheck();
-            }
-          )
-          .subscribe();
-
-        // Minimal polling as backup (every 2 minutes)
-        const pollInterval = setInterval(() => {
-          debouncedCheck();
-        }, 15000); // Reduced from 3s to 2 minutes
-
-        cleanup = () => {
-          try {
-            supabase.removeChannel(channel);
-            clearInterval(pollInterval);
-          } catch (error) {
-            console.error('Error cleaning up user tenant subscriptions:', error);
+      // Single real-time subscription for tenant membership changes
+      const channel = supabase
+        .channel(`user-tenant-assignments-${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'tenant_members',
+            filter: `user_id=eq.${userId}`
+          },
+          (payload) => {
+            // Single check when any change is detected
+            debouncedCheck();
           }
-        };
-      } catch (error) {
-        console.error('Error setting up real-time subscription:', error);
-      }
+        )
+        .subscribe();
+
+      // Minimal polling as backup (every 2 minutes)
+      const pollInterval = setInterval(() => {
+        debouncedCheck();
+      }, 15000); // Reduced from 3s to 2 minutes
+
+      cleanup = () => {
+        try {
+          supabase.removeChannel(channel);
+          clearInterval(pollInterval);
+        } catch (error) {
+          console.error('Error cleaning up user tenant subscriptions:', error);
+        }
+      };
     };
 
-    setupRealtimeSubscription();
+    if (!sessionLoading) {
+      setupRealtimeSubscription();
+    }
 
     return () => {
       if (cleanup) cleanup();
     };
-  }, [checkRoleAndLoad]);
+  }, [checkRoleAndLoad, user, sessionLoading]);
 
   // Memoized project handlers
   const handleSaved = useCallback((project: Project) => {
@@ -293,7 +278,7 @@ export default function Dashboard() {
   ), [projects, tenantId]);
 
   // Early return for loading state
-  if (loading) return LoadingState;
+  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
 
   // Show unassigned state if user has no tenant
   if (!tenantId) {

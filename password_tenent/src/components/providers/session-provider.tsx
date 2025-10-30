@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { supabase } from '@/lib/supabase';
 import { Session, User, AuthResponse } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
 interface SessionContextType {
   session: Session | null;
@@ -35,7 +36,39 @@ export function SessionProvider({ children }: SessionProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+
+  // Check session on route change
+  useEffect(() => {
+    let ignore = false;
+    const checkSessionOnRoute = async () => {
+      setLoading(true);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        // Try to refresh
+        const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+        if (!refreshed) {
+          setSessionExpired(true);
+          setLoading(false);
+          return;
+        } else {
+          setSession(refreshed);
+          setUser(refreshed.user);
+        }
+      } else {
+        setSession(session);
+        setUser(session.user);
+        setSessionExpired(false);
+      }
+      setLoading(false);
+    };
+    checkSessionOnRoute();
+    return () => {
+      ignore = true;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     let mounted = true;
@@ -172,6 +205,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
     loading,
     signOut,
   };
+
 
   return (
     <SessionContext.Provider value={value}>

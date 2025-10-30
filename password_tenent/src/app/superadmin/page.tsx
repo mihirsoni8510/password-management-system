@@ -15,8 +15,10 @@ import {
   updateTenant,
   deleteTenant,
 } from "@/actions/admin";
+import { useSession } from '@/components/providers/session-provider';
 
 export default function AdminDashboard() {
+  const { user, loading: sessionLoading } = useSession();
   const router = useRouter();
 
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -41,39 +43,27 @@ export default function AdminDashboard() {
   async function checkUserRoleAndLoad() {
     try {
       setLoading(true);
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
+      if (!user) {
         router.push("/login");
         return;
       }
-
       setUserName(user.user_metadata?.full_name || user.email || "Admin");
       setCurrentUserId(user.id);
-
       const { data: tenantMembers, error: membersError } = await supabase
         .from("tenant_members")
         .select("role")
         .eq("user_id", user.id);
-
       if (membersError) {
         toast.error(membersError.message);
         return;
       }
-
       const isSuperAdmin =
         tenantMembers?.some((m: Pick<TenantMember, "role">) => m.role === "super_admin") ?? false;
-
       if (!isSuperAdmin) {
         router.push("/dashboard");
         return;
       }
-
       setUserRole("super_admin");
-
       await loadTenants(user.id);
     } catch (err) {
       console.error("Error checking user role:", err);
@@ -119,10 +109,12 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    checkUserRoleAndLoad();
-  }, []);
+    if (!sessionLoading) {
+      checkUserRoleAndLoad();
+    }
+  }, [sessionLoading, user]);
 
-  if (loading) return <p className="p-6">Loading...</p>;
+  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
 
   const canManageTenants = userRole === "super_admin";
 

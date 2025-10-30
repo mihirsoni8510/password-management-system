@@ -131,13 +131,6 @@ export async function updateSession(request: NextRequest) {
     // Keep default role "user" on error or timeout
   }
 
-  // Store role into cookie for later checks
-  supabaseResponse.cookies.set("sb-user-role", role, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24 // 24 hours
-  });
 
   return supabaseResponse;
 }
