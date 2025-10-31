@@ -5,6 +5,7 @@ import "./globals.css";
 import Navbar from "@/components/navbar";
 import { Providers } from "./providers";
 import { GeistProviderWrapper } from "@/components/providers/geist-provider";
+
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({

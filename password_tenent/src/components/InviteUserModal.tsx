@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { inviteUserAction } from "@/actions/inviteUser";
 import { toast } from "sonner";
-
 import { InviteUserModalProps } from "@/types/types";
 
 export default function InviteUserModal({

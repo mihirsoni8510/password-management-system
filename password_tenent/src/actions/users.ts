@@ -282,8 +282,8 @@ export async function updateUserProfile(
   return data;
 }
 
-// Assign an existing user (by email) to a tenant without sending invite
-// Requires RLS policy: only a member with role IN ('admin','super_admin') for the same tenant can insert
+
+
 export async function addTenantMemberByEmail(args: {
   tenantId: string;
   email: string;
@@ -331,7 +331,7 @@ export async function addTenantMemberByEmail(args: {
   } else {
     const updatePayload: Record<string, unknown> = { role: args.role };
     updatePayload.user_id = userId;
-    updatePayload.email = emailLower; 
+    updatePayload.email = emailLower;
     updatePayload.status = 'active';
     const { error: updateErr } = await supabase
       .from('tenant_members')

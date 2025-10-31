@@ -103,14 +103,82 @@ export default function UsersPage() {
     setInviteModalOpen(false);
   }, [refetch]);
 
+  // Skeleton Components
+  const SkeletonRow = useCallback(() => (
+    <TableRow>
+      <TableCell>
+        <div className="h-4 bg-gray-200 rounded animate-pulse w-48"></div>
+      </TableCell>
+      <TableCell>
+        <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16"></div>
+      </TableCell>
+      <TableCell>
+        <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16"></div>
+      </TableCell>
+      <TableCell>
+        <div className="h-4 bg-gray-200 rounded animate-pulse w-24"></div>
+      </TableCell>
+      <TableCell>
+        <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="h-8 bg-gray-200 rounded animate-pulse w-8 ml-auto"></div>
+      </TableCell>
+    </TableRow>
+  ), []);
+
   // Memoized components
   const LoadingState = useMemo(() => (
-    <div className="p-6">
-      <div className="flex items-center justify-center">
-        <div className="text-lg">Loading users...</div>
+    <div className="p-6 space-y-6">
+      {/* Header Skeleton */}
+      <div className="flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-6 bg-gray-200 rounded animate-pulse"></div>
+          <div className="h-8 bg-gray-200 rounded animate-pulse w-64"></div>
+        </div>
+        <div className="h-10 bg-gray-200 rounded animate-pulse w-32"></div>
       </div>
+
+      {/* Users Table Skeleton */}
+      <Card>
+        <div className="p-6">
+          <div className="flex justify-between items-center mb-4">
+            <div className="h-6 bg-gray-200 rounded animate-pulse w-32"></div>
+          </div>
+          
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-10"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-12"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
+                </TableHead>
+                <TableHead className="text-right">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14 ml-auto"></div>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <SkeletonRow key={index} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
     </div>
-  ), []);
+  ), [SkeletonRow]);
 
   const ErrorState = useMemo(() => (
     <div className="p-6">

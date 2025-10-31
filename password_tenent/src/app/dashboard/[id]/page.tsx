@@ -14,10 +14,13 @@ import { getProjectUsers } from "@/actions/users";
 import { supabase } from "@/lib/supabase";
 import { getProjectsForUserInTenant } from "@/actions/projectPermissions";
 import { useTenantProjectsForUser } from "@/hooks/useProjectPermissions";
+import { useSession } from '@/components/providers/session-provider';
 
 export default function DashboardItemPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { user, loading: sessionLoading } = useSession(); // Use SessionProvider hook
+
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,16 +70,18 @@ export default function DashboardItemPage() {
 
           // Determine current user's role for this tenant
           try {
-            const { data: auth } = await supabase.auth.getUser();
-            const userId = auth.user?.id;
-            setCurrentUserId(userId || null);
-            setUserEmail(auth.user?.email ?? null);
-            if (userId) {
+            if (!user) {
+              router.push('/login');
+              return;
+            }
+            setCurrentUserId(user.id);
+            setUserEmail(user.email ?? null);
+            if (user.id) {
               const { data: tms } = await supabase
                 .from('tenant_members')
                 .select('role, tenant_id, user_id')
                 .eq('tenant_id', tenantData.tenant.id)
-                .eq('user_id', userId);
+                .eq('user_id', user.id);
               let role = tms && tms[0]?.role ? String(tms[0].role) : null;
 
               // If not a member, check if user is super_admin in any tenant
@@ -84,7 +89,7 @@ export default function DashboardItemPage() {
                 const { data: globalSA } = await supabase
                   .from('tenant_members')
                   .select('role')
-                  .eq('user_id', userId)
+                  .eq('user_id', user.id)
                   .eq('role', 'super_admin');
                 if (globalSA && globalSA.length > 0) {
                   role = 'super_admin';
@@ -130,8 +135,11 @@ export default function DashboardItemPage() {
       }
     }
     
-    loadData();
-  }, [id, router]);
+    // Only load when user is defined and not loading
+    if (!sessionLoading) {
+      loadData();
+    }
+  }, [id, router, user, sessionLoading]);
 
   // Update projects when userProjects data changes (for regular users)
   useEffect(() => {
@@ -143,7 +151,8 @@ export default function DashboardItemPage() {
 
   // Single real-time subscription to detect when user gets removed from this tenant
   useEffect(() => {
-    if (!currentUserId || !tenantId) return;
+    if (!user?.id || !tenantId) return;
+    const currentUserId = user.id;
 
     let isChecking = false; // Prevent multiple simultaneous checks
 
@@ -210,22 +219,22 @@ export default function DashboardItemPage() {
       )
       .subscribe();
 
-    // Minimal polling as backup (every 5 seconds)
+    // Minimal polling as backup (every 5 minutes)
     const pollInterval = setInterval(() => {
       checkTenantAccess();
-    }, 5000);
+    }, 15000); // Reduced from 5s to 5 minutes
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };
-  }, [currentUserId, tenantId, router]);
+  }, [user?.id, tenantId, router]);
 
   const handleCreateProject = async (projectData: Project) => {
     setProjects((prev) => [...prev, projectData]);
   };
 
-  if (loading || roleLoading) return <p className="p-6">Loading...</p>;
+  if (loading || roleLoading || sessionLoading) return <p className="p-6">Loading...</p>;
   if (!item) return <p className="p-6">Not found</p>;
 
   return (

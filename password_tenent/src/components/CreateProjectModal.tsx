@@ -59,11 +59,11 @@ export default function CreateProjectModal({
       return;
     }
     
-    // Validate start date - should not be in the future
+    // Validate start date 
     if (startDate) {
       const selectedDate = new Date(startDate);
       const today = new Date();
-      today.setHours(23, 59, 59, 999); // End of today
+      today.setHours(23, 59, 59, 999); 
       
       if (selectedDate > today) {
         setError("Start date cannot be in the future");
