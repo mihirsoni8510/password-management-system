@@ -71,98 +71,91 @@ export function SessionProvider({ children }: SessionProviderProps) {
   }, [pathname]);
 
   useEffect(() => {
-    let mounted = true;
+    let isMounted = true;
+    let authChangeTimeout: NodeJS.Timeout | null = null;
+    let subscription: { unsubscribe: () => void } | null = null;
 
-    // Get initial session with retry logic and timeout
-    const getInitialSession = async () => {
-      let retryCount = 0;
-      const maxRetries = 3;
-      
-      while (retryCount <= maxRetries && mounted) {
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'visible') {
+        // When tab becomes active again, refresh session
         try {
-          // Add timeout to prevent hanging
-          const sessionPromise = supabase.auth.getSession();
-          const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error("Session fetch timeout")), 8000)
-          );
+          const { data: { session: refreshedSession }, error } = await supabase.auth.refreshSession();
+          if (error) throw error;
           
-          const result = await Promise.race([
-            sessionPromise,
-            timeoutPromise
-          ]);
+          if (isMounted && refreshedSession) {
+            setSession(refreshedSession);
+            setUser(refreshedSession.user);
+          }
+        } catch (error) {
+          console.error('Error refreshing session on visibility change:', error);
+        } finally {
+          if (isMounted) setLoading(false);
+        }
+      }
+    };
+
+    const getInitialSession = async () => {
+      if (!isMounted) return;
+      
+      setLoading(true);
+      let retryCount = 0;
+      const maxRetries = 2;
+
+      while (retryCount <= maxRetries && isMounted) {
+        try {
+          const { data: { session: initialSession }, error } = await supabase.auth.getSession();
           
-          if (result && typeof result === 'object' && 'data' in result) {
-            const { data: { session: initialSession }, error } = result as AuthResponse;
-            
-            if (error) {
-              console.error('Error getting initial session:', error);
-              
-              // Only try refresh if it's not a network error
-              if (!error.message?.includes('fetch failed') && !error.message?.includes('timeout')) {
-                const { data: { session: refreshedSession }, error: refreshError } = 
-                  await supabase.auth.refreshSession();
-                
-                if (!refreshError && refreshedSession && mounted) {
-                  setSession(refreshedSession);
-                  setUser(refreshedSession.user);
-                  return; // Success, exit function
-                }
-              }
-            } else if (initialSession && mounted) {
-              setSession(initialSession);
-              setUser(initialSession.user);
-              return; // Success, exit function
-            }
+          if (error) throw error;
+          
+          if (initialSession && isMounted) {
+            setSession(initialSession);
+            setUser(initialSession.user);
+            setLoading(false);
+            return;
           }
           
-          // If we get here, there was an error or no session
           break;
-          
         } catch (error) {
           console.error(`Session initialization error (attempt ${retryCount + 1}):`, error);
           retryCount++;
           
           if (retryCount <= maxRetries) {
-            // Wait before retry (exponential backoff)
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, retryCount) * 500));
+            await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
+          } else if (isMounted) {
+            setLoading(false);
           }
         }
       }
       
-      // Final cleanup
-      if (mounted) {
+      if (isMounted) {
         setLoading(false);
       }
     };
 
+    // Add visibility change listener
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    // Get initial session
     getInitialSession();
 
-    // Listen for auth changes with debouncing to prevent rapid state updates
-    let authChangeTimeout: NodeJS.Timeout | null = null;
-    
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    // Set up auth state change listener
+    const { data } = supabase.auth.onAuthStateChange(
       async (event, currentSession) => {
-        if (!mounted) return;
+        if (!isMounted) return;
         
-        // Debounce auth state changes to prevent rapid successive updates
+        // Clear any pending timeout
         if (authChangeTimeout) {
           clearTimeout(authChangeTimeout);
         }
         
+        // Debounce the state update
         authChangeTimeout = setTimeout(() => {
-          if (!mounted) return;
-          
-          console.log('Auth event:', event);
+          if (!isMounted) return;
           
           setSession(currentSession);
           setUser(currentSession?.user ?? null);
-          
-          // Only set loading to false if we're not in the middle of a refresh
-          if (event !== 'TOKEN_REFRESHED') {
-            setLoading(false);
-          }
+          setLoading(false);
 
-          // Handle different auth events
           switch (event) {
             case 'SIGNED_OUT':
               router.push('/login');
@@ -172,16 +165,20 @@ export function SessionProvider({ children }: SessionProviderProps) {
               break;
             case 'SIGNED_IN':
               console.log('User signed in successfully');
-              setLoading(false); // Ensure loading is false on sign in
               break;
           }
-        }, 300); // 300ms debounce for session provider
+        }, 100);
       }
     );
+    
+    subscription = data.subscription;
 
+    // Cleanup function
     return () => {
-      mounted = false;
-      subscription.unsubscribe();
+      isMounted = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (authChangeTimeout) clearTimeout(authChangeTimeout);
+      if (subscription) subscription.unsubscribe();
     };
   }, [router]);
 

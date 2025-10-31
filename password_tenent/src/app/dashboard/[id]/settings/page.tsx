@@ -223,9 +223,6 @@ export default function SettingsPage() {
     if (id && !sessionLoading && user) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers, sessionLoading, user]);
 
-  // Removed aggressive focus/visibility event handlers to reduce API calls
-
-
   // Enhanced Realtime: immediate updates for tenant member changes with optimistic UI
   useEffect(() => {
     if (!id || sessionLoading || !user) return;
