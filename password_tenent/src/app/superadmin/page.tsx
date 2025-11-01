@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,9 @@ export default function AdminDashboard() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  
+  // Track if role check has been completed for current user
+  const roleCheckedRef = useRef<string | null>(null);
 
   const [openTenantModal, setOpenTenantModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
@@ -42,13 +45,20 @@ export default function AdminDashboard() {
 
   async function checkUserRoleAndLoad() {
     try {
-      setLoading(true);
       if (!user) {
         router.push("/login");
         return;
       }
+      
+      // Prevent redundant loading if already checked for this user
+      if (roleCheckedRef.current === user.id && userRole && !loading) {
+        return;
+      }
+      
+      setLoading(true);
       setUserName(user.user_metadata?.full_name || user.email || "Admin");
       setCurrentUserId(user.id);
+      roleCheckedRef.current = user.id;
       const { data: tenantMembers, error: membersError } = await supabase
         .from("tenant_members")
         .select("role")
@@ -109,10 +119,10 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (!sessionLoading) {
+    if (!sessionLoading && user?.id) {
       checkUserRoleAndLoad();
     }
-  }, [sessionLoading, user]);
+  }, [sessionLoading, user?.id]); // Use user.id instead of user object to prevent unnecessary re-runs
 
   if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
 

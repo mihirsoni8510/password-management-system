@@ -17,16 +17,19 @@ export const supabase = createBrowserClient(
 // Enhanced session management
 let sessionCheckInterval: NodeJS.Timeout | null = null;
 
-// Auto-refresh session every 10 minutes to prevent expiration (further reduced frequency)
-let isRefreshing = false; // Flag to prevent concurrent refreshes
+let isRefreshing = false;
 
 const startSessionRefresh = () => {
   if (sessionCheckInterval) return; // Already running
   
   sessionCheckInterval = setInterval(async () => {
+    // Skip if tab is not visible to prevent unnecessary background operations
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      return;
+    }
+    
     // Skip if already refreshing to prevent concurrent operations
     if (isRefreshing) {
-      console.log('Session refresh already in progress, skipping...');
       return;
     }
     
@@ -48,23 +51,22 @@ const startSessionRefresh = () => {
         const { data: { session }, error } = result as AuthResponse;
         
         if (session && !error) {
-          // Check if session expires in next 15 minutes (further increased buffer)
+          // Check if session expires in next 20 minutes (conservative buffer)
           const expiresAt = new Date((session.expires_at || 0) * 1000);
           const now = new Date();
           const minutesUntilExpiry = (expiresAt.getTime() - now.getTime()) / (1000 * 60);
           
-          if (minutesUntilExpiry < 15) {
-            console.log('Refreshing session proactively...');
+          if (minutesUntilExpiry < 20) {
             await supabase.auth.refreshSession();
           }
         }
       }
     } catch (error) {
-      console.error('Session refresh error:', error);
+      // Silent error handling - session will be checked again on next interval
     } finally {
       isRefreshing = false;
     }
-  }, 10 * 60 * 1000); // Check every 10 minutes (further reduced frequency)
+  }, 15 * 60 * 1000); // Check every 15 minutes (reduced frequency to minimize overhead)
 };
 
 // Stop session refresh
@@ -85,15 +87,11 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
   
   authEventTimeout = setTimeout(() => {
-    console.log('Auth state changed:', event);
-    
+
     if (event === 'SIGNED_IN' && session) {
       startSessionRefresh();
     } else if (event === 'SIGNED_OUT') {
       stopSessionRefresh();
-    } else if (event === 'TOKEN_REFRESHED') {
-      console.log('Token refreshed successfully');
-      // Don't restart session refresh on token refresh to avoid loops
     }
   }, 500); // 500ms debounce
 });

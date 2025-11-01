@@ -77,19 +77,26 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
     const handleVisibilityChange = async () => {
       if (document.visibilityState === 'visible') {
-        // When tab becomes active again, refresh session
+        // When tab becomes active, validate session and trigger state update
         try {
-          const { data: { session: refreshedSession }, error } = await supabase.auth.refreshSession();
+          const { data: { session: currentSession }, error } = await supabase.auth.getSession();
           if (error) throw error;
           
-          if (isMounted && refreshedSession) {
-            setSession(refreshedSession);
-            setUser(refreshedSession.user);
+          if (isMounted) {
+            if (!currentSession && session) {
+              // Session expired, clear state
+              setSession(null);
+              setUser(null);
+            } else if (currentSession) {
+              // Session exists - always update to trigger child component re-renders
+              // This ensures Navbar and other components refresh their state
+              setSession(currentSession);
+              setUser(currentSession.user);
+              setLoading(false); // Ensure loading is false
+            }
           }
         } catch (error) {
-          console.error('Error refreshing session on visibility change:', error);
-        } finally {
-          if (isMounted) setLoading(false);
+          console.error('Error validating session on visibility change:', error);
         }
       }
     };

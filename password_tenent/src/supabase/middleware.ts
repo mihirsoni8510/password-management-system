@@ -51,9 +51,7 @@ export async function updateSession(request: NextRequest) {
     error: userError,
   } = await supabase.auth.getUser();
 
-  if (userError || !user) {
-    console.error("Error getting user:", userError);
-  }
+  // User validation handled by redirect logic below
 
   // PUBLIC PATHS (don’t redirect)
   const publicPaths = ["/login", "/favicon.ico"];
@@ -127,10 +125,8 @@ export async function updateSession(request: NextRequest) {
       }
     }
   } catch (error) {
-    console.error("Error fetching user role (using default):", error);
     // Keep default role "user" on error or timeout
   }
-
 
   return supabaseResponse;
 }
