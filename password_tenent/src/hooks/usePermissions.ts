@@ -110,7 +110,6 @@ export function usePermissions(
       }));
     },
     enabled: !!credentialId && !!projectId,
-    // Optimize React Query behavior
     staleTime: 30000, // Consider data fresh for 30 seconds
     refetchOnWindowFocus: false, // Don't refetch on window focus
     refetchOnMount: false, // Don't refetch on component mount if data exists

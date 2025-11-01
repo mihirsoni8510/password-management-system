@@ -7,15 +7,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
 import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types";
 
-
-
-
-
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<Role>(fixedRole ?? "view");
   const [showAllUsers, setShowAllUsers] = useState(false);
-
   const { data: permissions = [], isLoading } = useProjectPermissions(projectId);
   const { mutateAsync: upsert, isPending: isSaving } = useUpsertProjectPermission();
   const { mutateAsync: revoke, isPending: isRevoking } = useRevokeProjectPermission();
@@ -43,7 +38,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       setSelectedRole("view");
     } catch (error) {
       console.error("Error granting permission:", error);
-      // The optimistic update will be rolled back automatically
     }
   }
 
@@ -52,7 +46,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       await revoke({ projectId, userId });
     } catch (error) {
       console.error("Error revoking permission:", error);
-      // The optimistic update will be rolled back automatically
     }
   }
 

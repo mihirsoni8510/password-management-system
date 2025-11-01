@@ -9,11 +9,9 @@ export default async function CredentialDetailPage({ params }: PageProps) {
   const { credentialId } = params;
 
   let credential: Credential | null = null;
-  try {
-    credential = await getCredential(credentialId);
-  } catch (e) {
-    // Swallow errors to avoid build-time issues; show not found state instead
-  }
+
+  credential = await getCredential(credentialId);
+
 
   return (
     <div className="max-w-3xl mx-auto p-6">

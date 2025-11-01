@@ -154,8 +154,7 @@ export default function DashboardItemPage() {
     if (!user?.id || !tenantId) return;
     const currentUserId = user.id;
 
-    let isChecking = false; // Prevent multiple simultaneous checks
-
+    let isChecking = false; 
     // Check if user still has access to this tenant (with debouncing)
     const checkTenantAccess = async () => {
       if (isChecking) return; // Prevent multiple simultaneous calls
@@ -213,7 +212,6 @@ export default function DashboardItemPage() {
           filter: `user_id=eq.${currentUserId}`
         },
         (payload) => {
-          // Single check when any change is detected
           checkTenantAccess();
         }
       )

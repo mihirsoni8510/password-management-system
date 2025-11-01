@@ -133,9 +133,6 @@ export default function Dashboard() {
     }
   }, [checkRoleAndLoad, sessionLoading]);
 
-  // Removed aggressive focus/visibility event handlers to reduce API calls
-  // Real-time subscriptions and minimal polling provide sufficient updates
-
   // Real-time subscription for tenant assignments - user side
   useEffect(() => {
     let cleanup: (() => void) | null = null;

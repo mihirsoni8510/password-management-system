@@ -168,10 +168,8 @@ export function SessionProvider({ children }: SessionProviderProps) {
               router.push('/login');
               break;
             case 'TOKEN_REFRESHED':
-              console.log('Token refreshed successfully');
               break;
             case 'SIGNED_IN':
-              console.log('User signed in successfully');
               break;
           }
         }, 100);

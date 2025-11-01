@@ -12,14 +12,12 @@ export function useTenants() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    // Subscribe to tenants table changes
     const channel = supabase
       .channel('realtime-tenants')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tenants' },
         (_payload) => {
-          // Any change could affect the list
           queryClient.invalidateQueries({ queryKey: ['tenants'] })
         }
       )
@@ -51,7 +49,6 @@ export function useTenant(id: string) {
         { event: '*', schema: 'public', table: 'tenants', filter: `id=eq.${id}` },
         (_payload) => {
           queryClient.invalidateQueries({ queryKey: ['tenants', id] })
-          // also list might have changed (e.g., name)
           queryClient.invalidateQueries({ queryKey: ['tenants'] })
         }
       )
@@ -76,7 +73,6 @@ export function useTenantUsers(tenantId: string) {
 
   useEffect(() => {
     if (!tenantId) return
-    // Subscribe to tenant_members changes scoped to the tenant
     const channel = supabase
       .channel(`realtime-tenant-members-${tenantId}`)
       .on(

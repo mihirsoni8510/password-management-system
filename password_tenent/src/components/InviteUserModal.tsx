@@ -26,8 +26,6 @@ export default function InviteUserModal({
   const handleSubmit = async () => {
     try {
       setLoading(true);
-
-      // Invite new user by email
       if (!email) {
         toast.error("Email is required");
         return;
@@ -51,10 +49,8 @@ export default function InviteUserModal({
 
       toast.success(res.message);
 
-      // notify parent to refresh data immediately
       onSuccess?.();
 
-      // reset form
       setEmail("");
       onClose();
     } catch (err: unknown) {
@@ -87,8 +83,8 @@ export default function InviteUserModal({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button 
-            onClick={handleSubmit} 
+          <Button
+            onClick={handleSubmit}
             disabled={loading}
           >
             {loading ? "Sending..." : "Send Invite"}

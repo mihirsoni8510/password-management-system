@@ -28,10 +28,8 @@ export default function LoginPage() {
     if (result.role === 'super_admin') {
       router.push('/superadmin');
     } else if (result.role === 'unassigned') {
-      // Redirect unassigned users to dashboard where they'll see the proper unassigned state
       router.push('/dashboard');
     } else {
-      // Prefer tenant-specific dashboard when available
       if (result.tenantId) {
         router.push(`/dashboard/${result.tenantId}`);
       } else {

@@ -138,13 +138,18 @@ export default function Navbar() {
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const loadedUserIdRef = useRef<string | null>(null);
-  
+
+
+  useEffect(()=>{
+      setUser(sessionUser);
+  }, [sessionUser])
+
   // Sync local user state with SessionProvider
   useEffect(() => {
     // Only load if we haven't loaded for this user yet
     if (sessionUser && loadedUserIdRef.current !== sessionUser.id) {
       loadedUserIdRef.current = sessionUser.id;
-      setUser(sessionUser);
+
       // Also load tenant/role data
       const rehydrateFromSession = async () => {
         const { data, error } = await supabase
@@ -193,7 +198,7 @@ export default function Navbar() {
               }
             }
           } catch {
-            // ignore
+          
           }
         }
         setLoading(false);
@@ -370,8 +375,7 @@ export default function Navbar() {
   ) {
     return null;
   }
-
-  // Remove loading spinner entirely; always render navbar (show minimal/empty state if user is null)
+  console.log(user,"user")
 
   return (
     <>
@@ -501,7 +505,6 @@ export default function Navbar() {
 
                       </>
                     )}
-
 
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"

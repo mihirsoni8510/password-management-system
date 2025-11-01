@@ -31,7 +31,6 @@ const formSchema = z.object({
   service_name: z.string().min(1, "Service name is required"),
   url: z.string().url("Please enter a valid URL").or(z.literal("")),
   email: z.string().email("Please enter a valid email").or(z.literal("")),
-  // Allow empty string during edit; we'll enforce non-empty on create in onSubmit
   password: z.string().min(1, "Password is required").or(z.literal("")),
 });
 
@@ -88,7 +87,6 @@ const CreateCredentialsModal = memo(({
   onClose,
   onSaved,
 }: CreateCredentialsModalProps) => {
-  // Memoized default values to prevent form recreation
   const defaultValues = useMemo(() => ({
     service_name: credential?.service_name || "",
     url: credential?.url || "",
