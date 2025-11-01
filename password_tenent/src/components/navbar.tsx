@@ -132,13 +132,13 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user: sessionUser, loading: sessionLoading } = useSession();
-  const [user, setUser] = useState<User | null>(sessionUser);
+
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const loadedUserIdRef = useRef<string | null>(null);
-
+  const [user, setUser] = useState(sessionUser)
 
   useEffect(()=>{
       setUser(sessionUser);
@@ -207,7 +207,7 @@ export default function Navbar() {
     } else if (!sessionUser && user) {
       // Session cleared, clear navbar state
       loadedUserIdRef.current = null;
-      setUser(null);
+
       setTenantId(null);
       setRole(null);
     } else if (sessionUser && !sessionLoading) {
@@ -354,7 +354,6 @@ export default function Navbar() {
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(async (event) => {
       if (event === "SIGNED_OUT") {
-        setUser(null);
         setTenantId(null);
         setRole(null);
         queryClient.clear();
@@ -438,7 +437,6 @@ export default function Navbar() {
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={() => {
 
-                        setUser(null);
                         setTenantId(null);
                         setRole(null);
                         setLoading(false);
@@ -510,7 +508,7 @@ export default function Navbar() {
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={() => {
                         // Immediately clear state and redirect
-                        setUser(null);
+  
                         setTenantId(null);
                         setRole(null);
                         setLoading(false);
