@@ -243,15 +243,18 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
   const signOut = async () => {
     try {
-      setLoading(true);
+      // Clear state immediately for instant UI update
+      setSession(null);
+      setUser(null);
+      
       const { error } = await supabase.auth.signOut();
       if (error) {
         console.error('Sign out error:', error);
       }
+      
+      // Redirect will be handled by auth state change listener
     } catch (error) {
       console.error('Sign out error:', error);
-    } finally {
-      setLoading(false);
     }
   };
 

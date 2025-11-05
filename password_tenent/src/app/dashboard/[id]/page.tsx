@@ -57,6 +57,10 @@ export default function DashboardItemPage() {
   // Load data based on the current route
   useEffect(() => {
     async function loadData() {
+      if (!user) {
+        return;
+      }
+
       try {
         setLoading(true);
         
@@ -70,10 +74,6 @@ export default function DashboardItemPage() {
 
           // Determine current user's role for this tenant
           try {
-            if (!user) {
-              router.push('/login');
-              return;
-            }
             setCurrentUserId(user.id);
             setUserEmail(user.email ?? null);
             if (user.id) {
@@ -136,10 +136,17 @@ export default function DashboardItemPage() {
     }
     
     // Only load when user is defined and not loading
-    if (!sessionLoading) {
+    if (!sessionLoading && user) {
       loadData();
     }
   }, [id, router, user, sessionLoading]);
+
+  // Redirect to login if user logs out
+  useEffect(() => {
+    if (!sessionLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, sessionLoading, router]);
 
   // Update projects when userProjects data changes (for regular users)
   useEffect(() => {
@@ -231,6 +238,10 @@ export default function DashboardItemPage() {
   const handleCreateProject = async (projectData: Project) => {
     setProjects((prev) => [...prev, projectData]);
   };
+
+  if (!sessionLoading && !user) {
+    return null;
+  }
 
   if (loading || roleLoading || sessionLoading) return <p className="p-6">Loading...</p>;
   if (!item) return <p className="p-6">Not found</p>;

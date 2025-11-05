@@ -131,7 +131,7 @@ function Breadcrumb({
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user: sessionUser, loading: sessionLoading } = useSession();
+  const { user: sessionUser, loading: sessionLoading, signOut } = useSession();
 
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
@@ -434,14 +434,17 @@ export default function Navbar() {
                   <>
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                      onClick={() => {
-
+                      onClick={async () => {
                         setTenantId(null);
                         setRole(null);
                         setLoading(false);
                         queryClient.clear();
+                        
+                        // Use SessionProvider's signOut method
+                        await signOut();
+                        
+                        // Redirect to login
                         router.push("/login");
-                        supabase.auth.signOut();
                       }}
                     >
                       Logout
@@ -512,11 +515,11 @@ export default function Navbar() {
                         setLoading(false);
                         queryClient.clear();
                         
-                        // Sign out first
-                        await supabase.auth.signOut();
+                        // Use SessionProvider's signOut method
+                        await signOut();
                         
-                        // Then redirect to login
-                        window.location.href = '/login';
+                        // Redirect to login
+                        router.push("/login");
                       }}
                     >
                       Logout
