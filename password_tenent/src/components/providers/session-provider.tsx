@@ -42,31 +42,85 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
   // Check session on route change
   useEffect(() => {
-    let ignore = false;
-    const checkSessionOnRoute = async () => {
+    let isMounted = true;
+    
+    const checkSession = async () => {
+      if (!isMounted) return;
+      
       setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        // Try to refresh
-        const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-        if (!refreshed) {
-          setSessionExpired(true);
-          setLoading(false);
-          return;
-        } else {
-          setSession(refreshed);
-          setUser(refreshed.user);
+      
+      try {
+        // First try to get the current session
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (error) throw error;
+        
+        if (!session) {
+          // If no session, try to refresh
+          const { data: { session: refreshed }, error: refreshError } = 
+            await supabase.auth.refreshSession();
+            
+          if (refreshError) throw refreshError;
+          
+          if (refreshed) {
+            if (isMounted) {
+              setSession(refreshed);
+              setUser(refreshed.user);
+              setSessionExpired(false);
+            }
+          } else {
+            if (isMounted) {
+              setSessionExpired(true);
+            }
+          }
+        } else if (isMounted) {
+          // We have a valid session
+          setSession(session);
+          setUser(session.user);
+          setSessionExpired(false);
         }
-      } else {
-        setSession(session);
-        setUser(session.user);
-        setSessionExpired(false);
+      } catch (error) {
+        console.error('Session check error:', error);
+        if (isMounted) {
+          setSessionExpired(true);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
-      setLoading(false);
     };
-    checkSessionOnRoute();
+    
+    checkSession();
+    
+    // Set up auth state change listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!isMounted) return;
+      
+      if (event === 'SIGNED_IN') {
+        // When signed in, update the session and user
+        if (session) {
+          setSession(session);
+          setUser(session.user);
+          setSessionExpired(false);
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setUser(null);
+        setSessionExpired(true);
+      } else if (event === 'TOKEN_REFRESHED') {
+        // Update session on token refresh
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        if (currentSession) {
+          setSession(currentSession);
+          setUser(currentSession.user);
+        }
+      }
+    });
+    
     return () => {
-      ignore = true;
+      isMounted = false;
+      subscription?.unsubscribe();
     };
   }, [pathname]);
 

@@ -16,25 +16,27 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
 
-    const result = await signInWithPassword(email, password);
-    
-    if (result.error) {
-      setError(result.error);
-      setLoading(false);
-      return;
-    }
-
-    // Redirect based on role
-    if (result.role === 'super_admin') {
-      router.push('/superadmin');
-    } else if (result.role === 'unassigned') {
-      router.push('/dashboard');
-    } else {
-      if (result.tenantId) {
-        router.push(`/dashboard/${result.tenantId}`);
-      } else {
-        router.push('/dashboard');
+    try {
+      const result = await signInWithPassword(email, password);
+      
+      if (result.error) {
+        setError(result.error);
+        setLoading(false);
+        return;
       }
+
+      // Force a hard refresh to ensure all session data is loaded
+      if (result.role === 'super_admin') {
+        window.location.href = '/superadmin';
+      } else if (result.role === 'unassigned') {
+        window.location.href = '/dashboard';
+      } else {
+        window.location.href = result.tenantId ? `/dashboard/${result.tenantId}` : '/dashboard';
+      }
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('An unexpected error occurred during login');
+      setLoading(false);
     }
   }
 

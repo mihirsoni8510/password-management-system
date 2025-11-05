@@ -374,7 +374,6 @@ export default function Navbar() {
   ) {
     return null;
   }
-  console.log(user,"user")
 
   return (
     <>
@@ -506,17 +505,18 @@ export default function Navbar() {
 
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                      onClick={() => {
-                        // Immediately clear state and redirect
-  
+                      onClick={async () => {
+                        // Clear local state and cache first
                         setTenantId(null);
                         setRole(null);
                         setLoading(false);
                         queryClient.clear();
-                        // Use router.push for navigation
-                        router.push("/login");
-                        // Sign out in background
-                        supabase.auth.signOut();
+                        
+                        // Sign out first
+                        await supabase.auth.signOut();
+                        
+                        // Then redirect to login
+                        window.location.href = '/login';
                       }}
                     >
                       Logout
