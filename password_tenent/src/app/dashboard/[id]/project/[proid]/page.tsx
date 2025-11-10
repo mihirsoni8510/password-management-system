@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { Shield } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { useSession } from '@/components/providers/session-provider';
@@ -555,17 +555,21 @@ function PermissionModal({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <Card className="p-6 w-[500px] max-h-[80vh] overflow-y-auto">
-        {isLoading && <p>Loading...</p>}
-
-        <div className="mt-4">
-          <GrantPermissionModal
-            key={`${credential.id}-${refreshKey}`}
-            credentialId={credential.id}
-            credential={credential}
-            users={users as User[]}
-            onGrant={handleGrant}
-          />
-        </div>
+        {isLoading ? (
+          <div className="flex justify-center p-4">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <GrantPermissionModal
+              key={`${credential.id}-${refreshKey}`}
+              credentialId={credential.id}
+              credential={credential}
+              users={users as User[]}
+              onGrant={handleGrant}
+            />
+          </div>
+        )}
 
         <div className="mt-6 flex justify-end">
           <Button variant="outline" onClick={onClose}>

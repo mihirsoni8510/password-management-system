@@ -133,14 +133,22 @@ export async function getAuthUsers() {
       throw new Error('Not authenticated')
     }
 
-    // Check current user's highest role across all tenants
+    // Check if current user is a super admin
+    const { data: superAdminCheck } = await supabase
+      .from('super_admins')
+      .select('user_id')
+      .eq('user_id', currentUser.id)
+      .maybeSingle()
+    
+    const isCurrentUserSuperAdmin = !!superAdminCheck
+    
+    // Get current user's roles from tenant_members
     const { data: currentUserRoles } = await supabase
       .from('tenant_members')
       .select('role')
       .eq('user_id', currentUser.id)
 
     const roles = currentUserRoles?.map(r => r.role) || []
-    const isCurrentUserSuperAdmin = roles.includes('super_admin')
     const isCurrentUserAdmin = roles.includes('admin')
 
     // Regular users cannot access user list
@@ -157,6 +165,14 @@ export async function getAuthUsers() {
 
     // Get all user roles to filter based on current user's permissions
     const userIds = users.map(u => u.id)
+    
+    // Get super admins first
+    const { data: superAdmins } = await supabase
+      .from('super_admins')
+      .select('user_id')
+      .in('user_id', userIds)
+    
+    // Get tenant member roles
     const { data: allUserRoles } = await supabase
       .from('tenant_members')
       .select('user_id, role')
@@ -164,11 +180,18 @@ export async function getAuthUsers() {
 
     // Create a map of user roles (highest role per user)
     const userRoleMap = new Map<string, string>()
+    
+    // First, set super admin roles
+    superAdmins?.forEach(sa => {
+      userRoleMap.set(sa.user_id, 'super_admin')
+    })
+    
+    // Then set other roles, but don't override super_admin
     allUserRoles?.forEach(ur => {
       const currentRole = userRoleMap.get(ur.user_id)
       if (!currentRole || 
-          (ur.role === 'super_admin') || 
-          (ur.role === 'admin' && currentRole !== 'super_admin')) {
+          (ur.role === 'admin' && currentRole !== 'super_admin') ||
+          (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
         userRoleMap.set(ur.user_id, ur.role)
       }
     })
@@ -357,4 +380,3 @@ export async function getMyTenants(): Promise<Array<{
 
   return flattened
 }
-
