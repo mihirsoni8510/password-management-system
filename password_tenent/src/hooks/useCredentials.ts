@@ -149,9 +149,7 @@ export function useDeleteCredential() {
     { previousCredentials: unknown; projectId: string }
   >({
     mutationFn: ({ id, projectId }) => deleteCredential(id, projectId) as Promise<void>,
-    // Optimistic update - immediately remove from UI
     onMutate: async ({ id, projectId }) => {
-      // Cancel any outgoing refetches (so they don't overwrite our optimistic update)
       await queryClient.cancelQueries({ 
         queryKey: ['projects', projectId, 'credentials'] 
       })
@@ -211,8 +209,6 @@ export function useUpdatePermission() {
     mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updatePermission>[1]) => 
       updatePermission(id, updates),
     onSuccess: (data) => {
-      // Minimal invalidation - let optimistic updates handle the UI
-      // Only invalidate tenant queries for user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
       })

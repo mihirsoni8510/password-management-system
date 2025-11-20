@@ -77,7 +77,7 @@ export default function GrantPermissionModal({
 
     // Create optimistic permission for immediate UI update
     const optimisticPermission: PermissionWithUser = {
-      id: `temp-${Date.now()}`, // Temporary ID
+      id: `temp-${Date.now()}`, 
       user_id: selectedUserId,
       credential_id: credentialId,
       can_view: true,

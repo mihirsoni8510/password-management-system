@@ -72,10 +72,15 @@ export default function Dashboard() {
 
   const checkRoleAndLoad = useCallback(async () => {
     try {
-      if (!user) {
+      if (!user && !sessionLoading) {
         router.push("/login");
         return;
       }
+      
+      if (!user) {
+        return; 
+      }
+      
       setUserName(getUserDisplayName(user));
       const { data: tenantMembers, error: tenantError } = await supabase
         .from("tenant_members")
@@ -132,9 +137,6 @@ export default function Dashboard() {
       checkRoleAndLoad();
     }
   }, [checkRoleAndLoad, sessionLoading]);
-
-  // Removed aggressive focus/visibility event handlers to reduce API calls
-  // Real-time subscriptions and minimal polling provide sufficient updates
 
   // Real-time subscription for tenant assignments - user side
   useEffect(() => {
@@ -278,7 +280,15 @@ export default function Dashboard() {
   ), [projects, tenantId]);
 
   // Early return for loading state
-  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
+  if (loading || sessionLoading) {
+    if (!sessionLoading && !user) {
+      return null;
+    }
+    return <p className="p-6">Loading...</p>;
+  }
+  if (!user) {
+    return null;
+  }
 
   // Show unassigned state if user has no tenant
   if (!tenantId) {

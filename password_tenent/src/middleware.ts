@@ -6,10 +6,7 @@ export async function middleware(request: NextRequest) {
 
   // Read role from cookie (set in updateSession)
   const role = response.cookies.get("sb-user-role")?.value || "user";
-
   const { pathname } = request.nextUrl;
-
-
   return response;
 }
 

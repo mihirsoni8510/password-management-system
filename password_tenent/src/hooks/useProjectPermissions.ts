@@ -14,7 +14,6 @@ import type { ProjectPermissionRecord, Project } from "@/types/types";
 export function useProjectPermissions(projectId: string) {
   const queryClient = useQueryClient();
 
-  // Set up real-time subscription for project permissions
   useEffect(() => {
     if (!projectId) return;
 
@@ -29,12 +28,11 @@ export function useProjectPermissions(projectId: string) {
           filter: `project_id=eq.${projectId}`
         },
         (payload) => {
-          // Force immediate refetch
+
           queryClient.refetchQueries({
             queryKey: ["project-permissions", projectId],
           });
-          
-          // Also invalidate broader queries
+
           queryClient.invalidateQueries({
             queryKey: ["tenants"],
           });
@@ -78,38 +76,38 @@ export function useUpsertProjectPermission() {
           granted_at: new Date().toISOString(),
         };
 
-        // Check if permission already exists (update) or is new (insert)
+
         const existingIndex = previousPermissions.findIndex(p => p.user_id === variables.user_id);
         let optimisticPermissions;
-        
+
         if (existingIndex >= 0) {
-          // Update existing permission
+
           optimisticPermissions = [...previousPermissions];
           optimisticPermissions[existingIndex] = newPermission;
         } else {
-          // Add new permission
+
           optimisticPermissions = [...previousPermissions, newPermission];
         }
 
         queryClient.setQueryData(["project-permissions", variables.project_id], optimisticPermissions);
       }
 
-      // Return a context object with the snapshotted value
+
       return { previousPermissions };
     },
     onError: (err, variables, context) => {
-      // If the mutation fails, use the context returned from onMutate to roll back
+
       if (context?.previousPermissions) {
         queryClient.setQueryData(["project-permissions", variables.project_id], context.previousPermissions);
       }
     },
     onSettled: (data, error, variables) => {
-      // Always refetch after error or success to ensure we have the latest data
+
       queryClient.invalidateQueries({
         queryKey: ["project-permissions", variables.project_id],
       });
-      
-      // Also invalidate user's project list
+
+
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
       });
@@ -123,34 +121,32 @@ export function useRevokeProjectPermission() {
     mutationFn: ({ projectId, userId }: { projectId: string; userId: string }) =>
       revokeProjectPermission(projectId, userId),
     onMutate: async (variables) => {
-      // Cancel any outgoing refetches
+
       await queryClient.cancelQueries({ queryKey: ["project-permissions", variables.projectId] });
 
-      // Snapshot the previous value
+
       const previousPermissions = queryClient.getQueryData<ProjectPermissionRecord[]>(["project-permissions", variables.projectId]);
 
-      // Optimistically update by removing the permission
       if (previousPermissions) {
         const optimisticPermissions = previousPermissions.filter(p => p.user_id !== variables.userId);
         queryClient.setQueryData(["project-permissions", variables.projectId], optimisticPermissions);
       }
 
-      // Return a context object with the snapshotted value
       return { previousPermissions };
     },
     onError: (err, variables, context) => {
-      // If the mutation fails, use the context returned from onMutate to roll back
+
       if (context?.previousPermissions) {
         queryClient.setQueryData(["project-permissions", variables.projectId], context.previousPermissions);
       }
     },
     onSettled: (_, error, variables) => {
-      // Always refetch after error or success to ensure we have the latest data
+
       queryClient.invalidateQueries({
         queryKey: ["project-permissions", variables.projectId],
       });
-      
-      // Also invalidate user's project list
+
+
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
       });
@@ -161,7 +157,6 @@ export function useRevokeProjectPermission() {
 export function useTenantProjectsForUser(tenantId: string, userId: string) {
   const queryClient = useQueryClient();
 
-  // Set up real-time subscription for user's project access changes
   useEffect(() => {
     if (!tenantId || !userId) return;
 
@@ -176,14 +171,13 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          console.log('Project permission change detected:', payload);
-          
-          // Immediately refetch the user's projects for instant updates
+
+
           queryClient.refetchQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],
           });
-          
-          // Also invalidate to ensure cache consistency
+
+
           queryClient.invalidateQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],
           });
@@ -204,8 +198,8 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
     queryKey: ["tenants", tenantId, "projects", "for-user", userId],
     queryFn: () => getProjectsForUserInTenant(tenantId, userId),
     enabled: !!tenantId && !!userId,
- 
-    refetchIntervalInBackground: false, // Disable background polling
-    staleTime: 5 * 60 * 1000, // 5 minutes stale time
+
+    refetchIntervalInBackground: false,
+    staleTime: 5 * 60 * 1000,
   });
 }

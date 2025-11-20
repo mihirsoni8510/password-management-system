@@ -51,7 +51,6 @@ export default function CreateTenantModal({
 
     try {
       if (tenant?.id) {
-        // Update existing tenant
         const updatedTenant = await updateTenantMutation.mutateAsync({
           id: tenant.id,
           name: tenantName,
@@ -61,14 +60,11 @@ export default function CreateTenantModal({
           title: "Success",
           description: "Tenant updated successfully",
         });
-
         onCreated(updatedTenant);
       } else {
-        // Create new tenant
         const newTenant = await createTenant.mutateAsync({
           name: tenantName,
         });
-
         // If admin email is provided, invite them
         if (adminEmail) {
           try {
@@ -86,12 +82,10 @@ export default function CreateTenantModal({
             });
           }
         }
-
         toast({
           title: "Success",
           description: "Tenant created successfully",
         });
-
         onCreated(newTenant);
       }
 

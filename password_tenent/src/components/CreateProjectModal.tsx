@@ -58,7 +58,6 @@ export default function CreateProjectModal({
       setError("Tenant is required to create a project");
       return;
     }
-    
     // Validate start date 
     if (startDate) {
       const selectedDate = new Date(startDate);
@@ -82,7 +81,6 @@ export default function CreateProjectModal({
       };
 
       if (project?.id) {
-        // Update existing project
         const updatedProject = await updateProject.mutateAsync({
           id: project.id,
           ...projectData
@@ -100,7 +98,6 @@ export default function CreateProjectModal({
           tenant_id: tenantId,
           ...projectData
         });
-        
         toast({
           title: "Success",
           description: "Project created successfully",
@@ -108,7 +105,6 @@ export default function CreateProjectModal({
         
         onSaved(newProject);
       }
-      
       onClose();
       router.refresh();
     } catch (error) {

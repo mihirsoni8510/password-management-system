@@ -30,7 +30,6 @@ export async function signInWithPassword(email: string, password: string) {
   if (byUserId && byUserId.length > 0) {
     tenantMember = byUserId[0] as { role: string; tenant_id: string };
   } else {
-    // Fallback to email for legacy/unlinked rows
     const { data: byEmail, error: byEmailErr } = await supabase
       .from('tenant_members')
       .select('role, tenant_id')
@@ -41,11 +40,10 @@ export async function signInWithPassword(email: string, password: string) {
   }
 
   if (!tenantMember) {
-    // User exists but has no tenant membership - allow login but no tenant access
     revalidatePath('/');
     return { 
       success: true, 
-      role: 'unassigned', // Special role for users without tenant membership
+      role: 'unassigned',
       tenantId: null,
       message: 'Login successful. Please wait for an administrator to assign you to a tenant.'
     };

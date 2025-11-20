@@ -38,10 +38,10 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
       <td className="p-2 border capitalize">{user.role}</td>
       <td className="p-2 border">
         <span className={`capitalize px-2 py-1 rounded text-xs font-medium ${(user.status || '').toLowerCase() === 'active'
-            ? 'bg-green-100 text-green-800'
-            : (user.status || '').toLowerCase() === 'pending'
-              ? 'bg-yellow-100 text-yellow-800'
-              : 'bg-gray-100 text-gray-800'
+          ? 'bg-green-100 text-green-800'
+          : (user.status || '').toLowerCase() === 'pending'
+            ? 'bg-yellow-100 text-yellow-800'
+            : 'bg-gray-100 text-gray-800'
           }`}>
           {user.status || "Unknown"}
         </span>
@@ -51,9 +51,6 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
       <td className="p-2 border text-right">
         {(() => {
           const actions: JSX.Element[] = [];
-          // Remove button rules:
-          // - Allow removing 'user' (if not self)
-          // - Allow removing 'admin' if current viewer is admin or super admin (admin can remove admin they invited)
           if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
             const uid = user.user_id as string;
             actions.push(
@@ -109,7 +106,6 @@ export default function SettingsPage() {
   // Memoized data loading function with optimized queries
   const loadTenantAndUsers = useCallback(async () => {
     if (!id || !user) return;
-    // No more supabase.auth.getUser() - use user from provider
     setCurrentUserId(user.id);
 
     // Check membership of this tenant
@@ -148,7 +144,7 @@ export default function SettingsPage() {
       }
     }
 
-    // Fetch all members of this tenant (including email and status) via RLS-enabled client
+
     const { data: members, error: membersError } = await supabase
       .from("tenant_members")
       .select("user_id, role, email, status")
@@ -195,7 +191,7 @@ export default function SettingsPage() {
 
     // Map users + permissions
     const mapped = members
-      .filter((m) => m.email) // remove rows without email
+      .filter((m) => m.email)
       .map((m) => {
         const userPerms =
           permissions?.filter((p) => p.user_id === m.user_id) || [];
@@ -223,10 +219,7 @@ export default function SettingsPage() {
     if (id && !sessionLoading && user) void loadTenantAndUsers();
   }, [id, loadTenantAndUsers, sessionLoading, user]);
 
-  // Removed aggressive focus/visibility event handlers to reduce API calls
 
-
-  // Enhanced Realtime: immediate updates for tenant member changes with optimistic UI
   useEffect(() => {
     if (!id || sessionLoading || !user) return;
 
@@ -241,8 +234,8 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}`
         },
         (payload) => {
-          console.log('Real-time: New tenant member added', payload);
-          // Single refresh with minimal delay
+
+
           setTimeout(() => void loadTenantAndUsers(), 500);
         }
       )
@@ -255,8 +248,7 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}`
         },
         (payload) => {
-          console.log('Real-time: Tenant member updated', payload);
-          // Single refresh with minimal delay
+
           setTimeout(() => void loadTenantAndUsers(), 500);
         }
       )
@@ -329,11 +321,9 @@ export default function SettingsPage() {
       action: {
         label: 'OK',
         onClick: async () => {
-          // Store original users for rollback
           const originalUsers = [...users];
           try {
             setDeletingId(userId);
-            // Optimistic update: immediately remove user from UI
             setUsers((prev) => prev.filter((u) => u.user_id !== userId));
             // 1) Remove tenant membership
             const { error: tmErr } = await supabase

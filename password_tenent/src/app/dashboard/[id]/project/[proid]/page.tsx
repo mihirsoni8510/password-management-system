@@ -9,7 +9,6 @@ import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import GrantPermissionModal from "@/components/GrantPermissionModal";
 import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
-
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
@@ -23,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { Shield } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { useSession } from '@/components/providers/session-provider';
@@ -41,24 +40,15 @@ export default function ProjectDetails() {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
-
-  // Use the useCredentials hook for real-time credential updates
   const { data: credentials = [], isLoading: credLoading } = useCredentials(proid as string);
-
   const [editOpen, setEditOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
   const [editingCred, setEditingCred] = useState<Credential | null>(null);
-
-  // Permission modal
   const [permissionCred, setPermissionCred] = useState<Credential | null>(null);
-
-  // Project delete modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteProjectName, setDeleteProjectName] = useState("");
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
-
-  // Credential delete modal
   const [deleteCredModalOpen, setDeleteCredModalOpen] = useState(false);
   const [deleteCred, setDeleteCred] = useState<Credential | null>(null);
   const [deleteCredConfirmText, setDeleteCredConfirmText] = useState("");
@@ -113,12 +103,10 @@ export default function ProjectDetails() {
     }
   }, [proid]);
 
-  // Load project details
   useEffect(() => {
     if (proid) fetchProject();
   }, [proid, fetchProject]);
 
-  // Memoized modal handlers
   const openDeleteModal = useCallback(() => {
     setDeleteModalOpen(true);
     setDeleteProjectName("");
@@ -186,7 +174,6 @@ export default function ProjectDetails() {
 
     try {
       await deleteCredential(deleteCred.id, proid as string);
-      // No need to update local state - the useCredentials hook will handle the update automatically
       closeDeleteCredModal();
       toast.success('Credential deleted successfully');
     } catch (error) {
@@ -211,7 +198,6 @@ export default function ProjectDetails() {
     return role === "admin" || role === "super_admin";
   }, [role]);
 
-  // Copy handlers with cleanup
   const handleCopyEmail = useCallback((email: string, credId: string) => {
     navigator.clipboard.writeText(email);
     setCopiedEmailId(credId);
@@ -534,8 +520,7 @@ export default function ProjectDetails() {
         projectId={typeof proid === "string" ? proid : ""} // pass proid
         onClose={() => setCredOpen(false)}
         onSaved={(cred) => {
-          // No need to update local state - the useCredentials hook will handle the update automatically
-          // The hook subscribes to real-time changes and will refresh the credentials list
+
         }}
       />
 
@@ -570,17 +555,21 @@ function PermissionModal({
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <Card className="p-6 w-[500px] max-h-[80vh] overflow-y-auto">
-        {isLoading && <p>Loading...</p>}
-
-        <div className="mt-4">
-          <GrantPermissionModal
-            key={`${credential.id}-${refreshKey}`}
-            credentialId={credential.id}
-            credential={credential}
-            users={users as User[]}
-            onGrant={handleGrant}
-          />
-        </div>
+        {isLoading ? (
+          <div className="flex justify-center p-4">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <GrantPermissionModal
+              key={`${credential.id}-${refreshKey}`}
+              credentialId={credential.id}
+              credential={credential}
+              users={users as User[]}
+              onGrant={handleGrant}
+            />
+          </div>
+        )}
 
         <div className="mt-6 flex justify-end">
           <Button variant="outline" onClick={onClose}>

@@ -21,29 +21,10 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Try to refresh the session first
   const {
     data: { session },
     error: sessionError,
   } = await supabase.auth.getSession();
-
-  // If no session or session is expired, try to refresh
-  if (!session || sessionError) {
-    const { data: { session: refreshedSession }, error: refreshError } = 
-      await supabase.auth.refreshSession();
-    
-    if (refreshError || !refreshedSession) {
-      // Session refresh failed, user needs to login again
-      const publicPaths = ["/login", "/favicon.ico", "/set-password"];
-      if (publicPaths.some((path) => request.nextUrl.pathname.startsWith(path))) {
-        return supabaseResponse;
-      }
-      
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      return NextResponse.redirect(url);
-    }
-  }
 
   // Get user after session validation
   const {
@@ -51,9 +32,7 @@ export async function updateSession(request: NextRequest) {
     error: userError,
   } = await supabase.auth.getUser();
 
-  if (userError || !user) {
-    console.error("Error getting user:", userError);
-  }
+  // User validation handled by redirect logic below
 
   // PUBLIC PATHS (don’t redirect)
   const publicPaths = ["/login", "/favicon.ico"];
@@ -70,7 +49,7 @@ export async function updateSession(request: NextRequest) {
 
   // Get user role from tenant_members table (with timeout to prevent blocking)
   let role = "user"; // default role
-  
+
   try {
     // Add timeout to prevent middleware from hanging (increased from 2s to 5s)
     const rolePromise = supabase
@@ -79,14 +58,14 @@ export async function updateSession(request: NextRequest) {
       .eq("user_id", user.id)
       .single(); // Use single() for better performance if expecting one result
 
-    const timeoutPromise = new Promise((_, reject) => 
+    const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error("Role fetch timeout")), 5000)
     );
 
     // Add retry logic for failed requests
     let retryCount = 0;
     const maxRetries = 2;
-    
+
     while (retryCount <= maxRetries) {
       try {
         const result = await Promise.race([
@@ -115,7 +94,7 @@ export async function updateSession(request: NextRequest) {
               role = "user";
             }
           }
-          break; // Exit retry loop after successful query
+          break;
         }
       } catch (retryError) {
         retryCount++;
@@ -127,10 +106,7 @@ export async function updateSession(request: NextRequest) {
       }
     }
   } catch (error) {
-    console.error("Error fetching user role (using default):", error);
-    // Keep default role "user" on error or timeout
   }
-
 
   return supabaseResponse;
 }
