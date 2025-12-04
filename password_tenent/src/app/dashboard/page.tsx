@@ -37,6 +37,15 @@ export default function Dashboard() {
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const router = useRouter();
+  
+  const FullscreenLoader = useCallback(() => (
+    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">Loading your dashboard...</div>
+      </div>
+    </div>
+  ), []);
 
   // Memoized helper functions
   const determineUserRole = useCallback((tenantMembers: TenantMember[]): UserRole => {
@@ -235,7 +244,12 @@ export default function Dashboard() {
 
   // Memoized components
   const LoadingState = useMemo(() => (
-    <p className="p-6">Loading...</p>
+    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">Loading your dashboard...</div>
+      </div>
+    </div>
   ), []);
 
   const EmptyProjectsState = useMemo(() => (
@@ -284,7 +298,7 @@ export default function Dashboard() {
     if (!sessionLoading && !user) {
       return null;
     }
-    return <p className="p-6">Loading...</p>;
+    return <FullscreenLoader />;
   }
   if (!user) {
     return null;

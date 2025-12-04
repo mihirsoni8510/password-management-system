@@ -131,7 +131,7 @@ function Breadcrumb({
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user: sessionUser, loading: sessionLoading, signOut } = useSession();
+  const { user: sessionUser, loading: sessionLoading, isLoggingOut, signOut } = useSession();
 
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
@@ -378,8 +378,8 @@ export default function Navbar() {
   return (
     <>
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
-        {/* Only show navbar content when loading is done */}
-        {loading ? (
+        {/* Only show navbar content when loading is done and not logging out */}
+        {loading || isLoggingOut ? (
           <div style={{ height: 24, width: '100%' }} />
         ) : (
           <>
@@ -435,16 +435,13 @@ export default function Navbar() {
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={async () => {
+                        // Clear local state immediately
                         setTenantId(null);
                         setRole(null);
-                        setLoading(false);
                         queryClient.clear();
                         
-                        // Use SessionProvider's signOut method
+                        // Use SessionProvider's signOut method (handles redirect)
                         await signOut();
-                        
-                        // Redirect to login
-                        router.push("/login");
                       }}
                     >
                       Logout
@@ -462,14 +459,14 @@ export default function Navbar() {
                         {(selectedTenantId || tenantId) && (
                           <>
                             <Link
-                              href={`/dashboard/${selectedTenantId || tenantId}/users`}
-                            >
-                              Users
-                            </Link>
-                            <Link
                               href={`/dashboard/${selectedTenantId || tenantId}/settings`}
                             >
                               Settings
+                            </Link>
+                            <Link
+                              href={`/dashboard/${selectedTenantId || tenantId}/users`}
+                            >
+                              Users
                             </Link>
                           </>
                         )}
@@ -491,14 +488,14 @@ export default function Navbar() {
                         {selectedTenantId && (
                           <>
                             <Link
-                              href={`/dashboard/${selectedTenantId}/users`}
-                            >
-                              Users
-                            </Link>
-                            <Link
                               href={`/dashboard/${selectedTenantId}/settings`}
                             >
                               Settings
+                            </Link>
+                            <Link
+                              href={`/dashboard/${selectedTenantId}/users`}
+                            >
+                              Users
                             </Link>
                           </>
                         )}
@@ -509,17 +506,13 @@ export default function Navbar() {
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={async () => {
-                        // Clear local state and cache first
+                        // Clear local state immediately
                         setTenantId(null);
                         setRole(null);
-                        setLoading(false);
                         queryClient.clear();
                         
-                        // Use SessionProvider's signOut method
+                        // Use SessionProvider's signOut method (handles redirect)
                         await signOut();
-                        
-                        // Redirect to login
-                        router.push("/login");
                       }}
                     >
                       Logout
@@ -533,7 +526,7 @@ export default function Navbar() {
           </>
         )}
       </nav>
-      {!loading && (
+      {!loading && !isLoggingOut && (
         <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
       )}
     </>

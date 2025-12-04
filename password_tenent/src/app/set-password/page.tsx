@@ -340,7 +340,7 @@ export default function SetPasswordPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-2 mt-1 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+              className="w-104 px-4 py-2 mt-1 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter a strong password"
               disabled={authState.loading}
             />
@@ -348,7 +348,7 @@ export default function SetPasswordPage() {
 
           <Button
             onClick={handleSetPassword}
-            className="w-full py-2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="w-104 py-2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             disabled={authState.loading}
           >
             {authState.loading ? 'Setting up...' : 'Set Password'}

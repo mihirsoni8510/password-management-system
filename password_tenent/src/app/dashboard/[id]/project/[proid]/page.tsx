@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { Loader2, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { useSession } from '@/components/providers/session-provider';
@@ -55,6 +55,15 @@ export default function ProjectDetails() {
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
+  
+  const FullscreenLoader = () => (
+    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">Loading project...</div>
+      </div>
+    </div>
+  );
 
   // Memoized user role fetching (use Provider)
   const fetchUserRole = useCallback(async () => {
@@ -211,7 +220,7 @@ export default function ProjectDetails() {
   }, []);
 
   // Early returns
-  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
+  if (loading || sessionLoading) return <FullscreenLoader />;
   if (!project) return <p className="p-6">Project not found</p>;
 
   return (
@@ -236,14 +245,14 @@ export default function ProjectDetails() {
 
       {/* Delete Project Modal */}
       {deleteModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="p-6 w-[500px] max-w-[90vw]">
-            <div className="space-y-4">
-              <div>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 w-screen h-screen overflow-hidden" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, margin: 0, padding: 0 }}>
+          <Card className="p-9 w-[500px] max-w-[90vw] overflow-hidden border-0 shadow-xl">
+            <div className="space-y-6">
+              <div className="space-y-2">
                 <h2 className="text-xl font-semibold text-gray-900">
                   Delete Project
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-gray-600">
                   This will permanently delete the project and related resources
                   like Deployments, Domains and Environment Variables.
                 </p>
@@ -275,11 +284,12 @@ export default function ProjectDetails() {
                 </div>
               </div>
 
-              <div className="flex justify-center space-x-3 pt-4">
+              <div className="flex justify-end gap-4 pt-2">
                 <Button
                   variant="outline"
                   onClick={closeDeleteModal}
                   disabled={deleteLoading}
+                  className="min-w-[100px]"
                 >
                   Cancel
                 </Button>
@@ -287,8 +297,7 @@ export default function ProjectDetails() {
                   variant="destructive"
                   onClick={handleDeleteProject}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""
-                    }`}
+                  className={`min-w-[120px] ml-4 ${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Project"}
                 </Button>
@@ -301,7 +310,7 @@ export default function ProjectDetails() {
       {/* Delete Credential Modal */}
       {deleteCredModalOpen && deleteCred && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="p-6 w-[500px] max-w-[90vw]">
+          <Card className="p-6 px-7 w-[500px] max-w-[90vw]">
             <div className="space-y-4">
               <div>
                 <h2 className="text-xl font-semibold text-gray-900">
@@ -322,11 +331,11 @@ export default function ProjectDetails() {
                   type="text"
                   value={deleteCredConfirmText}
                   onChange={(e) => setDeleteCredConfirmText(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                  className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4">
+              <div className="flex justify-end space-x-3 pt-4 gap-3">
                 <Button
                   variant="outline"
                   onClick={closeDeleteCredModal}
@@ -394,14 +403,14 @@ export default function ProjectDetails() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>URL</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Password</TableHead>
+                  <TableHead className="text-center">Service</TableHead>
+                  <TableHead className="text-center">URL</TableHead>
+                  <TableHead className="text-center">Email</TableHead>
+                  <TableHead className="text-center">Password</TableHead>
                   {isAdminOrSuperAdmin && (
                     <>
-                      <TableHead className="text-right">Actions</TableHead>
-                      <TableHead className="text-right">Manage</TableHead>
+                      <TableHead className="text-center">Actions</TableHead>
+                      <TableHead className="text-center">Manage</TableHead>
                     </>
                   )}
                 </TableRow>
@@ -409,11 +418,11 @@ export default function ProjectDetails() {
               <TableBody>
                 {credentials.map((cred) => (
                   <TableRow key={cred.id}>
-                    <TableCell className="font-medium">
+                    <TableCell className="text-center font-medium">
                       {cred.service_name}
                     </TableCell>
 
-                    <TableCell className="max-w-[200px]">
+                    <TableCell className="max-w-[200px] text-center">
                       {cred.url ? (
                         <a
                           href={cred.url}
@@ -430,7 +439,7 @@ export default function ProjectDetails() {
                     </TableCell>
 
                     <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative group"
+                      className="cursor-pointer text-gray-700 hover:text-black relative group text-center"
                       onClick={() => {
                         if (cred.email) {
                           handleCopyEmail(cred.email, cred.id);
@@ -452,7 +461,7 @@ export default function ProjectDetails() {
                     </TableCell>
 
                     <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative group"
+                      className="cursor-pointer text-gray-700 hover:text-black relative group text-center"
                       onClick={() => {
                         if (cred.password) {
                           handleCopyPassword(cred.password, cred.id);
@@ -473,29 +482,31 @@ export default function ProjectDetails() {
                     </TableCell>
 
                     {isAdminOrSuperAdmin && (
-                      <TableCell className="text-right space-x-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingCred(cred);
-                            setCredOpen(true);
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => openDeleteCredModal(cred)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                      <TableCell className="text-center">
+                        <div className="flex justify-center gap-3">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingCred(cred);
+                              setCredOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => openDeleteCredModal(cred)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     )}
 
                     {isAdminOrSuperAdmin && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-center">
                         <Button
                           size="sm"
                           variant="outline"
@@ -519,9 +530,7 @@ export default function ProjectDetails() {
         credential={editingCred}
         projectId={typeof proid === "string" ? proid : ""} // pass proid
         onClose={() => setCredOpen(false)}
-        onSaved={(cred) => {
-
-        }}
+        onSaved={() => {}}
       />
 
       {permissionCred && (
@@ -542,7 +551,7 @@ function PermissionModal({
   onClose: () => void;
 }) {
 
-  const { users, isLoading } = useProjectUsers(credential.project_id);
+  const { users } = useProjectUsers(credential.project_id);
 
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -554,22 +563,17 @@ function PermissionModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
-      <Card className="p-6 w-[500px] max-h-[80vh] overflow-y-auto">
-        {isLoading ? (
-          <div className="flex justify-center p-4">
-            <Loader2 className="h-6 w-6 animate-spin" />
-          </div>
-        ) : (
-          <div className="mt-4">
-            <GrantPermissionModal
-              key={`${credential.id}-${refreshKey}`}
-              credentialId={credential.id}
-              credential={credential}
-              users={users as User[]}
-              onGrant={handleGrant}
-            />
-          </div>
-        )}
+      <Card className="pt-2 px-6 pb-6 w-[500px] max-h-[60vh] overflow-y-auto">
+        <div className="mt-0">
+          <GrantPermissionModal
+            key={`${credential.id}-${refreshKey}`}
+            credentialId={credential.id}
+            credential={credential}
+            users={users as User[]}
+            onGrant={handleGrant}
+            onCancel={onClose}
+          />
+        </div>
 
         <div className="mt-6 flex justify-end">
           <Button variant="outline" onClick={onClose}>

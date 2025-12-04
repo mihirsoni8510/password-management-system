@@ -122,13 +122,13 @@ export default function CreateProjectModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{project ? "Edit Project" : "Add Project"}</DialogTitle>
+      <DialogContent className="sm:max-w-[585px]">
+        <DialogHeader className="px-7">
+          <DialogTitle className="text-xl">{project ? "Edit Project" : "Add Project"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3 mt-2">
-          <div>
-            <Label htmlFor="project-name">Project Name</Label>
+        <div className="space-y-4 py-2 px-7">
+          <div className="space-y-2">
+            <Label htmlFor="project-name" className="text-sm font-medium">Project Name</Label>
             <Input
               id="project-name"
               type="text"
@@ -136,10 +136,11 @@ export default function CreateProjectModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter project name"
               disabled={isSaving}
+              className="w-130"
             />
           </div>
-          <div>
-            <Label htmlFor="start-date">Start Date</Label>
+          <div className="space-y-2">
+            <Label htmlFor="start-date" className="text-sm font-medium">Start Date</Label>
             <Input
               id="start-date"
               type="date"
@@ -147,10 +148,11 @@ export default function CreateProjectModal({
               onChange={(e) => setStartDate(e.target.value)}
               max={new Date().toISOString().split('T')[0]}
               disabled={isSaving}
+              className="w-130"
             />
           </div>
-          <div>
-            <Label htmlFor="client-name">Client Name</Label>
+          <div className="space-y-2">
+            <Label htmlFor="client-name" className="text-sm font-medium">Client Name</Label>
             <Input
               id="client-name"
               type="text"
@@ -158,15 +160,25 @@ export default function CreateProjectModal({
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Enter client name"
               disabled={isSaving}
+              className="w-130"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isSaving}>
+        <DialogFooter className="px-7 pt-2">
+          <Button 
+            variant="outline" 
+            onClick={onClose} 
+            disabled={isSaving}
+            className="px-6"
+          >
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button 
+            onClick={handleSave} 
+            disabled={isSaving}
+            className="px-8 bg-blue-600 hover:bg-blue-700"
+          >
             {isSaving ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>

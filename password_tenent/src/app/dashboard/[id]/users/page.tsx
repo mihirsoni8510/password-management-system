@@ -1,5 +1,4 @@
 "use client";
-
 import { useCallback, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -15,8 +14,8 @@ import {
 import InviteUserModal from "@/components/InviteUserModal";
 import { useAuthUsers, useDeleteAuthUser } from "@/hooks/useTenants";
 import { User, Trash2 } from "lucide-react";
+import { useSession } from '@/components/providers/session-provider';
 import { toast } from "sonner";
-
 // Types
 interface UserData {
   id: string;
@@ -26,43 +25,35 @@ interface UserData {
   created_at: string;
   last_sign_in_at: string | null;
 }
-
 type RoleType = 'super_admin' | 'admin' | 'user';
-
 // Constants
 const ROLE_COLORS: Record<RoleType, string> = {
   super_admin: 'bg-purple-100 text-purple-800',
   admin: 'bg-blue-100 text-blue-800',
   user: 'bg-green-100 text-green-800'
 } as const;
-
 const STATUS_COLORS = {
   active: 'bg-green-100 text-green-800',
   inactive: 'bg-yellow-100 text-yellow-800'
 } as const;
-
 const DEFAULT_ROLE_COLOR = 'bg-gray-100 text-gray-800';
-
 export default function UsersPage() {
   const { id } = useParams();
   const tenantId = id as string;
-  
+  const { isLoggingOut } = useSession();
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const { data: users = [], isLoading, error, refetch } = useAuthUsers();
   const deleteAuthUserMutation = useDeleteAuthUser();
-
   // Utility functions
   const formatDate = useCallback((dateString: string) => {
     return new Date(dateString).toLocaleDateString();
   }, []);
-
   const getStatusBadge = useCallback((emailConfirmed: boolean) => {
     return {
       color: emailConfirmed ? STATUS_COLORS.active : STATUS_COLORS.inactive,
       text: emailConfirmed ? 'ACTIVE' : 'PENDING'
     };
   }, []);
-
   const getRoleBadge = useCallback((role: string) => {
     const normalizedRole = role as RoleType;
     return {
@@ -70,13 +61,16 @@ export default function UsersPage() {
       text: role.replace('_', ' ').toUpperCase()
     };
   }, []);
-
   const handleDeleteUser = useCallback(async (userId: string, userEmail: string) => {
     const confirmDelete = async () => {
       try {
         await deleteAuthUserMutation.mutateAsync(userId);
         toast.success("User deleted successfully", {
-          description: `${userEmail} has been permanently removed from the system.`
+          description: (
+            <span style={{ color: '#000000', fontWeight: '500' }}>
+              {userEmail} has been permanently removed from the system.
+            </span>
+          )
         });
       } catch (error) {
         toast.error("Failed to delete user", {
@@ -84,9 +78,12 @@ export default function UsersPage() {
         });
       }
     };
-
     toast(`Are you sure you want to permanently delete user "${userEmail}" from the system?`, {
-      description: "This action cannot be undone.",
+      description: (
+        <span style={{ color: '#000000', fontWeight: '500' }}>
+          This action cannot be undone.
+        </span>
+      ),
       action: {
         label: "Delete",
         onClick: confirmDelete,
@@ -97,12 +94,10 @@ export default function UsersPage() {
       }
     });
   }, [deleteAuthUserMutation]);
-
   const handleInviteSuccess = useCallback(() => {
     refetch();
     setInviteModalOpen(false);
   }, [refetch]);
-
   // Skeleton Components
   const SkeletonRow = useCallback(() => (
     <TableRow>
@@ -126,7 +121,6 @@ export default function UsersPage() {
       </TableCell>
     </TableRow>
   ), []);
-
   // Memoized components
   const LoadingState = useMemo(() => (
     <div className="p-6 space-y-6">
@@ -138,7 +132,6 @@ export default function UsersPage() {
         </div>
         <div className="h-10 bg-gray-200 rounded animate-pulse w-32"></div>
       </div>
-
       {/* Users Table Skeleton */}
       <Card>
         <div className="p-6">
@@ -179,7 +172,6 @@ export default function UsersPage() {
       </Card>
     </div>
   ), [SkeletonRow]);
-
   const ErrorState = useMemo(() => (
     <div className="p-6">
       <div className="flex items-center justify-center">
@@ -192,18 +184,24 @@ export default function UsersPage() {
       </div>
     </div>
   ), []);
-
   const EmptyState = useMemo(() => (
     <div className="text-center py-8 text-gray-500">
       <User className="h-12 w-12 mx-auto mb-4 opacity-50" />
       <p>No authenticated users found in the system.</p>
     </div>
   ), []);
-
   // Early returns for loading and error states
-  if (isLoading) return LoadingState;
-  if (error) return ErrorState;
-
+if (isLoading || isLoggingOut) {
+  return isLoggingOut ? (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">Signing out...</div>
+      </div>
+    </div>
+  ) : LoadingState;
+}
+if (error) return ErrorState;
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -216,7 +214,6 @@ export default function UsersPage() {
           Invite New User
         </Button>
       </div>
-
       {/* Users Table */}
       <Card>
         <div className="p-6">
@@ -228,12 +225,12 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created Date</TableHead>
-                  <TableHead>Last Sign In</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-center">Email</TableHead>
+                  <TableHead className="text-center">Role</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                  <TableHead className="text-center">Created Date</TableHead>
+                  <TableHead className="text-center">Last Sign In</TableHead>
+                  <TableHead className="text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -243,30 +240,34 @@ export default function UsersPage() {
                   
                   return (
                     <TableRow key={user.id}>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium w-1/4">
                         {user.email}
                       </TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${roleBadge.color}`}>
-                          {roleBadge.text}
-                        </span>
+                      <TableCell className="text-center w-[15%] min-w-[100px]">
+                        <div className="flex justify-center">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${roleBadge.color}`}>
+                            {roleBadge.text}
+                          </span>
+                        </div>
                       </TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusBadge.color}`}>
-                          {statusBadge.text}
-                        </span>
+                      <TableCell className="text-center">
+                        <div className="flex justify-center">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusBadge.color}`}>
+                            {statusBadge.text}
+                          </span>
+                        </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-center">
                         {user.created_at ? formatDate(user.created_at) : 'N/A'}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-center">
                         {user.last_sign_in_at ? formatDate(user.last_sign_in_at) : 'Never'}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-center">
                         <Button
                           variant="outline"
-                          size="sm"
-                          className="text-red-600 hover:text-red-700"
+                          size="icon"
+                          className="bg-red-600 hover:bg-red-700 text-black rounded-lg"
                           onClick={() => handleDeleteUser(user.id, user.email)}
                           disabled={deleteAuthUserMutation.isPending}
                         >
@@ -281,7 +282,6 @@ export default function UsersPage() {
           )}
         </div>
       </Card>
-
       {/* Add User Modal */}
       <InviteUserModal
         open={inviteModalOpen}

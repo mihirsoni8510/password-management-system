@@ -16,6 +16,7 @@ import {
   deleteTenant,
 } from "@/actions/admin";
 import { useSession } from '@/components/providers/session-provider';
+import { Loading } from "@/components/ui/loading";
 
 export default function AdminDashboard() {
   const { user, loading: sessionLoading } = useSession();
@@ -124,7 +125,7 @@ export default function AdminDashboard() {
     }
   }, [sessionLoading, user?.id]); // Use user.id instead of user object to prevent unnecessary re-runs
 
-  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
+  if (sessionLoading) return <Loading className="p-6" />;
 
   const canManageTenants = userRole === "super_admin";
 
@@ -287,7 +288,7 @@ export default function AdminDashboard() {
       {/* Delete Modal */}
       {deleteModalOpen && deletingTenant && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="p-6 w-[500px] max-w-[90vw]">
+          <Card className="p-6 w-[500px] max-w-[90vw] px-8">
             <div className="space-y-4">
               <div>
                 <h2 className="text-xl font-semibold text-gray-900">
@@ -308,7 +309,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteTenantName}
                     onChange={(e) => setDeleteTenantName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
 
@@ -320,12 +321,12 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4">
+              <div className="flex justify-end space-x-3 pt-4 gap-3">
                 <Button
                   variant="outline"
                   onClick={closeDeleteModal}
@@ -368,12 +369,13 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </CardTitle>
-                  <div className="flex space-x-2">
+                  <div className="flex gap-2.5">
                     {canManageTenants && t.role !== "super_admin" && (
                       <>
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="px-3"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEditTenant(t);
@@ -384,6 +386,7 @@ export default function AdminDashboard() {
                         <Button
                           size="sm"
                           variant="destructive"
+                          className="px-3"
                           onClick={(e) => {
                             e.stopPropagation();
                             openDeleteModal(t);

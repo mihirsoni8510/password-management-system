@@ -38,6 +38,15 @@ export default function DashboardItemPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [tenantId, setTenantId] = useState<string | null>(null);
+  
+  const FullscreenLoader = () => (
+    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">Loading dashboard...</div>
+      </div>
+    </div>
+  );
 
   // Use TanStack Query hook for user projects (only for regular users)
   const { data: userProjects, isLoading: userProjectsLoading } = useTenantProjectsForUser(
@@ -243,7 +252,7 @@ export default function DashboardItemPage() {
     return null;
   }
 
-  if (loading || roleLoading || sessionLoading) return <p className="p-6">Loading...</p>;
+  if (loading || roleLoading || sessionLoading) return <FullscreenLoader />;
   if (!item) return <p className="p-6">Not found</p>;
 
   return (
@@ -297,7 +306,7 @@ export default function DashboardItemPage() {
                       <div className="flex items-center gap-2">
                         {(userRole === "admin" || userRole === "super_admin") && (
                           <Button
-                            variant="secondary"
+                            variant="outline"
                             onClick={async (e) => {
                               e.stopPropagation();
                               try {

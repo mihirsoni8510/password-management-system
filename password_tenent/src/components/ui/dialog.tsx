@@ -9,6 +9,18 @@ import { cn } from "@/lib/utils"
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  // Add a class to the body when dialog is open to control scroll behavior
+  React.useEffect(() => {
+    if (props.open) {
+      document.body.style.overflow = 'visible';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [props.open]);
+
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
@@ -38,9 +50,10 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50 overflow-y-auto",
         className
       )}
+      style={{ overflowY: 'auto' }}
       {...props}
     />
   )

@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { GrantPermissionModalProps, User } from "@/types/types";
 import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
-import { Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 
 type PermissionLevel = "view" | "edit" | "delete";
 
@@ -23,6 +23,7 @@ export default function GrantPermissionModal({
 
   const {
     permissions = [],
+    // keep loading state internal, but do not block rendering UI with a spinner
     isLoading,
     createPermission,
     // updatePermission, // editing removed
@@ -165,21 +166,22 @@ export default function GrantPermissionModal({
     setSelectedUserId(e.target.value);
   };
 
-  // If permissions are loading or we cannot yet resolve user emails (profiles absent and users list empty), show loader
-  const needsEmailResolution = permissions.some((p) => !p.profiles?.email);
-  const showInitialLoader = isLoading || (needsEmailResolution && users.length === 0);
-
-  if (showInitialLoader) {
-    return (
-      <div className="p-4 flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
-
   return (
-    <div className="p-4">
-      <h3 className="text-lg font-medium mb-4">Grant Permission</h3>
+    <div className="p-5">
+      <div className="relative mb-4">
+        <h3 className="text-lg font-medium pt-4">Grant Permission</h3>
+        {onCancel && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-0 left-115"
+            onClick={onCancel}
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
       
       <div className="flex gap-2 mb-6">
         <select
@@ -188,12 +190,18 @@ export default function GrantPermissionModal({
           onChange={handleUserChange}
           disabled={isCreating || availableUsers.length === 0}
         >
-          <option value="">Select a user</option>
-          {availableUsers.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.email}
-            </option>
-          ))}
+          {availableUsers.length > 0 ? (
+            <>
+              <option value="">Select a user</option>
+              {availableUsers.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.email}
+                </option>
+              ))}
+            </>
+          ) : (
+            <option value="" disabled>No user email found</option>
+          )}
         </select>
         <Button 
           onClick={handleGrant} 

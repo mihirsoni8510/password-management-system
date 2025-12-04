@@ -10,6 +10,7 @@ interface SessionContextType {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  isLoggingOut: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -17,6 +18,7 @@ const SessionContext = createContext<SessionContextType>({
   session: null,
   user: null,
   loading: true,
+  isLoggingOut: false,
   signOut: async () => {},
 });
 
@@ -36,6 +38,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -200,7 +203,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
     getInitialSession();
 
     // Set up auth state change listener
-    const { data } = supabase.auth.onAuthStateChange(
+    const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, currentSession) => {
         if (!isMounted) return;
         
@@ -209,7 +212,17 @@ export function SessionProvider({ children }: SessionProviderProps) {
           clearTimeout(authChangeTimeout);
         }
         
-        // Debounce the state update
+        // Handle SIGNED_OUT event immediately without debounce
+        if (event === 'SIGNED_OUT') {
+          if (isMounted) {
+            setSession(null);
+            setUser(null);
+            setLoading(false);
+          }
+          return;
+        }
+        
+        // Debounce other events
         authChangeTimeout = setTimeout(() => {
           if (!isMounted) return;
           
@@ -218,9 +231,6 @@ export function SessionProvider({ children }: SessionProviderProps) {
           setLoading(false);
 
           switch (event) {
-            case 'SIGNED_OUT':
-              router.push('/login');
-              break;
             case 'TOKEN_REFRESHED':
               break;
             case 'SIGNED_IN':
@@ -230,7 +240,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
       }
     );
     
-    subscription = data.subscription;
+    subscription = authListener.subscription;
 
     // Cleanup function
     return () => {
@@ -243,18 +253,35 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
   const signOut = async () => {
     try {
+      // Set logout state immediately to hide all content
+      setIsLoggingOut(true);
+      
       // Clear state immediately for instant UI update
       setSession(null);
       setUser(null);
+      setLoading(true); // Keep loading true during logout
       
+      // Clear any existing auth state
+      await supabase.auth.signOut({ scope: 'local' });
+      
+      // Perform the full sign out in the background
       const { error } = await supabase.auth.signOut();
       if (error) {
         console.error('Sign out error:', error);
       }
       
-      // Redirect will be handled by auth state change listener
+      // Redirect to login after signout completes
+      router.push('/login');
+      
     } catch (error) {
       console.error('Sign out error:', error);
+      router.push('/login');
+    } finally {
+      // Reset states after redirect
+      setTimeout(() => {
+        setIsLoggingOut(false);
+        setLoading(false);
+      }, 500);
     }
   };
 
@@ -262,6 +289,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
     session,
     user,
     loading,
+    isLoggingOut,
     signOut,
   };
 

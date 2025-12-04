@@ -74,7 +74,7 @@ export default function InviteUserModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter email to invite"
-              className="border p-2 rounded w-full"
+              className="border p-2 rounded w-125"
             />
           </div>
         </div>

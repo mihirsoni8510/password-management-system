@@ -108,36 +108,47 @@ export default function CreateTenantModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[450px] px-7 py-6">
         <DialogHeader>
           <DialogTitle>
             {tenant ? "Edit Tenant" : "Create New Tenant"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4 py-2">
           <Input
             type="text"
             placeholder="Tenant name"
             value={tenantName}
             onChange={(e) => setTenantName(e.target.value)}
+            className="w-105"
           />
 
           {!tenant && (
             <Input
               type="email"
-              placeholder="Assign Admin by email "
+              placeholder="Assign Admin by email"
               value={adminEmail}
               onChange={(e) => setAdminEmail(e.target.value)}
+              className="w-105"
             />
           )}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isSaving}>
+        <DialogFooter className="gap-3">
+          <Button 
+            variant="outline" 
+            onClick={onClose} 
+            disabled={isSaving}
+            className="w-20"
+          >
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button 
+            onClick={handleSave} 
+            disabled={isSaving}
+            className="w-20"
+          >
             {isSaving ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
