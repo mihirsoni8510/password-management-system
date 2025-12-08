@@ -103,6 +103,8 @@ export function useAuthUsers() {
   return useQuery({
     queryKey: ['authUsers'],
     queryFn: getAuthUsers,
+    refetchInterval: 500,
+    refetchOnWindowFocus: true,
   })
 }
 
