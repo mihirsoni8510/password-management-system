@@ -4,13 +4,11 @@ import { createServerClient } from "@/lib/supabase/server";
 import getAppUrl from "@/lib/helper/GetAppUrl";
 import { revalidatePath } from "next/cache";
 
-// List users for a given project's tenant
+
 export async function getProjectUsers(projectId: string) {
   try {
-    // Use service role for read-only aggregation so RLS doesn't hide tenant members
     const supabase = await createServerClient({ useServiceRole: true });
 
-    // 1) Find tenant for the project
     const { data: project, error: projectError } = await supabase
       .from('projects')
       .select('id, tenant_id')
@@ -22,7 +20,6 @@ export async function getProjectUsers(projectId: string) {
       return [] as Array<{ id: string; name: string; email: string }>;
     }
 
-    // 2) Get tenant members with a real user_id
     const { data: members, error: membersError } = await supabase
       .from('tenant_members')
       .select('user_id, email, status, role')
@@ -36,7 +33,6 @@ export async function getProjectUsers(projectId: string) {
     type MemberRow = { user_id: string | null; email: string | null; status?: string | null; role?: string | null };
     const memberRows: MemberRow[] = (members || []) as unknown as MemberRow[];
 
-    // keep only non-admin users with a real user_id
     const filteredMembers = memberRows.filter(m => (m.role ?? '').toLowerCase() !== 'admin' && (m.role ?? '').toLowerCase() !== 'super_admin');
 
     const userIds = filteredMembers
@@ -45,16 +41,13 @@ export async function getProjectUsers(projectId: string) {
 
     if (userIds.length === 0) return [] as Array<{ id: string; name: string; email: string }>;
 
-    // 3) Fetch auth users for these IDs via Admin API (no profiles table required)
-    // Fallback to tenant_members.email if auth lookup fails
-    // Build a quick lookup for member email by user_id
+
     const memberEmailByUserId = new Map<string, string | null>(
       filteredMembers
         .filter(m => !!m.user_id)
         .map(m => [m.user_id as string, m.email])
     );
 
-    // 4) Map to simple shape expected by UI
     const users = await Promise.all(
       userIds.map(async (id): Promise<{ id: string; name: string; email: string }> => {
         try {

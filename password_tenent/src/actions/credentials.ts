@@ -5,7 +5,6 @@ import { revalidatePath } from 'next/cache'
 import type { Credential } from '@/types/types'
 
 type AggregatedPermission = {
-  // Synthetic ID composed as `${credential_id}:${user_id}` to support updates
   id: string
   user_id: string
   credential_id: string
@@ -14,7 +13,6 @@ type AggregatedPermission = {
   can_delete: boolean
   created_at?: string | null
   updated_at?: string | null
-  // Optional denormalized user info (mapped in getPermissions)
   profiles?: { id: string; email: string; full_name?: string }
 }
 
@@ -98,14 +96,12 @@ export async function getCredentials(projectId: string): Promise<Credential[]> {
   const supabase = await createServerClient()
   
   try {
-    // Get current user
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) {
       console.error('Authentication error:', userError)
       return []
     }
 
-    // Check user role - be more defensive about the query
     const { data: tenantMembers, error: roleError } = await supabase
       .from('tenant_members')
       .select('role')
@@ -129,8 +125,6 @@ export async function getCredentials(projectId: string): Promise<Credential[]> {
 
       return (data || []) as Credential[]
     } else {
-      // Regular users can only see credentials they have permissions for
-      // Use a simpler approach with separate queries to avoid complex joins
       const { data: permissions, error: permError } = await supabase
         .from('credential_permissions')
         .select('credential_id')
@@ -255,8 +249,6 @@ export async function updatePermission(id: string, updates: { can_view: boolean;
     throw new Error('Invalid permission identifier')
   }
 
-  // Upsert by replacing current set with desired set
-  // 1) Delete all existing permissions for this user/credential
   const { error: delError } = await supabase
     .from('credential_permissions')
     .delete()
@@ -266,7 +258,6 @@ export async function updatePermission(id: string, updates: { can_view: boolean;
     throw new Error(delError.message)
   }
 
-  // 2) Insert selected permissions
   const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete' }>
   if (updates.can_view) rows.push({ credential_id, user_id, permission: 'view' })
   if (updates.can_edit) rows.push({ credential_id, user_id, permission: 'edit' })
@@ -292,7 +283,6 @@ export async function updatePermission(id: string, updates: { can_view: boolean;
 
 export async function deletePermission(id: string, credentialId: string) {
   const supabase = await createServerClient()
-  // Parse synthetic id and delete all rows for the user/credential
   const [credId, userId] = id.split(':')
   const targetCredentialId = credentialId || credId
   const targetUserId = userId

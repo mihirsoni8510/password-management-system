@@ -19,7 +19,7 @@ import { getCachedRole, setCachedRole } from '@/lib/roleCache';
 export default function DashboardItemPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { user, loading: sessionLoading } = useSession(); // Use SessionProvider hook
+  const { user, loading: sessionLoading } = useSession(); 
 
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);

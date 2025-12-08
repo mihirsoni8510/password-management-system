@@ -8,7 +8,6 @@ import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/components/providers/session-provider";
 
-// --- Breadcrumb helper ---
 const displayNames = {
   dashboard: "Dashboard",
   settings: "Settings",
@@ -126,7 +125,6 @@ function Breadcrumb({
   );
 }
 
-// --- Navbar export ---
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -209,7 +207,6 @@ export default function Navbar() {
       setTenantId(null);
       setRole(null);
     } else if (sessionUser && !sessionLoading) {
-      // Session exists and not loading - ensure navbar is not loading
       setLoading(false);
     }
   }, [sessionUser, sessionLoading]);
@@ -426,8 +423,6 @@ export default function Navbar() {
                         setTenantId(null);
                         setRole(null);
                         queryClient.clear();
-
-                        // Use SessionProvider's signOut method (handles redirect)
                         await signOut();
                       }}
                     >

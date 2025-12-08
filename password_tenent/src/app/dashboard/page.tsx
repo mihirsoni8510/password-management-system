@@ -125,7 +125,7 @@ export default function Dashboard() {
           window.location.href = targetPath;
           return;
         }
-        return; // stop further loading of this generic page
+        return; 
       }
       if (!userTenantId) {
         setProjects([]);
@@ -188,7 +188,7 @@ export default function Dashboard() {
       // Minimal polling as backup (every 2 minutes)
       const pollInterval = setInterval(() => {
         debouncedCheck();
-      }, 15000); // Reduced from 3s to 2 minutes
+      }, 15000); 
 
       cleanup = () => {
         try {

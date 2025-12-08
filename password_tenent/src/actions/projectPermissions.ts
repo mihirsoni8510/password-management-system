@@ -69,7 +69,7 @@ export async function revokeProjectPermission(projectId: string, userId: string)
   revalidatePath(`/dashboard`);
 }
 
-// List projects in a tenant that a specific user can access
+
 export async function getProjectsForUserInTenant(
   tenantId: string,
   userId: string

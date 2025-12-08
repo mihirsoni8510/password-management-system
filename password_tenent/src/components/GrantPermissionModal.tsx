@@ -8,7 +8,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 
-type PermissionLevel = "view" | "edit" | "delete";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -121,7 +120,6 @@ export default function GrantPermissionModal({
       onGrant({ success: true, message: "Permission granted successfully" });
       setSelectedUserId("");
     } catch (error) {
-      // Remove optimistic data on error
       queryClient.setQueryData(
         ["permissions", credentialId],
         (oldData: PermissionWithUser[] = []) => 

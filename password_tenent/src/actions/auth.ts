@@ -77,8 +77,7 @@ export async function signOut() {
   return { success: true };
 }
 
-// Update user password using service role (for invite flows)
-// Uses service role so it works even if the client session isn't established yet.
+
 export async function updatePasswordWithToken(accessToken: string, newPassword: string) {
   if (!accessToken) return { error: 'Missing access token' };
   if (!newPassword) return { error: 'Missing password' };
@@ -86,7 +85,6 @@ export async function updatePasswordWithToken(accessToken: string, newPassword: 
   try {
     const admin = createAdminClient();
 
-    // Decode the JWT to get the user ID
     const payload = JSON.parse(atob(accessToken.split('.')[1]));
     const userId = payload.sub;
     
@@ -126,8 +124,6 @@ export async function activateMembershipAfterPassword(accessToken: string) {
   try {
     const admin = createAdminClient();
 
-    // Use admin.auth.admin.getUserById instead of getUser for service role
-    // First, we need to decode the JWT to get the user ID
     const payload = JSON.parse(atob(accessToken.split('.')[1]));
     const userId = payload.sub;
     

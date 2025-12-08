@@ -11,7 +11,6 @@ interface LoadingBoundaryProps {
 export function LoadingBoundary({ children, fallback }: LoadingBoundaryProps) {
   const { loading, isLoggingOut } = useSession();
 
-  // Show loading spinner during session loading or logout
   if (loading || isLoggingOut) {
     return (
       <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
@@ -30,7 +29,6 @@ export function LoadingBoundary({ children, fallback }: LoadingBoundaryProps) {
   return <>{children}</>;
 }
 
-// Enhanced loading spinner for pages
 export function PageLoadingSpinner({ message = "Loading..." }: { message?: string }) {
   return (
     <div className="flex items-center justify-center min-h-[400px]">

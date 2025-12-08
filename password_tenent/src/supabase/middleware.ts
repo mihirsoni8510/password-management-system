@@ -2,8 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
-  // Define public paths FIRST so we can short-circuit middleware
-  // and avoid any unnecessary auth work / redirects for them.
   const publicPaths = ["/login", "/favicon.ico"];
   const { pathname } = request.nextUrl;
 
@@ -65,11 +63,9 @@ export async function updateSession(request: NextRequest) {
       if (roles.includes("super_admin")) {
         // super_admin role detected
       } else if (roles.includes("admin")) {
-        // admin role detected
       }
     }
   } catch {
-    // Silent fail - role check is optional
   }
 
   return supabaseResponse;

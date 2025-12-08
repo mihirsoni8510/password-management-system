@@ -25,7 +25,6 @@ export default function LoginPage() {
         return;
       }
 
-      // Use window.location.href to force full page reload and session refresh
       if (result.role === 'super_admin') {
         window.location.href = '/superadmin';
       } else if (result.role === 'unassigned') {

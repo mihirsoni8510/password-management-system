@@ -66,7 +66,6 @@ export async function getAdminData() {
   return { tenants, users };
 }
 
-// ✅ Create tenant + invite admin
 export async function createTenantAndInvite(data: {
   name: string;
   inviteEmail?: string;
@@ -96,7 +95,6 @@ export async function createTenantAndInvite(data: {
   return { tenant };
 }
 
-// Update tenant
 export async function updateTenant(id: string, data: { name: string }) {
   const supabase = await createServerClient();
 
@@ -113,7 +111,6 @@ export async function updateTenant(id: string, data: { name: string }) {
   return { tenant };
 }
 
-// Delete tenant
 export async function deleteTenant(id: string) {
   const supabase = await createServerClient();
 
