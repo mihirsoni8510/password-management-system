@@ -1,31 +1,31 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { signInWithPassword } from '@/actions/auth';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Signing in...');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setLoadingMessage('Signing in...');
 
     try {
       const result = await signInWithPassword(email, password);
-      
+
       if (result.error) {
         setError(result.error);
         setLoading(false);
         return;
       }
 
-      // Don't reset loading state - keep spinner until redirect completes
+      // Use window.location.href to force full page reload and session refresh
       if (result.role === 'super_admin') {
         window.location.href = '/superadmin';
       } else if (result.role === 'unassigned') {
@@ -45,7 +45,7 @@ export default function LoginPage() {
       <div className="flex h-[90dvh] items-center justify-center bg-gray-50">
         <div className="flex flex-col items-center space-y-4">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-          <div className="text-sm text-muted-foreground">Signing in...</div>
+          <div className="text-sm text-muted-foreground">{loadingMessage}</div>
         </div>
       </div>
     );

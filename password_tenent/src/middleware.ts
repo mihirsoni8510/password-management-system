@@ -3,10 +3,6 @@ import { updateSession } from "./supabase/middleware";
 
 export async function middleware(request: NextRequest) {
   const response = await updateSession(request);
-
-  // Read role from cookie (set in updateSession)
-  const role = response.cookies.get("sb-user-role")?.value || "user";
-  const { pathname } = request.nextUrl;
   return response;
 }
 

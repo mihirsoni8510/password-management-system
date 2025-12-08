@@ -26,11 +26,12 @@ import { Shield } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { useSession } from '@/components/providers/session-provider';
+import { getCachedRole, setCachedRole } from '@/lib/roleCache';
 
 // Constants
 const DELETE_CONFIRM_TEXT = "delete my credential";
 const PROJECT_DELETE_CONFIRM_TEXT = "delete my project";
-const COPY_TIMEOUT = 1500;
+const COPY_TIMEOUT = 100;
 
 export default function ProjectDetails() {
   const { id, proid } = useParams();
@@ -57,20 +58,34 @@ export default function ProjectDetails() {
   const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
   
   const FullscreenLoader = () => (
-    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
-      <div className="flex flex-col items-center space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        <div className="text-sm text-muted-foreground">Loading project...</div>
+    <div className="p-6 space-y-6 animate-pulse">
+      <div className="h-8 bg-gray-200 rounded w-64"></div>
+      <div className="border p-3 rounded space-y-2">
+        <div className="h-6 bg-gray-200 rounded w-32"></div>
+        <div className="h-4 bg-gray-200 rounded w-48"></div>
+        <div className="h-4 bg-gray-200 rounded w-48"></div>
+      </div>
+      <div className="space-y-3">
+        <div className="h-6 bg-gray-200 rounded w-40"></div>
+        <div className="h-64 bg-gray-200 rounded"></div>
       </div>
     </div>
   );
 
-  // Memoized user role fetching (use Provider)
+  // Memoized user role fetching with cache
   const fetchUserRole = useCallback(async () => {
     if (!user) {
       setRole(null);
       return;
     }
+    
+    // Check cache first
+    const cachedRole = getCachedRole(user.id);
+    if (cachedRole) {
+      setRole(cachedRole);
+      return;
+    }
+    
     const { data: tenantMembers, error } = await supabase
         .from("tenant_members")
         .select("role")
@@ -79,13 +94,16 @@ export default function ProjectDetails() {
       setRole(null);
       return;
     }
+    
+    let userRole = "user";
     if (tenantMembers.some((m) => m.role === "super_admin")) {
-      setRole("super_admin");
+      userRole = "super_admin";
     } else if (tenantMembers.some((m) => m.role === "admin")) {
-      setRole("admin");
-    } else {
-      setRole("user");
+      userRole = "admin";
     }
+    
+    setRole(userRole);
+    setCachedRole(user.id, userRole);
   }, [user]);
 
   useEffect(() => {

@@ -16,19 +16,16 @@ import {
   deleteTenant,
 } from "@/actions/admin";
 import { useSession } from '@/components/providers/session-provider';
-import { Loading } from "@/components/ui/loading";
+
 
 export default function AdminDashboard() {
   const { user, loading: sessionLoading } = useSession();
   const router = useRouter();
 
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  
-  // Track if role check has been completed for current user
   const roleCheckedRef = useRef<string | null>(null);
 
   const [openTenantModal, setOpenTenantModal] = useState(false);
@@ -50,13 +47,12 @@ export default function AdminDashboard() {
         router.push("/login");
         return;
       }
-      
+
       // Prevent redundant loading if already checked for this user
-      if (roleCheckedRef.current === user.id && userRole && !loading) {
+      if (roleCheckedRef.current === user.id && userRole) {
         return;
       }
-      
-      setLoading(true);
+
       setUserName(user.user_metadata?.full_name || user.email || "Admin");
       setCurrentUserId(user.id);
       roleCheckedRef.current = user.id;
@@ -80,13 +76,12 @@ export default function AdminDashboard() {
       console.error("Error checking user role:", err);
       toast.error("Failed to load dashboard");
     } finally {
-      setLoading(false);
     }
   }
 
   const loadTenants = async (userId: string) => {
     try {
-      setLoading(true);
+
 
       const { data: tenantsData, error } = await supabase
         .from("tenants")
@@ -115,7 +110,6 @@ export default function AdminDashboard() {
       console.error("Error loading tenants:", err);
       toast.error(message);
     } finally {
-      setLoading(false);
     }
   };
 
@@ -123,9 +117,7 @@ export default function AdminDashboard() {
     if (!sessionLoading && user?.id) {
       checkUserRoleAndLoad();
     }
-  }, [sessionLoading, user?.id]); // Use user.id instead of user object to prevent unnecessary re-runs
-
-  if (sessionLoading) return <Loading className="p-6" />;
+  }, [sessionLoading, user?.id]);
 
   const canManageTenants = userRole === "super_admin";
 
@@ -146,9 +138,8 @@ export default function AdminDashboard() {
         toast.error(result.error);
         return false;
       }
-
       toast.success(`Tenant ${tenant.id ? "updated" : "created"} successfully`);
-      await loadTenants(currentUserId || ""); // reload tenants with correct user id so roles compute correctly
+      await loadTenants(currentUserId || "");
       return true;
     } catch (error) {
       console.error("Error saving tenant:", error);

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { supabase } from "../lib/supabase";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { User } from "@supabase/supabase-js";
 import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/components/providers/session-provider";
@@ -132,7 +131,6 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user: sessionUser, loading: sessionLoading, isLoggingOut, signOut } = useSession();
-
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
@@ -140,8 +138,8 @@ export default function Navbar() {
   const loadedUserIdRef = useRef<string | null>(null);
   const [user, setUser] = useState(sessionUser)
 
-  useEffect(()=>{
-      setUser(sessionUser);
+  useEffect(() => {
+    setUser(sessionUser);
   }, [sessionUser])
 
   // Sync local user state with SessionProvider
@@ -160,7 +158,7 @@ export default function Navbar() {
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
           setRole(data[0].role);
-          
+
           const userRole = data[0].role;
 
           // Fetch tenants for switcher fallback
@@ -198,7 +196,7 @@ export default function Navbar() {
               }
             }
           } catch {
-          
+
           }
         }
         setLoading(false);
@@ -215,7 +213,6 @@ export default function Navbar() {
       setLoading(false);
     }
   }, [sessionUser, sessionLoading]);
-  const [quickLoad, setQuickLoad] = useState(false);
   const [openTenantMenu, setOpenTenantMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
@@ -279,15 +276,6 @@ export default function Navbar() {
       cancelled = true;
     };
   }, [selectedTenantId, tenantId, tenants]);
-
-  // Quick timeout to avoid prolonged loading screen
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      setQuickLoad(true);
-    }, 300); // Show loading for max 300ms
-
-    return () => clearTimeout(timeout);
-  }, []);
 
   // Immediately refetch all tenants when super admin is detected
   useEffect(() => {
@@ -379,7 +367,7 @@ export default function Navbar() {
     <>
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
         {/* Only show navbar content when loading is done and not logging out */}
-        {loading || isLoggingOut ? (
+        {!sessionUser || !user || loading || isLoggingOut ? (
           <div style={{ height: 24, width: '100%' }} />
         ) : (
           <>
@@ -435,11 +423,10 @@ export default function Navbar() {
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={async () => {
-                        // Clear local state immediately
                         setTenantId(null);
                         setRole(null);
                         queryClient.clear();
-                        
+
                         // Use SessionProvider's signOut method (handles redirect)
                         await signOut();
                       }}
@@ -506,12 +493,11 @@ export default function Navbar() {
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={async () => {
-                        // Clear local state immediately
+
                         setTenantId(null);
                         setRole(null);
                         queryClient.clear();
-                        
-                        // Use SessionProvider's signOut method (handles redirect)
+
                         await signOut();
                       }}
                     >
