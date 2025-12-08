@@ -418,10 +418,6 @@ export default function SettingsPage() {
     }
   }, [id, users]);
 
-  // Memoized computed values
-  const hasUsers = useMemo(() => users.length > 0, [users.length]);
-  const usersCount = useMemo(() => users.length, [users.length]);
-
   // Memoized loading state component
   const LoadingState = useMemo(() => (
     <div className="p-6">
@@ -466,13 +462,13 @@ export default function SettingsPage() {
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Settings</h1>
       <div className="flex gap-4 mb-6 font-semibold">
-        <Link 
+        <Link
           href={`/dashboard/${id}/settings/assign`}
           prefetch={true}
           className="text-black no-underline hover:opacity-90 transition-opacity inline-block"
           passHref
         >
-          <Button 
+          <Button
             // variant="secondary"
             asChild
           >

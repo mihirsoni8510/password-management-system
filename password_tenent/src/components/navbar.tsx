@@ -193,8 +193,8 @@ export default function Navbar() {
                 setFallbackTenants(mapped);
               }
             }
-          } catch {
-
+          } catch (error) {
+            console.error('Error fetching tenant fallback:', error);
           }
         }
         setLoading(false);
@@ -264,8 +264,8 @@ export default function Navbar() {
         if (!cancelled && !error && data) {
           setCurrentTenantName(data.name || "");
         }
-      } catch {
-        // ignore
+      } catch (error) {
+        console.error('Error fetching current tenant name:', error);
       }
     })();
 
