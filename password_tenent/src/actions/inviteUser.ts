@@ -15,7 +15,6 @@ export async function inviteUserAction({
   tenantId?: string;
   invitedById: string;
 }) {
-  // Use an admin client without cookies so user session JWT doesn't override the service key.
   const supabase = createAdminClient();
 
   try {

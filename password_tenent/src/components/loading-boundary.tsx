@@ -1,0 +1,41 @@
+'use client';
+
+import { useSession } from '@/components/providers/session-provider';
+import { ReactNode } from 'react';
+
+interface LoadingBoundaryProps {
+  children: ReactNode;
+  fallback?: ReactNode;
+}
+
+export function LoadingBoundary({ children, fallback }: LoadingBoundaryProps) {
+  const { loading, isLoggingOut } = useSession();
+
+  if (loading || isLoggingOut) {
+    return (
+      <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          {isLoggingOut && (
+            <div className="text-sm text-muted-foreground">
+              Signing out...
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
+export function PageLoadingSpinner({ message = "Loading..." }: { message?: string }) {
+  return (
+    <div className="flex items-center justify-center min-h-[400px]">
+      <div className="flex flex-col items-center space-y-4">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <div className="text-sm text-muted-foreground">{message}</div>
+      </div>
+    </div>
+  );
+}

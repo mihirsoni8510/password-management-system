@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
@@ -60,7 +59,9 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
             onChange={(e) => setSelectedUserId(e.target.value)}
             disabled={isSaving || availableUsers.length === 0}
           >
-            <option value="">Select a user</option>
+            <option value="">
+              {availableUsers.length === 0 ? 'No User Found' : 'Select a user'}
+            </option>
             {availableUsers.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.email}
@@ -150,13 +151,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
         <DialogHeader>
           <DialogTitle>Grant Project Access</DialogTitle>
         </DialogHeader>
-        {isLoading ? (
-          <div className="p-6 flex items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin" />
-          </div>
-        ) : (
-          Panel
-        )}
+        {Panel}
       </DialogContent>
     </Dialog>
   );

@@ -17,17 +17,15 @@ import {
 } from "@/actions/admin";
 import { useSession } from '@/components/providers/session-provider';
 
+
 export default function AdminDashboard() {
   const { user, loading: sessionLoading } = useSession();
   const router = useRouter();
 
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  
-  // Track if role check has been completed for current user
   const roleCheckedRef = useRef<string | null>(null);
 
   const [openTenantModal, setOpenTenantModal] = useState(false);
@@ -49,13 +47,12 @@ export default function AdminDashboard() {
         router.push("/login");
         return;
       }
-      
+
       // Prevent redundant loading if already checked for this user
-      if (roleCheckedRef.current === user.id && userRole && !loading) {
+      if (roleCheckedRef.current === user.id && userRole) {
         return;
       }
-      
-      setLoading(true);
+
       setUserName(user.user_metadata?.full_name || user.email || "Admin");
       setCurrentUserId(user.id);
       roleCheckedRef.current = user.id;
@@ -79,13 +76,12 @@ export default function AdminDashboard() {
       console.error("Error checking user role:", err);
       toast.error("Failed to load dashboard");
     } finally {
-      setLoading(false);
     }
   }
 
   const loadTenants = async (userId: string) => {
     try {
-      setLoading(true);
+
 
       const { data: tenantsData, error } = await supabase
         .from("tenants")
@@ -114,7 +110,6 @@ export default function AdminDashboard() {
       console.error("Error loading tenants:", err);
       toast.error(message);
     } finally {
-      setLoading(false);
     }
   };
 
@@ -122,9 +117,7 @@ export default function AdminDashboard() {
     if (!sessionLoading && user?.id) {
       checkUserRoleAndLoad();
     }
-  }, [sessionLoading, user?.id]); // Use user.id instead of user object to prevent unnecessary re-runs
-
-  if (loading || sessionLoading) return <p className="p-6">Loading...</p>;
+  }, [sessionLoading, user?.id]);
 
   const canManageTenants = userRole === "super_admin";
 
@@ -145,9 +138,8 @@ export default function AdminDashboard() {
         toast.error(result.error);
         return false;
       }
-
       toast.success(`Tenant ${tenant.id ? "updated" : "created"} successfully`);
-      await loadTenants(currentUserId || ""); // reload tenants with correct user id so roles compute correctly
+      await loadTenants(currentUserId || "");
       return true;
     } catch (error) {
       console.error("Error saving tenant:", error);
@@ -287,7 +279,7 @@ export default function AdminDashboard() {
       {/* Delete Modal */}
       {deleteModalOpen && deletingTenant && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="p-6 w-[500px] max-w-[90vw]">
+          <Card className="p-6 w-[500px] max-w-[90vw] px-8">
             <div className="space-y-4">
               <div>
                 <h2 className="text-xl font-semibold text-gray-900">
@@ -308,7 +300,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteTenantName}
                     onChange={(e) => setDeleteTenantName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
 
@@ -320,12 +312,12 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4">
+              <div className="flex justify-end space-x-3 pt-4 gap-3">
                 <Button
                   variant="outline"
                   onClick={closeDeleteModal}
@@ -368,12 +360,13 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </CardTitle>
-                  <div className="flex space-x-2">
+                  <div className="flex gap-2.5">
                     {canManageTenants && t.role !== "super_admin" && (
                       <>
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="px-3"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEditTenant(t);
@@ -384,6 +377,7 @@ export default function AdminDashboard() {
                         <Button
                           size="sm"
                           variant="destructive"
+                          className="px-3"
                           onClick={(e) => {
                             e.stopPropagation();
                             openDeleteModal(t);

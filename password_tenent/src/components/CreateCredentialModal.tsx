@@ -61,6 +61,7 @@ const MemoizedFormField = memo(({
         <FormControl>
           <Input
             placeholder={placeholder}
+            className="w-145"
             type={type}
             {...field}
             disabled={disabled}
@@ -187,7 +188,7 @@ const CreateCredentialsModal = memo(({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[600px] px-9">
         <DialogHeader>
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>

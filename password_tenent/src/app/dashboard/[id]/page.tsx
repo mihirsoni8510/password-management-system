@@ -12,14 +12,14 @@ import { toast } from "sonner";
 import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
 import { getProjectUsers } from "@/actions/users";
 import { supabase } from "@/lib/supabase";
-import { getProjectsForUserInTenant } from "@/actions/projectPermissions";
 import { useTenantProjectsForUser } from "@/hooks/useProjectPermissions";
 import { useSession } from '@/components/providers/session-provider';
+import { getCachedRole, setCachedRole } from '@/lib/roleCache';
 
 export default function DashboardItemPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { user, loading: sessionLoading } = useSession(); // Use SessionProvider hook
+  const { user, loading: sessionLoading } = useSession(); 
 
   const [item, setItem] = useState<Tenant | Project | null>(null);
   const [type, setType] = useState<"tenant" | "project" | null>(null);
@@ -38,6 +38,18 @@ export default function DashboardItemPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [tenantId, setTenantId] = useState<string | null>(null);
+  
+  const FullscreenLoader = () => (
+    <div className="p-6 space-y-6 animate-pulse">
+      <div className="h-8 bg-gray-200 rounded w-48"></div>
+      <div className="h-6 bg-gray-200 rounded w-32"></div>
+      <div className="space-y-3">
+        <div className="h-32 bg-gray-200 rounded"></div>
+        <div className="h-32 bg-gray-200 rounded"></div>
+        <div className="h-32 bg-gray-200 rounded"></div>
+      </div>
+    </div>
+  );
 
   // Use TanStack Query hook for user projects (only for regular users)
   const { data: userProjects, isLoading: userProjectsLoading } = useTenantProjectsForUser(
@@ -72,28 +84,34 @@ export default function DashboardItemPage() {
           setTenantId(tenantData.tenant.id);
           // Don't set projects yet - wait for role determination
 
-          // Determine current user's role for this tenant
+          // Determine current user's role for this tenant (parallelized)
           try {
             setCurrentUserId(user.id);
             setUserEmail(user.email ?? null);
             if (user.id) {
-              const { data: tms } = await supabase
-                .from('tenant_members')
-                .select('role, tenant_id, user_id')
-                .eq('tenant_id', tenantData.tenant.id)
-                .eq('user_id', user.id);
-              let role = tms && tms[0]?.role ? String(tms[0].role) : null;
-
-              // If not a member, check if user is super_admin in any tenant
+              // Check cache first
+              let role = getCachedRole(user.id);
+              
               if (!role) {
-                const { data: globalSA } = await supabase
-                  .from('tenant_members')
-                  .select('role')
-                  .eq('user_id', user.id)
-                  .eq('role', 'super_admin');
-                if (globalSA && globalSA.length > 0) {
+                const [{ data: tms }, { data: globalSA }] = await Promise.all([
+                  supabase
+                    .from('tenant_members')
+                    .select('role, tenant_id, user_id')
+                    .eq('tenant_id', tenantData.tenant.id)
+                    .eq('user_id', user.id),
+                  supabase
+                    .from('tenant_members')
+                    .select('role')
+                    .eq('user_id', user.id)
+                    .eq('role', 'super_admin')
+                ]);
+                
+                role = tms && tms[0]?.role ? String(tms[0].role) : null;
+                if (!role && globalSA && globalSA.length > 0) {
                   role = 'super_admin';
                 }
+                
+                if (role) setCachedRole(user.id, role);
               }
 
               setUserRole(role);
@@ -218,7 +236,7 @@ export default function DashboardItemPage() {
           table: 'tenant_members',
           filter: `user_id=eq.${currentUserId}`
         },
-        (payload) => {
+        () => {
           checkTenantAccess();
         }
       )
@@ -227,7 +245,7 @@ export default function DashboardItemPage() {
     // Minimal polling as backup (every 5 minutes)
     const pollInterval = setInterval(() => {
       checkTenantAccess();
-    }, 15000); // Reduced from 5s to 5 minutes
+    }, 5 * 60 * 1000); // 5 minutes
 
     return () => {
       supabase.removeChannel(channel);
@@ -243,7 +261,7 @@ export default function DashboardItemPage() {
     return null;
   }
 
-  if (loading || roleLoading || sessionLoading) return <p className="p-6">Loading...</p>;
+  if (loading || roleLoading || sessionLoading) return <FullscreenLoader />;
   if (!item) return <p className="p-6">Not found</p>;
 
   return (
@@ -297,7 +315,7 @@ export default function DashboardItemPage() {
                       <div className="flex items-center gap-2">
                         {(userRole === "admin" || userRole === "super_admin") && (
                           <Button
-                            variant="secondary"
+                            variant="outline"
                             onClick={async (e) => {
                               e.stopPropagation();
                               try {
@@ -305,7 +323,7 @@ export default function DashboardItemPage() {
                                 setAssignUsers(users);
                                 setAssignProjectId(p.id);
                                 setShowAssignModal(true);
-                              } catch (_err) {
+                              } catch {
                                 toast.error("Failed to load users for assignment");
                               }
                             }}

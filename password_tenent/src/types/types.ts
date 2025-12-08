@@ -148,5 +148,5 @@ export interface TenantUser {
   email: string;
   status?: string;
   permission?: string;
-  projects?: string; // comma-separated project names
+  projects?: string; 
 }

@@ -103,7 +103,6 @@ export async function getTenants() {
 export async function getTenantUsers(tenantId: string) {
   const supabase = await createServerClient()
   
-  // Query tenant_members table which is the correct table name
   const { data, error } = await supabase
     .from('tenant_members')
     .select(`

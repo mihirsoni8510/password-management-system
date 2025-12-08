@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useMemo, memo, JSX } from "react";
 import { supabase } from "@/lib/supabase";
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { Button } from "@/components/ui/button";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -34,10 +35,10 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
 
   return (
     <tr key={`${user.user_id ?? 'pending'}:${user.email}:${user.role || ''}`}>
-      <td className="p-2 border">{user.email}</td>
-      <td className="p-2 border capitalize">{user.role}</td>
-      <td className="p-2 border">
-        <span className={`capitalize px-2 py-1 rounded text-xs font-medium ${(user.status || '').toLowerCase() === 'active'
+      <td className="p-2 border text-left">{user.email}</td>
+      <td className="p-2 border text-center capitalize">{user.role}</td>
+      <td className="p-2 border text-center">
+        <span className={`capitalize px-2 py-1 rounded text-xs font-medium inline-block ${(user.status || '').toLowerCase() === 'active'
           ? 'bg-green-100 text-green-800'
           : (user.status || '').toLowerCase() === 'pending'
             ? 'bg-yellow-100 text-yellow-800'
@@ -46,9 +47,9 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
           {user.status || "Unknown"}
         </span>
       </td>
-      <td className="p-2 border capitalize">{user.permission || "—"}</td>
-      <td className="p-2 border">{user.projects || "—"}</td>
-      <td className="p-2 border text-right">
+      <td className="p-2 border text-center capitalize">{user.permission || "—"}</td>
+      <td className="p-2 border text-center">{user.projects || "—"}</td>
+      <td className="p-2 border text-center">
         {(() => {
           const actions: JSX.Element[] = [];
           if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
@@ -60,7 +61,7 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
                 size="sm"
                 onClick={() => onDeleteUser(uid)}
                 disabled={deletingId === uid}
-                className="ml-2"
+                className="mx-1"
               >
                 {deletingId === uid ? 'Removing...' : 'Remove'}
               </Button>
@@ -76,14 +77,14 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
                 size="sm"
                 onClick={() => onRemovePending(user.email)}
                 disabled={deletingId === deletingKey}
-                className="ml-2"
+                className="mx-1"
               >
                 {deletingId === deletingKey ? 'Removing...' : 'Remove'}
               </Button>
             );
           }
           if (actions.length === 0) return null;
-          return <div className="flex justify-end gap-2">{actions}</div>;
+          return <div className="flex justify-center gap-2">{actions}</div>;
         })()}
       </td>
     </tr>
@@ -95,7 +96,7 @@ UserRow.displayName = 'UserRow';
 export default function SettingsPage() {
   const { id } = useParams(); // tenantId from URL
   const router = useRouter();
-  const { user, loading: sessionLoading } = useSession();
+  const { user, loading: sessionLoading, isLoggingOut } = useSession();
 
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -226,16 +227,14 @@ export default function SettingsPage() {
     const channel = supabase
       .channel(`tenant-members-${id}`)
       .on(
-        'postgres_changes',
+        'postgres_changes' as const,
         {
           event: 'INSERT',
           schema: 'public',
           table: 'tenant_members',
           filter: `tenant_id=eq.${id}`
-        },
-        (payload) => {
-
-
+        } as const,
+        (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
           setTimeout(() => void loadTenantAndUsers(), 500);
         }
       )
@@ -452,14 +451,33 @@ export default function SettingsPage() {
     </div>
   ), []);
 
-  if (loading || sessionLoading) return LoadingState;
+  if (loading || sessionLoading || isLoggingOut) {
+    return isLoggingOut ? (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          <div className="text-sm text-muted-foreground">Signing out...</div>
+        </div>
+      </div>
+    ) : LoadingState;
+  }
 
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Settings</h1>
-      <div className="flex gap-4 mb-6">
-        <Link href={`/dashboard/${id}/settings/assign`}>
-          <Button variant="secondary">Assign User to Tenant</Button>
+      <div className="flex gap-4 mb-6 font-semibold">
+        <Link 
+          href={`/dashboard/${id}/settings/assign`}
+          prefetch={true}
+          className="text-black no-underline hover:opacity-90 transition-opacity inline-block"
+          passHref
+        >
+          <Button 
+            // variant="secondary"
+            asChild
+          >
+            <span className="text-black !text-black">Assign User to Tenant</span>
+          </Button>
         </Link>
       </div>
 
@@ -474,7 +492,7 @@ export default function SettingsPage() {
               <th className="p-2 border">Status</th>
               <th className="p-2 border">Permission</th>
               <th className="p-2 border">Projects</th>
-              <th className="p-2 border text-right">Actions</th>
+              <th className="p-2 border">Actions</th>
             </tr>
           </thead>
           <tbody>
