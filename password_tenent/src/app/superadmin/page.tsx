@@ -365,7 +365,7 @@ export default function AdminDashboard() {
                   <CardTitle className="flex items-center">
                     {t.name}
                     {t.role === "super_admin" && (
-                      <span className="ml-2 text-xs px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
+                      <span className="ml-2 px-2 py-1 bg-yellow-200 text-yellow-800 rounded-full">
                         SUPER ADMIN
                       </span>
                     )}

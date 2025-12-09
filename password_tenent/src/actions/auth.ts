@@ -5,8 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/server';
 
 export async function signInWithPassword(email: string, password: string) {
-  const supabase =await createServerClient();
-  
+  const supabase = await createServerClient();
+
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
@@ -41,8 +41,8 @@ export async function signInWithPassword(email: string, password: string) {
 
   if (!tenantMember) {
     revalidatePath('/');
-    return { 
-      success: true, 
+    return {
+      success: true,
       role: 'unassigned',
       tenantId: null,
       message: 'Login successful. Please wait for an administrator to assign you to a tenant.'
@@ -63,8 +63,8 @@ export async function signInWithPassword(email: string, password: string) {
   }
 
   revalidatePath('/');
-  return { 
-    success: true, 
+  return {
+    success: true,
     role: tenantMember.role,
     tenantId: tenantMember.tenant_id
   };
@@ -87,11 +87,11 @@ export async function updatePasswordWithToken(accessToken: string, newPassword: 
 
     const payload = JSON.parse(atob(accessToken.split('.')[1]));
     const userId = payload.sub;
-    
+
     if (!userId) {
       return { error: 'Invalid token: no user ID found' };
     }
-    
+
     // Update the user's password using admin client
     const { data: updateData, error: updateErr } = await admin.auth.admin.updateUserById(
       userId,
@@ -106,9 +106,9 @@ export async function updatePasswordWithToken(accessToken: string, newPassword: 
       return { error: 'Failed to update password' };
     }
 
-    return { 
-      success: true, 
-      user: updateData.user 
+    return {
+      success: true,
+      user: updateData.user
     };
   } catch (error: unknown) {
     console.error('Error in updatePasswordWithToken:', error);
@@ -126,7 +126,7 @@ export async function activateMembershipAfterPassword(accessToken: string) {
 
     const payload = JSON.parse(atob(accessToken.split('.')[1]));
     const userId = payload.sub;
-    
+
     if (!userId) {
       return { error: 'Invalid token: no user ID found' };
     }

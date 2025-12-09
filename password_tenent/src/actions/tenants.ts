@@ -38,7 +38,7 @@ export async function createTenant(tenant: { name: string; description?: string 
 }
 
 export async function updateTenant(id: string, updates: Partial<Tenant>) {
-  const supabase =await createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .update(updates)
@@ -57,7 +57,7 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
 }
 
 export async function deleteTenant(id: string) {
-  const supabase =await  createServerClient()
+  const supabase = await createServerClient()
   const { error } = await supabase
     .from('tenants')
     .delete()
@@ -72,7 +72,7 @@ export async function deleteTenant(id: string) {
 }
 
 export async function getTenant(id: string) {
-  const supabase =await  createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .select('*')
@@ -102,7 +102,7 @@ export async function getTenants() {
 
 export async function getTenantUsers(tenantId: string) {
   const supabase = await createServerClient()
-  
+
   const { data, error } = await supabase
     .from('tenant_members')
     .select(`
@@ -124,7 +124,7 @@ export async function getTenantUsers(tenantId: string) {
 
 export async function getAuthUsers() {
   const supabase = await createServerClient({ useServiceRole: true })
-  
+
   try {
     // Get current user to check their role
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
@@ -138,9 +138,9 @@ export async function getAuthUsers() {
       .select('user_id')
       .eq('user_id', currentUser.id)
       .maybeSingle()
-    
+
     const isCurrentUserSuperAdmin = !!superAdminCheck
-    
+
     // Get current user's roles from tenant_members
     const { data: currentUserRoles } = await supabase
       .from('tenant_members')
@@ -157,20 +157,20 @@ export async function getAuthUsers() {
 
     // Get all auth users using admin API
     const { data: { users }, error } = await supabase.auth.admin.listUsers()
-    
+
     if (error) {
       throw new Error(error.message)
     }
 
     // Get all user roles to filter based on current user's permissions
     const userIds = users.map(u => u.id)
-    
+
     // Get super admins first
     const { data: superAdmins } = await supabase
       .from('super_admins')
       .select('user_id')
       .in('user_id', userIds)
-    
+
     // Get tenant member roles
     const { data: allUserRoles } = await supabase
       .from('tenant_members')
@@ -179,18 +179,18 @@ export async function getAuthUsers() {
 
     // Create a map of user roles (highest role per user)
     const userRoleMap = new Map<string, string>()
-    
+
     // First, set super admin roles
     superAdmins?.forEach(sa => {
       userRoleMap.set(sa.user_id, 'super_admin')
     })
-    
+
     // Then set other roles, but don't override super_admin
     allUserRoles?.forEach(ur => {
       const currentRole = userRoleMap.get(ur.user_id)
-      if (!currentRole || 
-          (ur.role === 'admin' && currentRole !== 'super_admin') ||
-          (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
+      if (!currentRole ||
+        (ur.role === 'admin' && currentRole !== 'super_admin') ||
+        (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
         userRoleMap.set(ur.user_id, ur.role)
       }
     })
@@ -198,7 +198,7 @@ export async function getAuthUsers() {
     // Filter users based on current user's role
     const filteredUsers = users.filter(user => {
       const userRole = userRoleMap.get(user.id) || 'user'
-      
+
       if (isCurrentUserSuperAdmin) {
         // Super admin can see all users
         return true
@@ -206,7 +206,7 @@ export async function getAuthUsers() {
         // Admin can see all users except super admins
         return userRole !== 'super_admin'
       }
-      
+
       return false // This shouldn't happen due to earlier check
     })
 
@@ -215,8 +215,8 @@ export async function getAuthUsers() {
       id: user.id,
       email: user.email || '',
       created_at: user.created_at,
-      last_sign_in_at: user.last_sign_in_at,
-      email_confirmed_at: user.email_confirmed_at,
+      last_sign_in_at: user.last_sign_in_at ?? null,
+      email_confirmed_at: user.email_confirmed_at ?? null,
       role: userRoleMap.get(user.id) || 'user'
     }))
   } catch (error) {
@@ -232,7 +232,7 @@ export async function addUserToTenant(args: {
   email: string
 }) {
   const supabase = await createServerClient()
-  
+
   // Check if user is already a member of this tenant
   const { data: existingMember } = await supabase
     .from('tenant_members')
@@ -240,11 +240,11 @@ export async function addUserToTenant(args: {
     .eq('tenant_id', args.tenantId)
     .eq('user_id', args.userId)
     .single()
-    
+
   if (existingMember) {
     throw new Error('User is already a member of this tenant')
   }
-  
+
   // Add user to tenant
   const { data, error } = await supabase
     .from('tenant_members')
@@ -257,24 +257,24 @@ export async function addUserToTenant(args: {
     })
     .select()
     .single()
-    
+
   if (error) {
     throw new Error(error.message)
   }
-  
+
   return data
 }
 
 export async function deleteAuthUser(userId: string) {
   const supabase = createAdminClient()
-  
+
   try {
     // First, delete all tenant memberships for this user
     const { error: memberError } = await supabase
       .from('tenant_members')
       .delete()
       .eq('user_id', userId)
-    
+
     if (memberError) {
       console.error('Error deleting tenant memberships:', memberError)
       // Continue with user deletion even if this fails
@@ -285,7 +285,7 @@ export async function deleteAuthUser(userId: string) {
       .from('project_permissions')
       .delete()
       .eq('user_id', userId)
-    
+
     if (projectPermError) {
       console.error('Error deleting project permissions:', projectPermError)
       // Continue with user deletion even if this fails
@@ -296,7 +296,7 @@ export async function deleteAuthUser(userId: string) {
       .from('credential_permissions')
       .delete()
       .eq('user_id', userId)
-    
+
     if (credPermError) {
       console.error('Error deleting credential permissions:', credPermError)
       // Continue with user deletion even if this fails
@@ -304,7 +304,7 @@ export async function deleteAuthUser(userId: string) {
 
     // Finally, delete user from auth.users using admin API
     const { error } = await supabase.auth.admin.deleteUser(userId)
-    
+
     if (error) {
       console.error('Supabase auth delete error:', error)
       throw new Error(`Failed to delete user: ${error.message}`)

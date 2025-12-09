@@ -9,16 +9,16 @@ import CreateCredentialModal from "@/components/CreateCredentialModal";
 import type { Credential } from "@/types/types";
 
 type Props = {
-  params: { id: string }; 
+  params: { id: string };
 };
 
 export default function CredentialsPage({ params }: Props) {
   const router = useRouter();
   const projectId = params.id;
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  
+
   const { data: credentials = [], isLoading, error } = useCredentials(projectId);
-  
+
   const handleCredentialCreated = (credential: Credential) => {
     setIsCreateModalOpen(false);
     router.refresh();
@@ -49,8 +49,8 @@ export default function CredentialsPage({ params }: Props) {
       {!isLoading && !error && credentials.length === 0 && (
         <div className="text-center p-8 border-2 border-dashed rounded-lg">
           <p className="text-gray-500">No credentials found.</p>
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             className="mt-4"
             onClick={() => setIsCreateModalOpen(true)}
           >

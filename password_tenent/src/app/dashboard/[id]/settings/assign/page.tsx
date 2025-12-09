@@ -44,42 +44,42 @@ function validateEmail(email: string): string | null {
 export default async function AssignMemberPage({ params, searchParams }: PageProps) {
   const { id: tenantId } = await params
   const resolvedSearchParams: SearchParams = searchParams ? await Promise.resolve(searchParams) : {}
-  
+
   // Fetch all authenticated users
   const authUsers = await getAuthUsers()
-  
+
   // Extract error message for display
   const errorMessage = extractErrorMessage(resolvedSearchParams)
 
   async function handleAssignUser(formData: FormData) {
     'use server'
-    
+
     // Extract and validate form data
     const emailInput = String(formData.get('email') || '')
     const roleInput = String(formData.get('role') || DEFAULT_ROLE)
-    
+
     const email = validateEmail(emailInput)
     const role = validateAndNormalizeRole(roleInput)
-    
+
     // Early return if email is invalid
     if (!email) {
       const errorMsg = encodeURIComponent(ERROR_MESSAGES.EMPTY_EMAIL)
       redirect(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
     }
-    
+
     // Attempt to assign user to tenant
-    const result = await assignUserToTenantByEmail({ 
-      tenantId, 
-      email, 
-      role 
+    const result = await assignUserToTenantByEmail({
+      tenantId,
+      email,
+      role
     })
-    
+
     // Handle assignment result
     if (!result?.success) {
       const errorMsg = encodeURIComponent(result?.message || ERROR_MESSAGES.DEFAULT)
       redirect(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
     }
-    
+
     // Success - redirect to settings
     redirect(`/dashboard/${tenantId}/settings`)
   }
@@ -87,7 +87,7 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
   return (
     <div className="max-w-lg p-6">
       <h1 className="text-2xl font-semibold mb-4"></h1>
-      
+
       {/* Error Message Display */}
       {errorMessage && (
         <div className="mb-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-700">
@@ -118,16 +118,16 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
             ))}
           </select>
         </div>
-        
+
         {/* Role Selection */}
         <div className="flex flex-col gap-1">
           <label htmlFor="role" className="text-sm font-medium">
             Role
           </label>
-          <select 
+          <select
             id="role"
-            name="role" 
-            defaultValue={DEFAULT_ROLE} 
+            name="role"
+            defaultValue={DEFAULT_ROLE}
             className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             {ROLE_OPTIONS.map(({ value, label }) => (
@@ -137,17 +137,17 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
             ))}
           </select>
         </div>
-        
+
         {/* Action Buttons */}
         <div className="flex items-center gap-3">
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             className="rounded bg-blue-600 text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
           >
             Assign to Tenant
           </button>
-          <Link 
-            href={`/dashboard/${tenantId}/settings`} 
+          <Link
+            href={`/dashboard/${tenantId}/settings`}
             className="text-sm text-gray-600 hover:text-gray-800 hover:underline transition-colors"
           >
             Cancel

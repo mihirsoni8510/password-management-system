@@ -6,32 +6,23 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
-import GrantPermissionModal from "@/components/GrantPermissionModal";
 import { toast } from "sonner";
-import { Pencil, Trash2 } from "lucide-react";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
 import { useCredentials } from "@/hooks/useCredentials";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-
-import { Shield } from "lucide-react";
+import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
 import { supabase } from "@/lib/supabase";
-import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { useSession } from '@/components/providers/session-provider';
 import { getCachedRole, setCachedRole } from '@/lib/roleCache';
+import { ProjectMetadata } from "@/components/ProjectSection";
+import { CredentialsTable } from "@/components/CredentialsTable";
+import { PermissionModal } from "@/components/CredentialsSection";
+
 
 // Constants
 const DELETE_CONFIRM_TEXT = "delete my credential";
 const PROJECT_DELETE_CONFIRM_TEXT = "delete my project";
-const COPY_TIMEOUT = 100;
 
 export default function ProjectDetails() {
   const { id, proid } = useParams();
@@ -54,9 +45,9 @@ export default function ProjectDetails() {
   const [deleteCred, setDeleteCred] = useState<Credential | null>(null);
   const [deleteCredConfirmText, setDeleteCredConfirmText] = useState("");
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copiedEmailId, setCopiedEmailId] = useState<string | null>(null);
-  
+  const [assignUsers, setAssignUsers] = useState<User[]>([]);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+
   const FullscreenLoader = () => (
     <div className="p-6 space-y-6 animate-pulse">
       <div className="h-8 bg-gray-200 rounded w-64"></div>
@@ -78,30 +69,30 @@ export default function ProjectDetails() {
       setRole(null);
       return;
     }
-    
+
     // Check cache first
     const cachedRole = getCachedRole(user.id);
     if (cachedRole) {
       setRole(cachedRole);
       return;
     }
-    
+
     const { data: tenantMembers, error } = await supabase
-        .from("tenant_members")
-        .select("role")
-        .eq("user_id", user.id);
+      .from("tenant_members")
+      .select("role")
+      .eq("user_id", user.id);
     if (error || !tenantMembers) {
       setRole(null);
       return;
     }
-    
+
     let userRole = "user";
     if (tenantMembers.some((m) => m.role === "super_admin")) {
       userRole = "super_admin";
     } else if (tenantMembers.some((m) => m.role === "admin")) {
       userRole = "admin";
     }
-    
+
     setRole(userRole);
     setCachedRole(user.id, userRole);
   }, [user]);
@@ -225,16 +216,9 @@ export default function ProjectDetails() {
     return role === "admin" || role === "super_admin";
   }, [role]);
 
-  const handleCopyEmail = useCallback((email: string, credId: string) => {
-    navigator.clipboard.writeText(email);
-    setCopiedEmailId(credId);
-    setTimeout(() => setCopiedEmailId(null), COPY_TIMEOUT);
-  }, []);
-
-  const handleCopyPassword = useCallback((password: string, credId: string) => {
-    navigator.clipboard.writeText(password);
-    setCopiedId(credId);
-    setTimeout(() => setCopiedId(null), COPY_TIMEOUT);
+  const handleAssignUsers = useCallback((users: User[]) => {
+    setAssignUsers(users);
+    setShowAssignModal(true);
   }, []);
 
   // Early returns
@@ -366,8 +350,8 @@ export default function ProjectDetails() {
                   onClick={handleDeleteCredConfirm}
                   disabled={!isCredDeleteEnabled || deleteCredLoading}
                   className={`${!isCredDeleteEnabled
-                      ? "opacity-50 cursor-not-allowed"
-                      : ""
+                    ? "opacity-50 cursor-not-allowed"
+                    : ""
                     }`}
                 >
                   {deleteCredLoading ? "Deleting..." : "Delete Credential"}
@@ -379,22 +363,12 @@ export default function ProjectDetails() {
       )}
 
       {/* Project Metadata */}
-      <div className="mt-4 border p-3 rounded">
-        <div className="flex justify-between items-center mb-2">
-          <h2 className="font-semibold">Details</h2>
-          {isAdminOrSuperAdmin && (
-            <Button onClick={() => setEditOpen(true)}>Edit Project</Button>
-          )}
-        </div>
-        <p>Project Name: {project.name}</p>
-        <p>Client Name: {project.client_name}</p>
-        <p>
-          Start Date:{" "}
-          {project.start_date
-            ? new Date(project.start_date).toLocaleDateString()
-            : "N/A"}
-        </p>
-      </div>
+      <ProjectMetadata
+        project={project}
+        isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+        onEdit={() => setEditOpen(true)}
+        onAssignUsers={handleAssignUsers}
+      />
 
       {/* Credentials Section */}
       <div className="mt-6">
@@ -412,135 +386,17 @@ export default function ProjectDetails() {
           )}
         </div>
 
-        {credLoading ? (
-          <p>Loading credentials...</p>
-        ) : credentials.length === 0 ? (
-          <p className="text-gray-500">No credentials yet.</p>
-        ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-center">Service</TableHead>
-                  <TableHead className="text-center">URL</TableHead>
-                  <TableHead className="text-center">Email</TableHead>
-                  <TableHead className="text-center">Password</TableHead>
-                  {isAdminOrSuperAdmin && (
-                    <>
-                      <TableHead className="text-center">Actions</TableHead>
-                      <TableHead className="text-center">Manage</TableHead>
-                    </>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {credentials.map((cred) => (
-                  <TableRow key={cred.id}>
-                    <TableCell className="text-center font-medium">
-                      {cred.service_name}
-                    </TableCell>
-
-                    <TableCell className="max-w-[200px] text-center">
-                      {cred.url ? (
-                        <a
-                          href={cred.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline block truncate"
-                          title={cred.url}
-                        >
-                          {cred.url.length > 30 ? `${cred.url.substring(0, 30)}...` : cred.url}
-                        </a>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-
-                    <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative group text-center"
-                      onClick={() => {
-                        if (cred.email) {
-                          handleCopyEmail(cred.email, cred.id);
-                        }
-                      }}
-                      title={cred.email || undefined}
-                    >
-                      {cred.email || "-"}
-                      {cred.email && (
-                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 border">
-                          Copy
-                        </span>
-                      )}
-                      {copiedEmailId === cred.id && (
-                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg z-10 border">
-                          Copied!
-                        </span>
-                      )}
-                    </TableCell>
-
-                    <TableCell
-                      className="cursor-pointer text-gray-700 hover:text-black relative group text-center"
-                      onClick={() => {
-                        if (cred.password) {
-                          handleCopyPassword(cred.password, cred.id);
-                        }
-                      }}
-                    >
-                      {cred.password || "-"}
-                      {cred.password && (
-                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10 border">
-                          Copy
-                        </span>
-                      )}
-                      {copiedId === cred.id && (
-                        <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs bg-white text-black px-2 py-1 rounded-md shadow-lg z-10 border">
-                          Copied!
-                        </span>
-                      )}
-                    </TableCell>
-
-                    {isAdminOrSuperAdmin && (
-                      <TableCell className="text-center">
-                        <div className="flex justify-center gap-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setEditingCred(cred);
-                              setCredOpen(true);
-                            }}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => openDeleteCredModal(cred)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    )}
-
-                    {isAdminOrSuperAdmin && (
-                      <TableCell className="text-center">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setPermissionCred(cred)}
-                        >
-                          <Shield className="w-4 h-4 mr-1" />
-                          Manage
-                        </Button>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-        )}
+        <CredentialsTable
+          credentials={credentials}
+          isLoading={credLoading}
+          isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+          onEdit={(cred) => {
+            setEditingCred(cred);
+            setCredOpen(true);
+          }}
+          onDelete={openDeleteCredModal}
+          onManagePermissions={setPermissionCred}
+        />
       </div>
 
       <CreateCredentialsModal
@@ -548,7 +404,7 @@ export default function ProjectDetails() {
         credential={editingCred}
         projectId={typeof proid === "string" ? proid : ""} // pass proid
         onClose={() => setCredOpen(false)}
-        onSaved={() => {}}
+        onSaved={() => { }}
       />
 
       {permissionCred && (
@@ -557,48 +413,15 @@ export default function ProjectDetails() {
           onClose={() => setPermissionCred(null)}
         />
       )}
-    </div>
-  );
-}
-
-function PermissionModal({
-  credential,
-  onClose,
-}: {
-  credential: Credential;
-  onClose: () => void;
-}) {
-
-  const { users } = useProjectUsers(credential.project_id);
-
-
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  const handleGrant = useCallback(() => {
-    setRefreshKey(prev => prev + 1);
-  }, []);
-
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
-      <Card className="pt-2 px-6 pb-6 w-[500px] max-h-[60vh] overflow-y-auto">
-        <div className="mt-0">
-          <GrantPermissionModal
-            key={`${credential.id}-${refreshKey}`}
-            credentialId={credential.id}
-            credential={credential}
-            users={users as User[]}
-            onGrant={handleGrant}
-            onCancel={onClose}
-          />
-        </div>
-
-        <div className="mt-6 flex justify-end">
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-      </Card>
+      {showAssignModal && proid && (
+        <ProjectGrantPermissionModal
+          projectId={proid as string}
+          users={assignUsers}
+          open={showAssignModal}
+          fixedRole={"view"}
+          onClose={() => setShowAssignModal(false)}
+        />
+      )}
     </div>
   );
 }

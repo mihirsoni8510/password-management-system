@@ -13,7 +13,6 @@ interface TenantUser {
   role: string;
   email: string;
   status?: string;
-  permission?: string;
   projects?: string;
 }
 
@@ -47,7 +46,6 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
           {user.status || "Unknown"}
         </span>
       </td>
-      <td className="p-2 border text-center capitalize">{user.permission || "—"}</td>
       <td className="p-2 border text-center">{user.projects || "—"}</td>
       <td className="p-2 border text-center">
         {(() => {
@@ -103,11 +101,23 @@ export default function SettingsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(false);
+  const [tenantName, setTenantName] = useState<string>("");
 
   // Memoized data loading function with optimized queries
   const loadTenantAndUsers = useCallback(async () => {
     if (!id || !user) return;
     setCurrentUserId(user.id);
+
+    // Fetch tenant name
+    const { data: tenantData } = await supabase
+      .from("tenants")
+      .select("name")
+      .eq("id", id)
+      .single();
+
+    if (tenantData) {
+      setTenantName(tenantData.name);
+    }
 
     // Check membership of this tenant
     const { data: membership, error: memberError } = await supabase
@@ -145,7 +155,6 @@ export default function SettingsPage() {
       }
     }
 
-
     const { data: members, error: membersError } = await supabase
       .from("tenant_members")
       .select("user_id, role, email, status")
@@ -156,13 +165,6 @@ export default function SettingsPage() {
       setLoading(false);
       return;
     }
-
-    // Fetch permissions for these users
-    const memberIds = members.map((m) => m.user_id);
-    const { data: permissions } = await supabase
-      .from("credential_permissions")
-      .select("user_id, permission")
-      .in("user_id", memberIds);
 
     // Fetch projects in this tenant and project-level permissions (access)
     type ProjectRow = { id: string; name: string };
@@ -190,23 +192,14 @@ export default function SettingsPage() {
       }
     }
 
-    // Map users + permissions
+    // Map users + projects
     const mapped = members
       .filter((m) => m.email)
       .map((m) => {
-        const userPerms =
-          permissions?.filter((p) => p.user_id === m.user_id) || [];
-        const perms = userPerms.map((p) => p.permission);
-
-        if (m.role.toLowerCase() === "admin" && perms.length === 0) {
-          perms.push("manage");
-        }
-
         return {
           user_id: m.user_id,
           role: m.role,
           status: (m as { status?: string }).status,
-          permission: perms.join(", "),
           email: m.email,
           projects: (projectAccessByUser.get(m.user_id) || []).join(", "),
         };
@@ -392,8 +385,6 @@ export default function SettingsPage() {
     try {
       const deletingKey = `pending:${email}`;
       setDeletingId(deletingKey);
-
-      // Optimistic update: immediately remove pending user from UI
       setUsers((prev) => prev.filter((u) => u.email !== email));
 
       const { error } = await supabase
@@ -410,7 +401,6 @@ export default function SettingsPage() {
       }, 500);
     } catch (error) {
       console.error("Failed to remove pending invite:", error);
-      // Rollback optimistic update on error
       setUsers(originalUsers);
       toast.error(error instanceof Error ? error.message : "Failed to remove pending invite");
     } finally {
@@ -418,49 +408,33 @@ export default function SettingsPage() {
     }
   }, [id, users]);
 
-  // Memoized loading state component
   const LoadingState = useMemo(() => (
     <div className="p-6">
-      <div className="animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-48 mb-4"></div>
-        <div className="h-10 bg-gray-200 rounded w-64 mb-6"></div>
-        <div className="h-6 bg-gray-200 rounded w-32 mb-4"></div>
-        <div className="border border-gray-200 rounded">
-          <div className="bg-gray-100 p-4 border-b">
+      <div className="border border-gray-200 rounded">
+        <div className="bg-gray-100 p-4 border-b">
+          <div className="flex gap-4">
+            {['Email', 'Role', 'Status', 'Projects', 'Actions'].map((header, i) => (
+              <div key={i} className="h-4 bg-gray-200 rounded flex-1"></div>
+            ))}
+          </div>
+        </div>
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="p-4 border-b">
             <div className="flex gap-4">
-              {['Email', 'Role', 'Status', 'Permission', 'Projects', 'Actions'].map((header, i) => (
-                <div key={i} className="h-4 bg-gray-200 rounded flex-1"></div>
+              {[...Array(5)].map((_, j) => (
+                <div key={j} className="h-4 bg-gray-200 rounded flex-1"></div>
               ))}
             </div>
           </div>
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="p-4 border-b">
-              <div className="flex gap-4">
-                {[...Array(6)].map((_, j) => (
-                  <div key={j} className="h-4 bg-gray-200 rounded flex-1"></div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
     </div>
   ), []);
 
-  if (loading || sessionLoading || isLoggingOut) {
-    return isLoggingOut ? (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center space-y-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-          <div className="text-sm text-muted-foreground">Signing out...</div>
-        </div>
-      </div>
-    ) : LoadingState;
-  }
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Settings</h1>
+      <div className="text-4xl font-bold mb-4">Settings</div>
       <div className="flex gap-4 mb-6 font-semibold">
         <Link
           href={`/dashboard/${id}/settings/assign`}
@@ -469,7 +443,6 @@ export default function SettingsPage() {
           passHref
         >
           <Button
-            // variant="secondary"
             asChild
           >
             <span className="text-black !text-black">Assign User to Tenant</span>
@@ -478,7 +451,9 @@ export default function SettingsPage() {
       </div>
 
       {/* Users Table */}
-      <h2 className="text-Lg font-semibold mb-4">User Table</h2>
+      <div className="text-3xl font-semibold mb-4">
+        User Table {tenantName && `- ${tenantName}`}
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full border border-gray-200 rounded">
           <thead className="bg-gray-100">
@@ -486,7 +461,6 @@ export default function SettingsPage() {
               <th className="p-2 border">Email</th>
               <th className="p-2 border">Role</th>
               <th className="p-2 border">Status</th>
-              <th className="p-2 border">Permission</th>
               <th className="p-2 border">Projects</th>
               <th className="p-2 border">Actions</th>
             </tr>
@@ -506,7 +480,6 @@ export default function SettingsPage() {
           </tbody>
         </table>
       </div>
-
     </div>
   );
 
