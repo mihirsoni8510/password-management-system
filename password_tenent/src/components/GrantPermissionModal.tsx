@@ -22,13 +22,10 @@ export default function GrantPermissionModal({
 
   const {
     permissions = [],
-    // keep loading state internal, but do not block rendering UI with a spinner
     isLoading,
     createPermission,
-    // updatePermission, // editing removed
     deletePermission,
     isCreating,
-    // isUpdating, // editing removed
     isDeleting,
   } = usePermissions(credentialId, credential.project_id);
 
@@ -65,7 +62,6 @@ export default function GrantPermissionModal({
   };
 
 
-  // 🔹 Grant new permission
   const handleGrant = async () => {
     if (!selectedUserId) {
       toast.error("Please select a user");

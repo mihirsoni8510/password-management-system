@@ -88,7 +88,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
             </Button>
           )}
         </div>
-        
+
         {permissions.length === 0 ? (
           <p className="text-sm text-gray-500">No users have access yet.</p>
         ) : (
@@ -98,11 +98,11 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                 <div>
                   <p className="font-medium">{getUserEmail(perm.user_id)}</p>
                   <p className="text-sm text-gray-500">
-                  {formatDate(perm.granted_at)}
+                    {formatDate(perm.granted_at)}
                   </p>
                 </div>
                 <div className="flex gap-2">
-              
+
                   <Button
                     variant="destructive"
                     size="sm"
@@ -114,7 +114,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                 </div>
               </div>
             ))}
-            
+
             {!showAllUsers && permissions.length > 2 && (
               <div className="p-3 text-center">
                 <Button

@@ -21,25 +21,16 @@ export default function AdminDashboard() {
   const { user, loading: sessionLoading } = useSession();
   const router = useRouter();
   const roleCheckedRef = useRef<string | null>(null);
-
-  // User state
+  
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-
-  // Tenant state
   const [tenants, setTenants] = useState<Tenant[]>([]);
-
-  // Tenant modal state
   const [openTenantModal, setOpenTenantModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
-
-  // Project modal state (unused but kept for compatibility)
   const [openProjectModal, setOpenProjectModal] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
-
-  // Delete modal state
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingTenant, setDeletingTenant] = useState<Tenant | null>(null);
   const [deleteTenantName, setDeleteTenantName] = useState("");
