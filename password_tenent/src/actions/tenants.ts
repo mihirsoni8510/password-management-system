@@ -217,7 +217,8 @@ export async function getAuthUsers() {
       created_at: user.created_at,
       last_sign_in_at: user.last_sign_in_at ?? null,
       email_confirmed_at: user.email_confirmed_at ?? null,
-      role: userRoleMap.get(user.id) || 'user'
+      role: userRoleMap.get(user.id) || 'user',
+      status: user.user_metadata?.status || (user.email_confirmed_at ? 'active' : 'pending')
     }))
   } catch (error) {
     console.error('Error fetching auth users:', error)

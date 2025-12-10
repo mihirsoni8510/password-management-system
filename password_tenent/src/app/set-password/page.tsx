@@ -339,7 +339,10 @@ export default function SetPasswordPage() {
           throw new Error(ERROR_MESSAGES.NO_USER_DATA);
         }
       } else {
-        const { data, error } = await supabase.auth.updateUser({ password });
+        const { data, error } = await supabase.auth.updateUser({ 
+          password,
+          data: { status: 'active' }
+        });
 
         if (error) {
           throw error;

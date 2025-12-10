@@ -25,6 +25,7 @@ interface UserData {
   email_confirmed_at: string | null;
   created_at: string;
   last_sign_in_at: string | null;
+  status: string;
 }
 
 type RoleType = 'super_admin' | 'admin' | 'user';
@@ -44,12 +45,13 @@ const STATUS_COLORS = {
 const DEFAULT_ROLE_COLOR = 'bg-gray-100 text-gray-800';
 
 interface StatusBadgeProps {
-  emailConfirmed: boolean;
+  status: string;
 }
 
-const StatusBadge = memo(({ emailConfirmed }: StatusBadgeProps) => {
-  const color = emailConfirmed ? STATUS_COLORS.active : STATUS_COLORS.inactive;
-  const text = emailConfirmed ? 'ACTIVE' : 'PENDING';
+const StatusBadge = memo(({ status }: StatusBadgeProps) => {
+  const isActive = status === 'active';
+  const color = isActive ? STATUS_COLORS.active : STATUS_COLORS.inactive;
+  const text = isActive ? 'ACTIVE' : 'PENDING';
 
   return (
     <div className="flex justify-center">
@@ -209,7 +211,7 @@ const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
         <RoleBadge role={user.role} />
       </TableCell>
       <TableCell className="text-center">
-        <StatusBadge emailConfirmed={!!user.email_confirmed_at} />
+        <StatusBadge status={user.status} />
       </TableCell>
       <TableCell className="text-center">
         {user.created_at ? formatDate(user.created_at) : 'N/A'}

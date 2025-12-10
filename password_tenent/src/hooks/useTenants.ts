@@ -148,7 +148,11 @@ export function useDeleteAuthUser() {
   
   return useMutation({
     mutationFn: deleteAuthUser,
-    onSuccess: () => {
+    onSuccess: (_, userId) => {
+      queryClient.setQueryData(['authUsers'], (oldData: any[]) => {
+        if (!oldData) return []
+        return oldData.filter(user => user.id !== userId)
+      })
       queryClient.invalidateQueries({ queryKey: ['authUsers'] })
     },
   })

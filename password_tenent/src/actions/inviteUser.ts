@@ -53,7 +53,8 @@ export async function inviteUserAction({
         data: { 
           // Don't set tenant_id in metadata since we're not adding to tenant yet
           invited_by: invitedById,
-          invited_role: role 
+          invited_role: role,
+          status: 'pending'
         },
       });
 

@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { deleteCredential } from "@/actions/credentials";
-import { useCredentials } from "@/hooks/useCredentials";
+import { useCredentials, useDeleteCredential } from "@/hooks/useCredentials";
 import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
@@ -33,6 +33,7 @@ export default function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
   const { data: credentials = [], isLoading: credLoading } = useCredentials(proid as string);
+  const deleteCredentialMutation = useDeleteCredential();
   const [editOpen, setEditOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
   const [editingCred, setEditingCred] = useState<Credential | null>(null);
@@ -191,7 +192,10 @@ export default function ProjectDetails() {
     setDeleteCredLoading(true);
 
     try {
-      await deleteCredential(deleteCred.id, proid as string);
+      await deleteCredentialMutation.mutateAsync({
+        id: deleteCred.id,
+        projectId: proid as string
+      });
       closeDeleteCredModal();
       toast.success('Credential deleted successfully');
     } catch (error) {
@@ -199,7 +203,7 @@ export default function ProjectDetails() {
       toast.error(error instanceof Error ? error.message : 'Failed to delete credential');
       setDeleteCredLoading(false);
     }
-  }, [deleteCred, deleteCredConfirmText, proid, closeDeleteCredModal]);
+  }, [deleteCred, deleteCredConfirmText, proid, closeDeleteCredModal, deleteCredentialMutation]);
 
   // Memoized computed values
   const isDeleteEnabled = useMemo(() => {

@@ -95,7 +95,10 @@ export async function updatePasswordWithToken(accessToken: string, newPassword: 
     // Update the user's password using admin client
     const { data: updateData, error: updateErr } = await admin.auth.admin.updateUserById(
       userId,
-      { password: newPassword }
+      {
+        password: newPassword,
+        user_metadata: { status: 'active' }
+      }
     );
 
     if (updateErr) {
