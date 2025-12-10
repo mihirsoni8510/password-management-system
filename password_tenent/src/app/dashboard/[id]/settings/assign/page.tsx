@@ -1,16 +1,16 @@
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
 import { getAuthUsers } from '@/actions/tenants'
 
 // Types
-type SearchParams = Record<string, string | string[] | undefined>
-type RouteParams = { id: string }
 type UserRole = 'user' | 'admin'
 
-interface PageProps {
-  params: RouteParams | Promise<RouteParams>
-  searchParams?: SearchParams | Promise<SearchParams>
+interface AuthUser {
+  id: string
+  email: string
 }
 
 // Constants
@@ -26,11 +26,6 @@ const ERROR_MESSAGES = {
 } as const
 
 // Utility functions
-function extractErrorMessage(searchParams: SearchParams): string | null {
-  const errorParam = searchParams.error
-  return Array.isArray(errorParam) ? errorParam[0] : errorParam || null
-}
-
 function validateAndNormalizeRole(roleInput: string): UserRole {
   const normalizedRole = roleInput.toLowerCase().trim()
   return normalizedRole === 'admin' ? 'admin' : DEFAULT_ROLE
@@ -41,18 +36,33 @@ function validateEmail(email: string): string | null {
   return trimmedEmail || null
 }
 
-export default async function AssignMemberPage({ params, searchParams }: PageProps) {
-  const { id: tenantId } = await params
-  const resolvedSearchParams: SearchParams = searchParams ? await Promise.resolve(searchParams) : {}
+export default function AssignMemberPage() {
+  const router = useRouter()
+  const params = useParams()
+  const searchParams = useSearchParams()
+  const tenantId = params.id as string
 
-  // Fetch all authenticated users
-  const authUsers = await getAuthUsers()
+  const [authUsers, setAuthUsers] = useState<AuthUser[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const errorMessage = searchParams.get('error')
 
-  // Extract error message for display
-  const errorMessage = extractErrorMessage(resolvedSearchParams)
+  useEffect(() => {
+    async function loadUsers() {
+      try {
+        const users = await getAuthUsers()
+        setAuthUsers(users)
+      } catch (error) {
+        console.error('Failed to load users:', error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    loadUsers()
+  }, [])
 
   async function handleAssignUser(formData: FormData) {
-    'use server'
+    setIsSubmitting(true)
 
     // Extract and validate form data
     const emailInput = String(formData.get('email') || '')
@@ -64,7 +74,9 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
     // Early return if email is invalid
     if (!email) {
       const errorMsg = encodeURIComponent(ERROR_MESSAGES.EMPTY_EMAIL)
-      redirect(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
+      router.push(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
+      setIsSubmitting(false)
+      return
     }
 
     // Attempt to assign user to tenant
@@ -77,11 +89,13 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
     // Handle assignment result
     if (!result?.success) {
       const errorMsg = encodeURIComponent(result?.message || ERROR_MESSAGES.DEFAULT)
-      redirect(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
+      router.push(`/dashboard/${tenantId}/settings/assign?error=${errorMsg}`)
+      setIsSubmitting(false)
+      return
     }
 
     // Success - redirect to settings
-    redirect(`/dashboard/${tenantId}/settings`)
+    router.push(`/dashboard/${tenantId}/settings`)
   }
 
   return (
@@ -108,7 +122,8 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
             id="email"
             name="email"
             required
-            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={isSubmitting}
+            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
           >
             <option value="">Choose a user...</option>
             {authUsers.map((user) => (
@@ -128,7 +143,8 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
             id="role"
             name="role"
             defaultValue={DEFAULT_ROLE}
-            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={isSubmitting}
+            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
           >
             {ROLE_OPTIONS.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -142,16 +158,19 @@ export default async function AssignMemberPage({ params, searchParams }: PagePro
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            className="rounded bg-blue-600 text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+            disabled={isSubmitting}
+            className="rounded bg-blue-600 text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Assign to Tenant
+            {isSubmitting ? 'Assigning...' : 'Assign to Tenant'}
           </button>
-          <Link
-            href={`/dashboard/${tenantId}/settings`}
-            className="text-sm text-gray-600 hover:text-gray-800 hover:underline transition-colors"
+          <button
+            type="button"
+            onClick={() => router.push(`/dashboard/${tenantId}/settings`)}
+            disabled={isSubmitting}
+            className="text-sm text-gray-600 hover:text-gray-800 hover:underline transition-colors disabled:opacity-50"
           >
             Cancel
-          </Link>
+          </button>
         </div>
       </form>
     </div>

@@ -110,7 +110,7 @@ export function useAuthUsers() {
 
 export function useCreateTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: createTenant,
     onSuccess: () => {
@@ -121,9 +121,9 @@ export function useCreateTenant() {
 
 export function useUpdateTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updateTenant>[1]) => 
+    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updateTenant>[1]) =>
       updateTenant(id, updates),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] })
@@ -134,7 +134,7 @@ export function useUpdateTenant() {
 
 export function useDeleteTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: deleteTenant,
     onSuccess: () => {
@@ -145,11 +145,11 @@ export function useDeleteTenant() {
 
 export function useDeleteAuthUser() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: deleteAuthUser,
     onSuccess: (_, userId) => {
-      queryClient.setQueryData(['authUsers'], (oldData: any[]) => {
+      queryClient.setQueryData(['authUsers'], (oldData: { id: string }[] | undefined) => {
         if (!oldData) return []
         return oldData.filter(user => user.id !== userId)
       })

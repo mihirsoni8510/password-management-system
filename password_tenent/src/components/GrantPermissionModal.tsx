@@ -8,7 +8,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 
-
 export default function GrantPermissionModal({
   credentialId,
   credential,

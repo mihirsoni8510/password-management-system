@@ -130,14 +130,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
           </div>
         )}
       </div>
-
-      {!inline && onClose && (
-        <div className="flex justify-end">
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-      )}
     </div>
   );
 

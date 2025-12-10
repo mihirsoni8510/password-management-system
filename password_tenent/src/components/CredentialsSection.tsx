@@ -3,7 +3,6 @@ import { Credential, User } from "@/types/types";
 import { useState, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import GrantPermissionModal from "./GrantPermissionModal";
-import { Button } from "@/components/ui/button";
 
 export function PermissionModal({
   credential,
@@ -14,7 +13,6 @@ export function PermissionModal({
 }) {
 
   const { users } = useProjectUsers(credential.project_id);
-
 
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -35,12 +33,6 @@ export function PermissionModal({
             onGrant={handleGrant}
             onCancel={onClose}
           />
-        </div>
-
-        <div className="mt-6 flex justify-end">
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
         </div>
       </Card>
     </div>

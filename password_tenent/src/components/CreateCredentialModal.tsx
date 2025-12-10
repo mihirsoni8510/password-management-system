@@ -35,14 +35,14 @@ const formSchema = z.object({
 });
 
 
-const MemoizedFormField = memo(({ 
-  control, 
-  name, 
-  label, 
-  placeholder, 
-  type = "text", 
+const MemoizedFormField = memo(({
+  control,
+  name,
+  label,
+  placeholder,
+  type = "text",
   disabled,
-  helperText 
+  helperText
 }: {
   control: Control<z.infer<typeof formSchema>>;
   name: keyof z.infer<typeof formSchema>;
@@ -109,7 +109,7 @@ const CreateCredentialsModal = memo(({
 
   const { mutate: createCred, isPending: isCreating } = useCreateCredential();
   const { mutate: updateCred, isPending: isUpdating } = useUpdateCredential();
-  
+
   // Memoized derived state
   const isSaving = useMemo(() => isCreating || isUpdating, [isCreating, isUpdating]);
   const isEditing = useMemo(() => Boolean(credential), [credential]);
