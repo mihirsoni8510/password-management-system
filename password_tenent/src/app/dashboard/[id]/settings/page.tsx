@@ -9,8 +9,6 @@ import { toast } from "sonner";
 import { useSession } from '@/components/providers/session-provider';
 import { TenantUser, UserRowProps } from "@/types/types";
 
-
-
 // Memoized UserRow component to prevent unnecessary re-renders
 const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteUser, onRemovePending }: UserRowProps) => {
   const isSelf = currentUserId !== null && currentUserId === user.user_id;
@@ -203,7 +201,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!id || sessionLoading || !user) return;
 
-    const isLoadingRef = { current: false }; // Use ref-like object to prevent multiple simultaneous calls
+    const isLoadingRef = { current: false }; 
 
     // Debounced load function to prevent excessive calls
     const debouncedLoad = () => {
@@ -370,7 +368,6 @@ export default function SettingsPage() {
     if (!id) return;
     if (!confirm("Cancel this pending invite?")) return;
 
-    // Store original users for rollback
     const originalUsers = [...users];
 
     try {
@@ -421,7 +418,6 @@ export default function SettingsPage() {
       </div>
     </div>
   ), []);
-
 
   return (
     <div className="p-6">

@@ -8,7 +8,6 @@ import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/components/providers/session-provider";
 
-// Constants
 const AUTH_EXCLUDED_PATHS = ['/set-password', '/invite', '/login'];
 const ROLE_SUPER_ADMIN = 'super_admin';
 const ROLE_ADMIN = 'admin';
@@ -305,13 +304,11 @@ export default function Navbar() {
   useEffect(() => {
     const handleCloseMenu = (e: Event) => {
       if (e instanceof MouseEvent) {
-        // Close on outside click
         const target = e.target as Node | null;
         if (tenantMenuRef.current && target && !tenantMenuRef.current.contains(target)) {
           setIsTenantMenuOpen(false);
         }
       } else if (e instanceof KeyboardEvent) {
-        // Close on Escape key
         if (e.key === "Escape") {
           setIsTenantMenuOpen(false);
         }
@@ -486,7 +483,6 @@ export default function Navbar() {
 
                       </>
                     )}
-
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
                       onClick={handleLogout}

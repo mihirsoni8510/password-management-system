@@ -229,6 +229,45 @@ export default function DashboardItemPage() {
     };
   }, [user?.id, tenantId, router]);
 
+  // Real-time projects updates for Admins
+  useEffect(() => {
+    if (dashboardItemType !== "tenant" || !tenantId || (userRole !== ROLE_ADMIN && userRole !== ROLE_SUPER_ADMIN)) return;
+
+    const channel = supabase
+      .channel(`tenant-projects-list-${tenantId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'projects',
+          filter: `tenant_id=eq.${tenantId}`
+        },
+        async () => {
+          try {
+            // Import dynamically or assume it's imported at top. 
+            // Since we can't change top imports easily with this tool if they are far away, 
+            // I will assume getProjects is imported or use the one from actions.
+            // Actually, I need to make sure getProjects is imported.
+            // But wait, getDashboardData was used before.
+            // Let's use the explicit action import I will add.
+            const { getProjects } = await import("@/actions/projects");
+            const newProjects = await getProjects(tenantId);
+            if (newProjects) {
+              setProjects(newProjects);
+            }
+          } catch (error) {
+            console.error("Failed to refresh projects", error);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [dashboardItemType, tenantId, userRole]);
+
   const handleCreateProject = async (projectData: Project) => {
     setProjects((prev) => [...prev, projectData]);
   };

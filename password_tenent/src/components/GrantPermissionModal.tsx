@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { UserSelect } from "@/components/UserSelect";
 import { GrantPermissionModalProps, PermissionWithUser, User } from "@/types/types";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
@@ -77,7 +76,6 @@ export default function GrantPermissionModal({
       console.error("Failed to delete permission:", error);
     }
   };
-
 
   return (
     <div className="p-5">

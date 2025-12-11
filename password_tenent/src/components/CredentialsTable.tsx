@@ -10,7 +10,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Pencil, Trash2, Shield } from "lucide-react";
-import {  CredentialsTableProps } from "@/types/types";
+import { CredentialsTableProps } from "@/types/types";
 import { Loading } from "@/components/ui/loading";
 
 const COPY_TIMEOUT = 100;

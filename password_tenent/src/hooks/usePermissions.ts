@@ -10,7 +10,7 @@ import {
   updatePermission,
 } from "@/actions/credentials";
 import { supabase } from "@/lib/supabase";
-import { PermissionRecord, PermissionWithUser, UsePermissionsResult } from "@/types/types";
+import { PermissionWithUser, UsePermissionsResult } from "@/types/types";
 
 
 export function usePermissions(

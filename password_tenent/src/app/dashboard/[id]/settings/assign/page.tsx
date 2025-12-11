@@ -8,7 +8,6 @@ import { UserSelect } from '@/components/UserSelect'
 import { RoleSelect } from '@/components/RoleSelect'
 import { UserData, UserRole } from '@/types/types'
 
-
 // Constants
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
   { value: 'user', label: 'User' },

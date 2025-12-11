@@ -6,7 +6,6 @@ import { Loading } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
 
 export interface PermissionManagerProps<T> {
-  // Selection
   availableUsers: User[];
   selectedUserId: string;
   onUserSelect: (id: string) => void;
@@ -25,8 +24,6 @@ export interface PermissionManagerProps<T> {
   onRevoke: (item: T) => void;
   isRevoking: boolean;
   
-  // Render individual list item content (left side: email/name/date)
-  // The right side will always be the Revoke button
   renderListItem: (item: T) => ReactNode;
   
   // Keys
