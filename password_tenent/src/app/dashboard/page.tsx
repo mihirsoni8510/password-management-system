@@ -11,6 +11,7 @@ import CreateProjectModal from "@/components/CreateProjectModal";
 import { Project } from "@/types/types";
 import { useSession } from '@/components/providers/session-provider';
 import { ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
+import { FullscreenLoader } from "@/components/ui/FullscreenLoader";
 
 // Types
 interface TenantMembership {
@@ -218,14 +219,6 @@ export default function Dashboard() {
   }, [projects.length]);
 
   // Memoized components
-  const FullscreenLoader = useMemo(() => (
-    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
-      <div className="flex flex-col items-center space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        <div className="text-sm text-muted-foreground">Loading your dashboard...</div>
-      </div>
-    </div>
-  ), []);
 
   const EmptyProjectsMessage = useMemo(() => (
     <p className="text-muted-foreground">No projects found</p>
@@ -273,7 +266,7 @@ export default function Dashboard() {
     if (!sessionLoading && !user) {
       return null;
     }
-    return FullscreenLoader;
+    return <FullscreenLoader message="Loading your dashboard..." />;
   }
   if (!user) {
     return null;

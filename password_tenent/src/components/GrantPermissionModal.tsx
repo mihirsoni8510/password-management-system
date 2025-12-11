@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { UserSelect } from "@/components/UserSelect";
 import { GrantPermissionModalProps, User } from "@/types/types";
 import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X } from "lucide-react";
+import { Loading } from "@/components/ui/loading";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -16,8 +17,6 @@ export default function GrantPermissionModal({
   onCancel,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
-  const queryClient = useQueryClient();
-
 
   const {
     permissions = [],
@@ -34,30 +33,11 @@ export default function GrantPermissionModal({
     (user) => !permissions.some((p) => p.user_id === user.id)
   ) as User[];
 
-  // Get permission text
-  const getPermissionText = (perm: PermissionWithUser): string => {
-    if (perm.can_delete) return "Can delete";
-    if (perm.can_edit) return "Can edit";
-    if (perm.can_view) return "Can view";
-    return "No access";
-  };
-
-  // Resolve display email for a permission (prefer profiles.email, else from users list, else user_id)
+  // Resolution of display email for a permission
   const getPermissionEmail = (perm: PermissionWithUser): string => {
     if (perm.profiles?.email) return perm.profiles.email;
     const m = users.find(u => u.id === perm.user_id);
     return m?.email || perm.user_id;
-  };
-
-  const formatDate = (value?: string | null) => {
-    if (!value) return "";
-    const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
   };
 
 
@@ -70,94 +50,36 @@ export default function GrantPermissionModal({
     const selectedUser = users.find(u => u.id === selectedUserId);
     if (!selectedUser) return;
 
-    // Create optimistic permission for immediate UI update
-    const optimisticPermission: PermissionWithUser = {
-      id: `temp-${Date.now()}`, 
-      user_id: selectedUserId,
-      credential_id: credentialId,
-      can_view: true,
-      can_edit: false,
-      can_delete: false,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      profiles: {
-        id: selectedUserId,
-        email: selectedUser.email,
-        full_name: selectedUser.name || selectedUser.email
-      }
-    };
-
-    // Optimistically update the UI immediately
-    queryClient.setQueryData(
-      ["permissions", credentialId],
-      (oldData: PermissionWithUser[] = []) => [...oldData, optimisticPermission]
-    );
-
     try {
-      const result = await createPermission({
+      await createPermission({
         user_id: selectedUserId,
         credential_id: credentialId,
         can_view: true,
         can_edit: false,
-        can_delete: false
+        can_delete: false,
+        optimisticProfile: {
+          email: selectedUser.email,
+          full_name: selectedUser.name || selectedUser.email
+        }
       });
-      
-      // Replace optimistic data with real data
-      queryClient.setQueryData(
-        ["permissions", credentialId],
-        (oldData: PermissionWithUser[] = []) => 
-          oldData.map(p => p.id === optimisticPermission.id ? {
-            ...result,
-            profiles: optimisticPermission.profiles
-          } : p)
-      );
       
       onGrant({ success: true, message: "Permission granted successfully" });
       setSelectedUserId("");
     } catch (error) {
-      queryClient.setQueryData(
-        ["permissions", credentialId],
-        (oldData: PermissionWithUser[] = []) => 
-          oldData.filter(p => p.id !== optimisticPermission.id)
-      );
-      
       const message = error instanceof Error ? error.message : "Failed to grant permission";
       onGrant({ success: false, message });
     }
   };
 
-  // Editing removed
-
-  // 🔹 Delete permission
   const handleDelete = async (id: string) => {
-    // Store the permission being deleted for rollback if needed
-    const permissionToDelete = permissions.find(p => p.id === id);
-    if (!permissionToDelete) return;
-
-    // Optimistically remove from UI immediately
-    queryClient.setQueryData(
-      ["permissions", credentialId],
-      (oldData: PermissionWithUser[] = []) => oldData.filter(p => p.id !== id)
-    );
-
     try {
       await deletePermission(id);
-      // Success - the optimistic update was correct
     } catch (error) {
-      // Rollback optimistic update on error
-      queryClient.setQueryData(
-        ["permissions", credentialId],
-        (oldData: PermissionWithUser[] = []) => [...oldData, permissionToDelete]
-      );
-      
       console.error("Failed to delete permission:", error);
     }
   };
 
-  // 🔹 Handle user selection change
-  const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedUserId(e.target.value);
-  };
+
 
   return (
     <div className="p-5">
@@ -177,25 +99,13 @@ export default function GrantPermissionModal({
       </div>
       
       <div className="flex gap-2 mb-6">
-        <select
-          className={`flex-1 p-2 border rounded ${availableUsers.length === 0 ? "appearance-none" : ""}`}
+        <UserSelect
+          users={availableUsers}
           value={selectedUserId}
-          onChange={handleUserChange}
-          disabled={isCreating || availableUsers.length === 0}
-        >
-          {availableUsers.length > 0 ? (
-            <>
-              <option value="">Select a user</option>
-              {availableUsers.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.email}
-                </option>
-              ))}
-            </>
-          ) : (
-            <option value="" disabled>No user email found</option>
-          )}
-        </select>
+          onChange={setSelectedUserId}
+          disabled={isCreating}
+          emptyMessage="No user email found"
+        />
         <Button 
           onClick={handleGrant} 
           disabled={!selectedUserId || isCreating}
@@ -206,7 +116,11 @@ export default function GrantPermissionModal({
 
       <div className="space-y-4">
         <h4 className="font-medium">Current Permissions ({permissions.length})</h4>
-        {permissions.length === 0 ? (
+        {isLoading ? (
+          <div className="flex justify-center py-4">
+            <Loading />
+          </div>
+        ) : permissions.length === 0 ? (
           <p className="text-sm text-gray-500">No permissions granted yet</p>
         ) : (
           <div className="border rounded divide-y">

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Pencil, Trash2, Shield } from "lucide-react";
 import { Credential } from "@/types/types";
+import { Loading } from "@/components/ui/loading";
 
 const COPY_TIMEOUT = 100;
 
@@ -47,7 +48,7 @@ export function CredentialsTable({
     }, []);
 
     if (isLoading) {
-        return <p>Loading credentials...</p>;
+        return <Loading text="Loading credentials..." className="p-4" />;
     }
 
     if (credentials.length === 0) {

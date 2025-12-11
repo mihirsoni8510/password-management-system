@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { UserSelect } from "@/components/UserSelect";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
 import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types";
+import { formatDateTime } from "@/lib/utils/date";
+import { Loading } from "@/components/ui/loading";
 
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
@@ -17,17 +20,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const availableUsers = users.filter((u) => !permissions.some((p) => p.user_id === u.id));
 
   const getUserEmail = (userId: string) => users.find((u) => u.id === userId)?.email || userId;
-
-  const formatDate = (value?: string) => {
-    if (!value) return "";
-    const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
-  };
 
   async function handleGrant() {
     if (!selectedUserId) return;
@@ -53,21 +45,13 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       <div>
         {!inline && <h3 className="text-lg font-medium mb-4">Grant Project Access</h3>}
         <div className="flex gap-2">
-          <select
-            className={`flex-1 p-2 border rounded ${availableUsers.length === 0 ? 'appearance-none' : ''}`}
+          <UserSelect
+            users={availableUsers}
             value={selectedUserId}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-            disabled={isSaving || availableUsers.length === 0}
-          >
-            <option value="">
-              {availableUsers.length === 0 ? 'No User Found' : 'Select a user'}
-            </option>
-            {availableUsers.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.email}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedUserId}
+            disabled={isSaving}
+            emptyMessage="No User Found"
+          />
 
           <Button onClick={handleGrant} disabled={!selectedUserId || isSaving}>
             Grant
@@ -89,7 +73,11 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
           )}
         </div>
 
-        {permissions.length === 0 ? (
+        {isLoading ? (
+          <div className="flex justify-center py-4">
+             <Loading />
+          </div>
+        ) : permissions.length === 0 ? (
           <p className="text-sm text-gray-500">No users have access yet.</p>
         ) : (
           <div className="border rounded divide-y">
@@ -98,7 +86,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
                 <div>
                   <p className="font-medium">{getUserEmail(perm.user_id)}</p>
                   <p className="text-sm text-gray-500">
-                    {formatDate(perm.granted_at)}
+                    {formatDateTime(perm.granted_at)}
                   </p>
                 </div>
                 <div className="flex gap-2">

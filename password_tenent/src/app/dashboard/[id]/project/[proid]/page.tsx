@@ -18,6 +18,9 @@ import { getCachedRole, setCachedRole } from '@/lib/roleCache';
 import { ProjectMetadata } from "@/components/ProjectSection";
 import { CredentialsTable } from "@/components/CredentialsTable";
 import { PermissionModal } from "@/components/CredentialsSection";
+import { useUserRole } from "@/hooks/useUserRole";
+import { DeleteConfirmationModal } from "@/components/ui/DeleteConfirmationModal";
+import { ProjectDetailsLoader } from "@/components/ui/FullscreenLoader";
 
 
 // Constants
@@ -25,84 +28,34 @@ const DELETE_CONFIRM_TEXT = "delete my credential";
 const PROJECT_DELETE_CONFIRM_TEXT = "delete my project";
 
 export default function ProjectDetails() {
-  const { id, proid } = useParams();
+  const { id: tenantId, proid } = useParams();
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
 
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<string | null>(null);
+  
+  // Use cached role hook
+  const { role } = useUserRole(tenantId as string);
+
   const { data: credentials = [], isLoading: credLoading } = useCredentials(proid as string);
   const deleteCredentialMutation = useDeleteCredential();
   const [editOpen, setEditOpen] = useState(false);
   const [credOpen, setCredOpen] = useState(false);
   const [editingCred, setEditingCred] = useState<Credential | null>(null);
   const [permissionCred, setPermissionCred] = useState<Credential | null>(null);
+
+  // Delete Project State
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteProjectName, setDeleteProjectName] = useState("");
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Delete Credential State 
   const [deleteCredModalOpen, setDeleteCredModalOpen] = useState(false);
   const [deleteCred, setDeleteCred] = useState<Credential | null>(null);
-  const [deleteCredConfirmText, setDeleteCredConfirmText] = useState("");
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
+
   const [assignUsers, setAssignUsers] = useState<User[]>([]);
   const [showAssignModal, setShowAssignModal] = useState(false);
-
-  const FullscreenLoader = () => (
-    <div className="p-6 space-y-6 animate-pulse">
-      <div className="h-8 bg-gray-200 rounded w-64"></div>
-      <div className="border p-3 rounded space-y-2">
-        <div className="h-6 bg-gray-200 rounded w-32"></div>
-        <div className="h-4 bg-gray-200 rounded w-48"></div>
-        <div className="h-4 bg-gray-200 rounded w-48"></div>
-      </div>
-      <div className="space-y-3">
-        <div className="h-6 bg-gray-200 rounded w-40"></div>
-        <div className="h-64 bg-gray-200 rounded"></div>
-      </div>
-    </div>
-  );
-
-  // Memoized user role fetching with cache
-  const fetchUserRole = useCallback(async () => {
-    if (!user) {
-      setRole(null);
-      return;
-    }
-
-    // Check cache first
-    const cachedRole = getCachedRole(user.id);
-    if (cachedRole) {
-      setRole(cachedRole);
-      return;
-    }
-
-    const { data: tenantMembers, error } = await supabase
-      .from("tenant_members")
-      .select("role")
-      .eq("user_id", user.id);
-    if (error || !tenantMembers) {
-      setRole(null);
-      return;
-    }
-
-    let userRole = "user";
-    if (tenantMembers.some((m) => m.role === "super_admin")) {
-      userRole = "super_admin";
-    } else if (tenantMembers.some((m) => m.role === "admin")) {
-      userRole = "admin";
-    }
-
-    setRole(userRole);
-    setCachedRole(user.id, userRole);
-  }, [user]);
-
-  useEffect(() => {
-    if (!sessionLoading) {
-      fetchUserRole();
-    }
-  }, [fetchUserRole, sessionLoading]);
 
   // Memoized project fetching
   const fetchProject = useCallback(async () => {
@@ -128,26 +81,10 @@ export default function ProjectDetails() {
 
   const openDeleteModal = useCallback(() => {
     setDeleteModalOpen(true);
-    setDeleteProjectName("");
-    setDeleteConfirmText("");
-  }, []);
-
-  const closeDeleteModal = useCallback(() => {
-    setDeleteModalOpen(false);
-    setDeleteProjectName("");
-    setDeleteConfirmText("");
-    setDeleteLoading(false);
   }, []);
 
   const handleDeleteProject = useCallback(async () => {
     if (!project) return;
-
-    if (
-      deleteProjectName !== project.name ||
-      deleteConfirmText !== PROJECT_DELETE_CONFIRM_TEXT
-    ) {
-      return;
-    }
 
     setDeleteLoading(true);
 
@@ -160,34 +97,22 @@ export default function ProjectDetails() {
       if (error) throw error;
 
       toast.success('Project deleted successfully');
-      router.push(`/dashboard/${id}`);
+      router.push(`/dashboard/${tenantId}`);
     } catch (error) {
       console.error('Error deleting project:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to delete project');
       setDeleteLoading(false);
     }
-  }, [project, deleteProjectName, deleteConfirmText, proid, router, id]);
+  }, [project, proid, router, tenantId]);
 
   // Memoized credential modal handlers
   const openDeleteCredModal = useCallback((cred: Credential) => {
     setDeleteCred(cred);
-    setDeleteCredConfirmText("");
     setDeleteCredModalOpen(true);
-  }, []);
-
-  const closeDeleteCredModal = useCallback(() => {
-    setDeleteCred(null);
-    setDeleteCredConfirmText("");
-    setDeleteCredLoading(false);
-    setDeleteCredModalOpen(false);
   }, []);
 
   const handleDeleteCredConfirm = useCallback(async () => {
     if (!deleteCred) return;
-
-    if (deleteCredConfirmText !== DELETE_CONFIRM_TEXT) {
-      return;
-    }
 
     setDeleteCredLoading(true);
 
@@ -196,25 +121,15 @@ export default function ProjectDetails() {
         id: deleteCred.id,
         projectId: proid as string
       });
-      closeDeleteCredModal();
+      setDeleteCred(null);
+      setDeleteCredModalOpen(false);
       toast.success('Credential deleted successfully');
     } catch (error) {
       console.error('Error deleting credential:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to delete credential');
       setDeleteCredLoading(false);
     }
-  }, [deleteCred, deleteCredConfirmText, proid, closeDeleteCredModal, deleteCredentialMutation]);
-
-  // Memoized computed values
-  const isDeleteEnabled = useMemo(() => {
-    return project &&
-      deleteProjectName === project.name &&
-      deleteConfirmText === PROJECT_DELETE_CONFIRM_TEXT;
-  }, [project, deleteProjectName, deleteConfirmText]);
-
-  const isCredDeleteEnabled = useMemo(() => {
-    return deleteCredConfirmText === DELETE_CONFIRM_TEXT;
-  }, [deleteCredConfirmText]);
+  }, [deleteCred, proid, deleteCredentialMutation]);
 
   const isAdminOrSuperAdmin = useMemo(() => {
     return role === "admin" || role === "super_admin";
@@ -226,7 +141,7 @@ export default function ProjectDetails() {
   }, []);
 
   // Early returns
-  if (loading || sessionLoading) return <FullscreenLoader />;
+  if (loading || sessionLoading) return <ProjectDetailsLoader />;
   if (!project) return <p className="p-6">Project not found</p>;
 
   return (
@@ -250,135 +165,36 @@ export default function ProjectDetails() {
       />
 
       {/* Delete Project Modal */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 w-screen h-screen overflow-hidden" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, margin: 0, padding: 0 }}>
-          <Card className="p-9 w-[500px] max-w-[90vw] overflow-hidden border-0 shadow-xl">
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <h2 className="text-xl font-semibold text-gray-900">
-                  Delete Project
-                </h2>
-                <p className="text-gray-600">
-                  This will permanently delete the project and related resources
-                  like Deployments, Domains and Environment Variables.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    To confirm, type &quot;{project?.name}&quot;
-                  </label>
-                  <input
-                    type="text"
-                    value={deleteProjectName}
-                    onChange={(e) => setDeleteProjectName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && isDeleteEnabled && !deleteLoading) {
-                        handleDeleteProject();
-                      }
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    To confirm, type &quot;{PROJECT_DELETE_CONFIRM_TEXT}&quot;
-                  </label>
-                  <input
-                    type="text"
-                    value={deleteConfirmText}
-                    onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && isDeleteEnabled && !deleteLoading) {
-                        handleDeleteProject();
-                      }
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-4 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={closeDeleteModal}
-                  disabled={deleteLoading}
-                  className="min-w-[100px]"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={handleDeleteProject}
-                  disabled={!isDeleteEnabled || deleteLoading}
-                  className={`min-w-[120px] ml-4 ${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""}`}
-                >
-                  {deleteLoading ? "Deleting..." : "Delete Project"}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
+      <DeleteConfirmationModal
+        open={deleteModalOpen}
+        onOpenChange={setDeleteModalOpen}
+        title="Delete Project"
+        description="This will permanently delete the project and related resources like Deployments, Domains and Environment Variables."
+        confirmText={project.name}
+        validationString={project.name}
+        onConfirm={handleDeleteProject}
+        loading={deleteLoading}
+      />
 
       {/* Delete Credential Modal */}
-      {deleteCredModalOpen && deleteCred && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <Card className="p-6 px-7 w-[500px] max-w-[90vw]">
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">
-                  Delete Credential
-                </h2>
-                <p className="text-gray-600 mt-2">
-                  This will permanently delete the credential for{" "}
-                  <span className="font-medium">{deleteCred.service_name}</span>
-                  .
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  To confirm, type &quot;{DELETE_CONFIRM_TEXT}&quot;
-                </label>
-                <input
-                  type="text"
-                  value={deleteCredConfirmText}
-                  onChange={(e) => setDeleteCredConfirmText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && isCredDeleteEnabled && !deleteCredLoading) {
-                      handleDeleteCredConfirm();
-                    }
-                  }}
-                  className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                />
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-4 gap-3">
-                <Button
-                  variant="outline"
-                  onClick={closeDeleteCredModal}
-                  disabled={deleteCredLoading}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={handleDeleteCredConfirm}
-                  disabled={!isCredDeleteEnabled || deleteCredLoading}
-                  className={`${!isCredDeleteEnabled
-                    ? "opacity-50 cursor-not-allowed"
-                    : ""
-                    }`}
-                >
-                  {deleteCredLoading ? "Deleting..." : "Delete Credential"}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
+      {deleteCred && (
+        <DeleteConfirmationModal
+          open={deleteCredModalOpen}
+          onOpenChange={(open) => {
+            if (!open) setDeleteCred(null);
+            setDeleteCredModalOpen(open);
+          }}
+          title="Delete Credential"
+          description={
+            <span>
+              This will permanently delete the credential for <span className="font-medium">{deleteCred.service_name}</span>.
+            </span>
+          }
+          confirmText={DELETE_CONFIRM_TEXT}
+          validationString={DELETE_CONFIRM_TEXT}
+          onConfirm={handleDeleteCredConfirm}
+          loading={deleteCredLoading}
+        />
       )}
 
       {/* Project Metadata */}

@@ -105,19 +105,30 @@ export async function getProjectDetails(projectId: string) {
   }
 
   // Get permissions for each credential
-  const credentialsWithPermissions = await Promise.all(
-    credentials.map(async (credential) => {
-      const { data: permissions, error: permError } = await supabase
-        .from('permissions')
-        .select('*')
-        .eq('credential_id', credential.id);
+  // Optimization: Fetch all permissions in one query instead of N+1
+  const credentialIds = credentials.map(c => c.id);
+  const { data: allPermissions, error: permError } = await supabase
+    .from('permissions')
+    .select('*')
+    .in('credential_id', credentialIds);
 
-      return {
-        ...credential,
-        permissions: permError ? [] : permissions || [],
-      };
-    })
-  );
+  if (permError) {
+    console.error("Error fetching permissions:", permError);
+    // Don't fail the whole request, just return credentials with empty permissions
+  }
+
+  const permissionsByCredentialId = (allPermissions || []).reduce((acc, perm) => {
+    if (!acc[perm.credential_id]) {
+      acc[perm.credential_id] = [];
+    }
+    acc[perm.credential_id].push(perm);
+    return acc;
+  }, {} as Record<string, any[]>);
+
+  const credentialsWithPermissions = credentials.map((credential) => ({
+    ...credential,
+    permissions: permissionsByCredentialId[credential.id] || [],
+  }));
 
   return {
     project,

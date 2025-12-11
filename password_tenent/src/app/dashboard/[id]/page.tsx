@@ -12,7 +12,11 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useTenantProjectsForUser } from "@/hooks/useProjectPermissions";
 import { useSession } from '@/components/providers/session-provider';
-import { checkTenantMembership, checkUserIsSuperAdmin, fetchUserRole, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
+import { checkTenantMembership, checkUserIsSuperAdmin, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
+import { FullscreenLoader } from "@/components/ui/FullscreenLoader";
+import { Loading } from "@/components/ui/loading";
+import { useUserRole } from "@/hooks/useUserRole";
+import { formatDate } from "@/lib/utils/date";
 
 export default function DashboardItemPage() {
   const { id } = useParams();
@@ -22,43 +26,25 @@ export default function DashboardItemPage() {
   const [dashboardItem, setDashboardItem] = useState<Tenant | Project | null>(null);
   const [dashboardItemType, setDashboardItemType] = useState<"tenant" | "project" | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [isLoadingRole, setIsLoadingRole] = useState(true);
+  
+  // Use standardized role hook
+  const { role: userRole, loading: isLoadingRole } = useUserRole(typeof id === 'string' ? id : undefined);
+
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [showCredentialModal, setShowCredentialModal] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [tempAdminProjects, setTempAdminProjects] = useState<Project[]>([]); // Store projects from loader until role confirms
   const [showProjectModal, setShowProjectModal] = useState(false);
-  const [userRole, setUserRole] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [tenantId, setTenantId] = useState<string | null>(null);
-
-  const FullscreenLoader = () => (
-    <div className="p-6 space-y-6 animate-pulse">
-      <div className="h-8 bg-gray-200 rounded w-48"></div>
-      <div className="h-6 bg-gray-200 rounded w-32"></div>
-      <div className="space-y-3">
-        <div className="h-32 bg-gray-200 rounded"></div>
-        <div className="h-32 bg-gray-200 rounded"></div>
-        <div className="h-32 bg-gray-200 rounded"></div>
-      </div>
-    </div>
-  );
 
   // Use TanStack Query hook for user projects (only for regular users)
   const { data: userProjects, isLoading: userProjectsLoading } = useTenantProjectsForUser(
     tenantId || '',
     currentUserId || ''
   );
-
-  const formatDate = (value?: string | null) => {
-    if (!value) return "";
-    const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
-  };
 
   // Helper function to load tenant data
   async function loadTenantData(itemId: string, userId: string, userEmail: string) {
@@ -71,27 +57,26 @@ export default function DashboardItemPage() {
       setCurrentUserId(userId);
       setUserEmail(userEmail);
 
-      try {
-        const role = await fetchUserRole(userId, tenantData.tenant.id);
-        setUserRole(role);
-
-        // For admin/super_admin, set projects immediately
-        // For regular users, projects will be loaded via the TanStack Query hook
-        if (role === ROLE_ADMIN || role === ROLE_SUPER_ADMIN) {
-          setProjects(tenantData.projects || []);
-        }
-
-        setIsLoadingRole(false);
-      } catch {
-        setUserRole(null);
-        setIsLoadingRole(false);
+      // Store potential projects, to be revealed if user is Admin/SuperAdmin
+      if (tenantData.projects) {
+        setTempAdminProjects(tenantData.projects);
       }
-
+      
       return true;
     }
 
     return false;
   }
+
+  // Update projects for Admin/SuperAdmin once role is loaded
+  useEffect(() => {
+    if (!isLoadingRole && (userRole === ROLE_ADMIN || userRole === ROLE_SUPER_ADMIN)) {
+      // Only set if we have clean admin projects and they aren't set yet (or to update)
+      if (tempAdminProjects.length > 0) {
+        setProjects(tempAdminProjects);
+      }
+    }
+  }, [userRole, isLoadingRole, tempAdminProjects]);
 
   // Helper function to load project data
   async function loadProjectData(itemId: string) {
@@ -175,7 +160,6 @@ export default function DashboardItemPage() {
   useEffect(() => {
     if (userRole === ROLE_USER && userProjects && !userProjectsLoading) {
       setProjects(userProjects);
-      setIsLoadingRole(false);
     }
   }, [userProjects, userProjectsLoading, userRole]);
 
@@ -253,7 +237,7 @@ export default function DashboardItemPage() {
     return null;
   }
 
-  if (isLoadingData || isLoadingRole || sessionLoading) return <FullscreenLoader />;
+  if (isLoadingData || isLoadingRole || sessionLoading) return <FullscreenLoader variant="skeleton" />;
   if (!dashboardItem) return <p className="p-6">Not found</p>;
 
   return (
@@ -286,7 +270,7 @@ export default function DashboardItemPage() {
           <div className="space-y-3">
             {/* Show loading state while determining user permissions */}
             {isLoadingRole ? (
-              <p className="text-gray-500">Loading projects...</p>
+              <Loading text="Loading projects..." className="p-4" />
             ) : projects.length === 0 ? (
               <p className="text-gray-500">
                 {userRole === ROLE_USER ? 'No projects assigned to you.' : 'No projects found.'}

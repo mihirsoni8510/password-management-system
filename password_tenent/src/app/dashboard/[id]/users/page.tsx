@@ -17,6 +17,7 @@ import { User, Trash2 } from "lucide-react";
 import { useSession } from '@/components/providers/session-provider';
 import { toast } from "sonner";
 import { useState } from "react";
+import { formatDate } from "@/lib/utils/date";
 
 interface UserData {
   id: string;
@@ -197,10 +198,9 @@ interface UserRowProps {
   isDeleting: boolean;
 }
 
+
+
 const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString();
-  };
 
   return (
     <TableRow key={user.id}>

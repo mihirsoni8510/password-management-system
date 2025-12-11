@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useCredentials } from "@/hooks/useCredentials";
-import { Loader2 } from "lucide-react";
+import { Loading } from "@/components/ui/loading";
 import CreateCredentialModal from "@/components/CreateCredentialModal";
 import type { Credential } from "@/types/types";
 
@@ -34,10 +34,7 @@ export default function CredentialsPage({ params }: Props) {
       </div>
 
       {isLoading && (
-        <div className="flex items-center justify-center p-8">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <span className="ml-2">Loading credentials...</span>
-        </div>
+        <Loading text="Loading credentials..." className="p-8" />
       )}
 
       {error && (

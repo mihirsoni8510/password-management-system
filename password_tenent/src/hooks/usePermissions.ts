@@ -31,6 +31,10 @@ type UsePermissionsResult = {
     can_view: boolean;
     can_edit: boolean;
     can_delete: boolean;
+    optimisticProfile?: {
+      email: string;
+      full_name: string;
+    };
   }) => Promise<PermissionRecord>;
   updatePermission: (data: {
     id: string;
@@ -52,11 +56,11 @@ export function usePermissions(
 ): UsePermissionsResult {
   const queryClient = useQueryClient();
 
-  // Minimal real-time subscription - no aggressive polling since we have optimistic updates
+  // Minimal real-time subscription
   useEffect(() => {
     if (!credentialId) return;
 
-    // Only use real-time subscription, no polling since optimistic updates handle immediate UI
+    // Only use real-time subscription
     const channel = supabase
       .channel(`permissions-${credentialId}`)
       .on(
@@ -68,7 +72,6 @@ export function usePermissions(
           filter: `credential_id=eq.${credentialId}`
         },
         (payload) => {
-          // Only invalidate, don't force refetch - let React Query handle it naturally
           queryClient.invalidateQueries({
             queryKey: ["permissions", credentialId],
           });
@@ -89,7 +92,7 @@ export function usePermissions(
     queryKey: ["permissions", credentialId],
     queryFn: async (): Promise<PermissionWithUser[]> => {
       const data = await getPermissions(credentialId, projectId);
-      
+
       // Transform the data to match the PermissionWithUser type
       return data.map((perm) => ({
         id: perm.id,
@@ -102,17 +105,17 @@ export function usePermissions(
         updated_at: String(perm.updated_at ?? ""),
         profiles: perm.profiles
           ? {
-              id: String(perm.profiles.id),
-              email: String(perm.profiles.email ?? ""),
-              full_name: String(perm.profiles.full_name ?? ""),
-            }
+            id: String(perm.profiles.id),
+            email: String(perm.profiles.email ?? ""),
+            full_name: String(perm.profiles.full_name ?? ""),
+          }
           : undefined,
       }));
     },
     enabled: !!credentialId && !!projectId,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    refetchOnWindowFocus: false, // Don't refetch on window focus
-    refetchOnMount: false, // Don't refetch on component mount if data exists
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   const createPermissionMutation = useMutation({
@@ -122,18 +125,54 @@ export function usePermissions(
       can_view: boolean;
       can_edit: boolean;
       can_delete: boolean;
-    }) => createPermission(data),
-    onSuccess: (data) => {
-      // Don't invalidate - let optimistic updates handle the UI
-      // Only invalidate tenant cache for user lists (less aggressive)
-      queryClient.invalidateQueries({
-        queryKey: ["tenants"],
-      });
-      
-      toast.success("Permission granted successfully");
+      optimisticProfile?: {
+        email: string;
+        full_name: string;
+      }
+    }) => {
+      // Destructure to remove optimisticProfile before sending to API
+      const { optimisticProfile, ...apiData } = data;
+      return createPermission(apiData);
     },
-    onError: (error: Error) => {
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: ["permissions", credentialId] });
+      const previousPermissions = queryClient.getQueryData<PermissionWithUser[]>(["permissions", credentialId]);
+
+      if (previousPermissions) {
+        const optimisticPermission: PermissionWithUser = {
+          id: `temp-${Date.now()}`,
+          user_id: variables.user_id,
+          credential_id: variables.credential_id,
+          can_view: variables.can_view,
+          can_edit: variables.can_edit,
+          can_delete: variables.can_delete,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          profiles: variables.optimisticProfile ? {
+            id: variables.user_id,
+            email: variables.optimisticProfile.email,
+            full_name: variables.optimisticProfile.full_name
+          } : undefined
+        };
+
+        queryClient.setQueryData<PermissionWithUser[]>(
+          ["permissions", credentialId],
+          (old) => old ? [...old, optimisticPermission] : [optimisticPermission]
+        );
+      }
+      return { previousPermissions };
+    },
+    onError: (error, variables, context) => {
+      if (context?.previousPermissions) {
+        queryClient.setQueryData(["permissions", credentialId], context.previousPermissions);
+      }
       toast.error(error.message || "Failed to grant permission");
+    },
+    onSuccess: (data, variables) => {
+      // Replace optimistic data with real data if needed, but invalidation is safer
+      queryClient.invalidateQueries({ queryKey: ["permissions", credentialId] });
+      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      toast.success("Permission granted successfully");
     },
   });
 
@@ -143,21 +182,15 @@ export function usePermissions(
       updates: { can_view: boolean; can_edit: boolean; can_delete: boolean };
     }) => updatePermission(data.id, data.updates),
     onSuccess: (data) => {
-      // Invalidate multiple related queries immediately
       queryClient.invalidateQueries({
         queryKey: ["permissions", credentialId],
       });
-      
-      // Also invalidate tenant cache
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
       });
-      
-      // Force refetch immediately
       queryClient.refetchQueries({
         queryKey: ["permissions", credentialId],
       });
-      
       toast.success("Permission updated successfully");
     },
     onError: (error: Error) => {
@@ -167,24 +200,35 @@ export function usePermissions(
 
   const deletePermissionMutation = useMutation({
     mutationFn: (id: string) => deletePermission(id, credentialId),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ["permissions", credentialId] });
+      const previousPermissions = queryClient.getQueryData<PermissionWithUser[]>(["permissions", credentialId]);
+
+      if (previousPermissions) {
+        queryClient.setQueryData<PermissionWithUser[]>(
+          ["permissions", credentialId],
+          (old) => old ? old.filter(p => p.id !== id) : []
+        );
+      }
+      return { previousPermissions };
+    },
+    onError: (error, id, context) => {
+      if (context?.previousPermissions) {
+        queryClient.setQueryData(["permissions", credentialId], context.previousPermissions);
+      }
+      toast.error(error.message || "Failed to remove permission");
+    },
     onSuccess: () => {
-      // Don't invalidate permissions - let optimistic updates handle the UI
-      // Only invalidate related caches that need updating
-      queryClient.invalidateQueries({
-        queryKey: ["tenants"],
-      });
-      
-      // CRITICAL: Invalidate all project credentials queries since user may lose access to credentials
+      queryClient.invalidateQueries({ queryKey: ["tenants"] });
+      // Invalidate project credentials
       queryClient.invalidateQueries({
         predicate: (query) => {
           return query.queryKey[0] === 'projects' && query.queryKey[2] === 'credentials'
         }
       });
-      
+      // Also invalidate permissions to be sure
+      queryClient.invalidateQueries({ queryKey: ["permissions", credentialId] });
       toast.success("Permission removed successfully");
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to remove permission");
     },
   });
 
