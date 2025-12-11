@@ -7,7 +7,7 @@ import { GrantPermissionModalProps, PermissionWithUser, User } from "@/types/typ
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { X } from "lucide-react";
-import { Loading } from "@/components/ui/loading";
+import { PermissionManager } from "./PermissionManager";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -95,54 +95,25 @@ export default function GrantPermissionModal({
           </Button>
         )}
       </div>
-
-      <div className="flex gap-2 mb-6">
-        <UserSelect
-          users={availableUsers}
-          value={selectedUserId}
-          onChange={setSelectedUserId}
-          disabled={isCreating}
-          emptyMessage="No user email found"
-        />
-        <Button 
-          onClick={handleGrant} 
-          disabled={!selectedUserId || isCreating}
-        >
-          Grant Access
-        </Button>
-      </div>
-
-      <div className="space-y-4">
-        <h4 className="font-medium">Current Permissions ({permissions.length})</h4>
-        {isLoading ? (
-          <div className="flex justify-center py-4">
-            <Loading />
-          </div>
-        ) : permissions.length === 0 ? (
-          <p className="text-sm text-gray-500">No permissions granted yet</p>
-        ) : (
-          <div className="border rounded divide-y">
-            {permissions.map((perm) => (
-              <div key={perm.id} className="p-3 flex justify-between items-center">
-                <div>
-                  <p className="font-medium">{getPermissionEmail(perm)}</p>
-                </div>
-                <div className="flex gap-2">
-
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleDelete(perm.id)}
-                    disabled={isDeleting}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+      
+      <PermissionManager
+        availableUsers={availableUsers}
+        selectedUserId={selectedUserId}
+        onUserSelect={setSelectedUserId}
+        onGrant={handleGrant}
+        isGranting={isCreating}
+        permissions={permissions}
+        isLoadingPermissions={isLoading}
+        onRevoke={(perm) => handleDelete(perm.id)}
+        isRevoking={isDeleting}
+        grantButtonLabel="Grant Access"
+        emptyListMessage="No permissions granted yet"
+        listTitle="Current Permissions"
+        getItemKey={(perm) => perm.id}
+        renderListItem={(perm) => (
+           <p className="font-medium">{getPermissionEmail(perm)}</p>
         )}
-      </div>
+      />
     </div>
   );
 }

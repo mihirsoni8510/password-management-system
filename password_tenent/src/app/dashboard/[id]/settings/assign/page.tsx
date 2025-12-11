@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
 import { useAuthUsers } from '@/hooks/useTenants'
+import { UserSelect } from '@/components/UserSelect'
+import { RoleSelect } from '@/components/RoleSelect'
 import { UserData, UserRole } from '@/types/types'
 
 
@@ -41,14 +43,16 @@ export default function AssignMemberPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const errorMessage = searchParams.get('error')
 
-  // Effect removed as data is now handled by the hook
-
   async function handleAssignUser(formData: FormData) {
     setIsSubmitting(true)
 
     // Extract and validate form data
-    const emailInput = String(formData.get('email') || '')
+    const emailOrId = String(formData.get('email') || '')
     const roleInput = String(formData.get('role') || DEFAULT_ROLE)
+
+    // Find user to ensure we have the email (UserSelect returns ID by default)
+    const selectedUser = authUsers.find(u => u.id === emailOrId || u.email === emailOrId)
+    const emailInput = selectedUser?.email || emailOrId 
 
     const email = validateEmail(emailInput)
     const role = validateAndNormalizeRole(roleInput)
@@ -100,20 +104,16 @@ export default function AssignMemberPage() {
           <label htmlFor="email" className="text-sm font-medium">
             Select User
           </label>
-          <select
+          <UserSelect
             id="email"
             name="email"
+            users={authUsers}
             required
             disabled={isSubmitting}
-            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
-          >
-            <option value="">Choose a user...</option>
-            {authUsers.map((user) => (
-              <option key={user.id} value={user.email}>
-                {user.email}
-              </option>
-            ))}
-          </select>
+            placeholder="Choose a user..."
+            emptyMessage="No users found"
+            className="w-full"
+          />
         </div>
 
         {/* Role Selection */}
@@ -121,19 +121,14 @@ export default function AssignMemberPage() {
           <label htmlFor="role" className="text-sm font-medium">
             Role
           </label>
-          <select
+          <RoleSelect
             id="role"
             name="role"
+            options={ROLE_OPTIONS}
             defaultValue={DEFAULT_ROLE}
             disabled={isSubmitting}
-            className="border rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
-          >
-            {ROLE_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            className="w-full"
+          />
         </div>
 
         {/* Action Buttons */}
