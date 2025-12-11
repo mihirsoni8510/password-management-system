@@ -2,19 +2,8 @@
 
 import { createServerClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import type { Credential } from '@/types/types'
+import type { AggregatedPermission, Credential } from '@/types/types'
 
-type AggregatedPermission = {
-  id: string
-  user_id: string
-  credential_id: string
-  can_view: boolean
-  can_edit: boolean
-  can_delete: boolean
-  created_at?: string | null
-  updated_at?: string | null
-  profiles?: { id: string; email: string; full_name?: string }
-}
 
 export async function createCredential(credential: Omit<Credential, 'id' | 'created_at' | 'updated_at'>) {
   const supabase = await createServerClient()

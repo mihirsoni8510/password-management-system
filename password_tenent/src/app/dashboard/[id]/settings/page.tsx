@@ -7,23 +7,9 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useSession } from '@/components/providers/session-provider';
+import { TenantUser, UserRowProps } from "@/types/types";
 
-interface TenantUser {
-  user_id: string | null;
-  role: string;
-  email: string;
-  status?: string;
-  projects?: string;
-}
 
-interface UserRowProps {
-  user: TenantUser;
-  currentUserId: string | null;
-  isSuperAdmin: boolean;
-  deletingId: string | null;
-  onDeleteUser: (userId: string) => void;
-  onRemovePending: (email: string) => void;
-}
 
 // Memoized UserRow component to prevent unnecessary re-renders
 const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteUser, onRemovePending }: UserRowProps) => {

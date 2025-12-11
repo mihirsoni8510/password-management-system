@@ -8,16 +8,10 @@ import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-import { Project } from "@/types/types";
+import { Project, TenantMembership } from "@/types/types";
 import { useSession } from '@/components/providers/session-provider';
 import { ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
 import { FullscreenLoader } from "@/components/ui/FullscreenLoader";
-
-// Types
-interface TenantMembership {
-  role: string;
-  tenant_id: string;
-}
 
 export default function Dashboard() {
   const { user, loading: sessionLoading } = useSession();

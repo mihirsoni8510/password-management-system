@@ -61,10 +61,8 @@ export function useUpsertProjectPermission() {
   return useMutation({
     mutationFn: upsertProjectPermission,
     onMutate: async (variables) => {
-      // Cancel any outgoing refetches
       await queryClient.cancelQueries({ queryKey: ["project-permissions", variables.project_id] });
 
-      // Snapshot the previous value
       const previousPermissions = queryClient.getQueryData<ProjectPermissionRecord[]>(["project-permissions", variables.project_id]);
 
       // Optimistically update to the new value
@@ -107,7 +105,6 @@ export function useUpsertProjectPermission() {
         queryKey: ["project-permissions", variables.project_id],
       });
 
-
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
       });
@@ -123,7 +120,6 @@ export function useRevokeProjectPermission() {
     onMutate: async (variables) => {
 
       await queryClient.cancelQueries({ queryKey: ["project-permissions", variables.projectId] });
-
 
       const previousPermissions = queryClient.getQueryData<ProjectPermissionRecord[]>(["project-permissions", variables.projectId]);
 
@@ -145,7 +141,6 @@ export function useRevokeProjectPermission() {
       queryClient.invalidateQueries({
         queryKey: ["project-permissions", variables.projectId],
       });
-
 
       queryClient.invalidateQueries({
         queryKey: ["tenants"],
@@ -171,12 +166,9 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-
-
           queryClient.refetchQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],
           });
-
 
           queryClient.invalidateQueries({
             queryKey: ["tenants", tenantId, "projects", "for-user", userId],

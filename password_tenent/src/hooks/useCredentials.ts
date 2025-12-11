@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { 
-  getCredentials, 
-  createCredential, 
-  updateCredential, 
-  deleteCredential, 
+import {
+  getCredentials,
+  createCredential,
+  updateCredential,
+  deleteCredential,
   getCredential,
   createPermission,
   updatePermission,
@@ -13,16 +13,9 @@ import {
 import { supabase } from '@/lib/supabase'
 import type { Credential } from '@/types/types'
 
-// Type for Supabase real-time payload
-type PermissionPayload = {
-  credential_id?: string;
-  user_id?: string;
-  id?: string;
-}
-
 export function useCredentials(projectId: string) {
   const queryClient = useQueryClient();
-  
+
   const { data: credentials = [], isLoading, error, refetch } = useQuery<Credential[], Error>({
     queryKey: ['projects', projectId, 'credentials'],
     queryFn: () => getCredentials(projectId) as Promise<Credential[]>,
@@ -35,7 +28,7 @@ export function useCredentials(projectId: string) {
     // Subscribe to credentials changes
     const credentialsChannel = supabase
       .channel(`credentials_changes_${projectId}`)
-      .on('postgres_changes', 
+      .on('postgres_changes',
         {
           event: '*',
           schema: 'public',
@@ -43,12 +36,11 @@ export function useCredentials(projectId: string) {
           filter: `project_id=eq.${projectId}`
         },
         (payload) => {
-          // Minimal invalidation - only when necessary
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
         }
       )
       .subscribe((status) => {
-      
+
       });
 
     // Subscribe to permissions changes - use project-based filter instead of credential-based
@@ -59,24 +51,20 @@ export function useCredentials(projectId: string) {
           event: '*',
           schema: 'public',
           table: 'credential_permissions'
-          // Remove the filter to listen to all permission changes, we'll filter in the callback
         },
         (payload) => {
-          // Minimal invalidation - let optimistic updates handle most UI changes
-          // Only invalidate project credentials for security-critical updates
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
         }
       )
       .subscribe((status) => {
-       
+
       });
 
     return () => {
-      // Clean up subscriptions
       supabase.removeChannel(credentialsChannel);
       supabase.removeChannel(permissionsChannel);
     };
-  }, [projectId, queryClient]); 
+  }, [projectId, queryClient]);
 
   return { data: credentials, isLoading, error, refetch };
 }
@@ -91,11 +79,10 @@ export function useCredential(credentialId: string) {
 
 export function useCreateCredential() {
   const queryClient = useQueryClient()
-  
+
   return useMutation<Credential, Error, Omit<Credential, 'id' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>>({
     mutationFn: (data) => createCredential(data) as Promise<Credential>,
     onSuccess: (data) => {
-      // Immediate cache update for faster UI response
       queryClient.setQueryData(
         ['projects', data.project_id, 'credentials'],
         (old: Credential[] | undefined) => {
@@ -103,10 +90,10 @@ export function useCreateCredential() {
           return [...old, data]
         }
       )
-      
+
       // Also invalidate to ensure fresh data
-      queryClient.invalidateQueries({ 
-        queryKey: ['projects', data.project_id, 'credentials'] 
+      queryClient.invalidateQueries({
+        queryKey: ['projects', data.project_id, 'credentials']
       })
     },
   })
@@ -114,13 +101,12 @@ export function useCreateCredential() {
 
 export function useUpdateCredential() {
   const queryClient = useQueryClient()
-  
+
   return useMutation<Credential, Error, { id: string } & Parameters<typeof updateCredential>[1]>({
     mutationFn: async ({ id, ...updates }) => {
       return updateCredential(id, updates) as Promise<Credential>
     },
     onSuccess: (data) => {
-      // Immediate cache update for faster UI response
       queryClient.setQueryData(['credentials', data.id], data)
       queryClient.setQueryData(
         ['projects', data.project_id, 'credentials'],
@@ -129,11 +115,11 @@ export function useUpdateCredential() {
           return old.map(cred => cred.id === data.id ? data : cred)
         }
       )
-      
+
       // Also invalidate to ensure fresh data
       queryClient.invalidateQueries({ queryKey: ['credentials', data.id] })
-      queryClient.invalidateQueries({ 
-        queryKey: ['projects', data.project_id, 'credentials'] 
+      queryClient.invalidateQueries({
+        queryKey: ['projects', data.project_id, 'credentials']
       })
     },
   })
@@ -141,23 +127,21 @@ export function useUpdateCredential() {
 
 export function useDeleteCredential() {
   const queryClient = useQueryClient()
-  
+
   return useMutation<
-    void, 
-    Error, 
+    void,
+    Error,
     { id: string; projectId: string },
     { previousCredentials: unknown; projectId: string }
   >({
     mutationFn: ({ id, projectId }) => deleteCredential(id, projectId) as Promise<void>,
     onMutate: async ({ id, projectId }) => {
-      await queryClient.cancelQueries({ 
-        queryKey: ['projects', projectId, 'credentials'] 
+      await queryClient.cancelQueries({
+        queryKey: ['projects', projectId, 'credentials']
       })
 
-      // Snapshot the previous value
       const previousCredentials = queryClient.getQueryData(['projects', projectId, 'credentials'])
 
-      // Optimistically update to remove the credential
       queryClient.setQueryData(
         ['projects', projectId, 'credentials'],
         (old: Credential[] | undefined) => {
@@ -166,11 +150,9 @@ export function useDeleteCredential() {
         }
       )
 
-      // Return a context object with the snapshotted value
       return { previousCredentials, projectId }
     },
     onError: (err, { projectId }, context) => {
-      // If the mutation fails, use the context returned from onMutate to roll back
       if (context?.previousCredentials) {
         queryClient.setQueryData(
           ['projects', projectId, 'credentials'],
@@ -179,9 +161,8 @@ export function useDeleteCredential() {
       }
     },
     onSettled: (_, __, { projectId }) => {
-      // Always refetch after error or success to ensure we have the latest data
-      queryClient.invalidateQueries({ 
-        queryKey: ['projects', projectId, 'credentials'] 
+      queryClient.invalidateQueries({
+        queryKey: ['projects', projectId, 'credentials']
       })
     },
   })
@@ -189,12 +170,10 @@ export function useDeleteCredential() {
 
 export function useCreatePermission() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: createPermission,
     onSuccess: (data) => {
-      // Minimal invalidation - let optimistic updates handle the UI
-      // Only invalidate tenant queries for user lists
       queryClient.invalidateQueries({
         queryKey: ['tenants']
       })
@@ -204,9 +183,9 @@ export function useCreatePermission() {
 
 export function useUpdatePermission() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updatePermission>[1]) => 
+    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updatePermission>[1]) =>
       updatePermission(id, updates),
     onSuccess: (data) => {
       queryClient.invalidateQueries({

@@ -63,7 +63,7 @@ export function DeleteConfirmationModal({
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label>
-              To confirm, type <span className="font-bold">"{validationString}"</span>
+              To confirm, type <span className="font-bold">&quot;{validationString}&quot;</span>
             </Label>
             <Input
               value={inputValue}

@@ -5,7 +5,6 @@ import { ReactNode, useState } from 'react'
 import { SessionProvider } from '@/components/providers/session-provider'
 
 export function Providers({ children }: { children: ReactNode }) {
-  // ensure client is stable across renders with better configuration
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {

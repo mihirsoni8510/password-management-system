@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UserSelect } from "@/components/UserSelect";
-import { GrantPermissionModalProps, User } from "@/types/types";
-import { usePermissions, PermissionWithUser } from "@/hooks/usePermissions";
+import { GrantPermissionModalProps, PermissionWithUser, User } from "@/types/types";
+import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { Loading } from "@/components/ui/loading";
@@ -39,7 +39,6 @@ export default function GrantPermissionModal({
     const m = users.find(u => u.id === perm.user_id);
     return m?.email || perm.user_id;
   };
-
 
   const handleGrant = async () => {
     if (!selectedUserId) {
@@ -80,7 +79,6 @@ export default function GrantPermissionModal({
   };
 
 
-
   return (
     <div className="p-5">
       <div className="relative mb-4">
@@ -97,7 +95,7 @@ export default function GrantPermissionModal({
           </Button>
         )}
       </div>
-      
+
       <div className="flex gap-2 mb-6">
         <UserSelect
           users={availableUsers}
@@ -125,12 +123,12 @@ export default function GrantPermissionModal({
         ) : (
           <div className="border rounded divide-y">
             {permissions.map((perm) => (
-                <div key={perm.id} className="p-3 flex justify-between items-center">
+              <div key={perm.id} className="p-3 flex justify-between items-center">
                 <div>
-                  <p className="font-medium">{getPermissionEmail(perm)}</p>              
+                  <p className="font-medium">{getPermissionEmail(perm)}</p>
                 </div>
                 <div className="flex gap-2">
-                 
+
                   <Button
                     variant="destructive"
                     size="sm"

@@ -5,22 +5,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { activateMembershipAfterPassword, updatePasswordWithToken } from "@/actions/auth";
+import { AuthState, TokenResponse } from "@/types/types";
 
-// Types
-interface TokenResponse {
-  access_token: string | null;
-  refresh_token: string | null;
-  type: string | null;
-  expires_in: string | null;
-  token_type: string | null;
-}
 
-interface AuthState {
-  loading: boolean;
-  tokenValid: boolean;
-  errorMessage: string | null;
-  tokens: TokenResponse | null;
-}
 
 // Constants
 const ERROR_MESSAGES = {

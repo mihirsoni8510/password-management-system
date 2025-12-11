@@ -2,14 +2,7 @@
 
 import { createServerClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-
-type Tenant = {
-  id?: string
-  name: string
-  description?: string
-  created_at?: string
-  updated_at?: string
-}
+import { Tenant, UserData } from '@/types/types'
 
 export async function createTenant(tenant: { name: string; description?: string }) {
   const supabase = await createServerClient()
@@ -123,7 +116,7 @@ export async function getTenantUsers(tenantId: string) {
 }
 
 // Global cache for getAuthUsers to prevent duplicate calls
-let authUsersCache: { promise: Promise<any>; timestamp: number } | null = null;
+let authUsersCache: { promise: Promise<UserData[]>; timestamp: number } | null = null;
 const AUTH_USERS_CACHE_DURATION_MS = 200; // Keep cached promise for 200ms
 
 export async function getAuthUsers() {

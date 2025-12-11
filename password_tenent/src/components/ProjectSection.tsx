@@ -1,14 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { Project, User } from "@/types/types";
+import { ProjectMetadataProps, User } from "@/types/types";
 import { getProjectUsers } from "@/actions/users";
 import { toast } from "sonner";
-
-interface ProjectMetadataProps {
-    project: Project;
-    isAdminOrSuperAdmin: boolean;
-    onEdit: () => void;
-    onAssignUsers: (users: User[]) => void;
-}
 
 export function ProjectMetadata({
     project,
@@ -17,6 +10,7 @@ export function ProjectMetadata({
     onAssignUsers,
 }: ProjectMetadataProps) {
     const handleAssignUsers = async () => {
+        if (!project.id) return;
         try {
             const users: User[] = await getProjectUsers(project.id);
             onAssignUsers(users);

@@ -21,7 +21,7 @@ export default function AdminDashboard() {
   const { user, loading: sessionLoading } = useSession();
   const router = useRouter();
   const roleCheckedRef = useRef<string | null>(null);
-  
+
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -181,11 +181,12 @@ export default function AdminDashboard() {
   }, []);
 
   const handleDeleteTenant = useCallback(async () => {
-    if (!deletingTenant || deleteConfirmText !== "delete my tenant") return;
+    const tenantId = deletingTenant?.id;
+    if (!tenantId || deleteConfirmText !== "delete my tenant") return;
 
     setDeleteLoading(true);
     try {
-      const result = await deleteTenant(deletingTenant.id);
+      const result = await deleteTenant(tenantId);
       if ("error" in result) throw new Error(result.error);
 
       await loadTenants(currentUserId || "");
@@ -350,7 +351,7 @@ export default function AdminDashboard() {
               <Card
                 key={t.id}
                 className="w-full cursor-pointer hover:shadow-md transition"
-                onClick={() => handleTenantClick(t.id)}
+                onClick={() => t.id && handleTenantClick(t.id)}
               >
                 <CardHeader className="flex justify-between items-center">
                   <CardTitle className="flex items-center">

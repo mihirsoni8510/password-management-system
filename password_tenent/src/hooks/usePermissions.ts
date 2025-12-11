@@ -10,45 +10,8 @@ import {
   updatePermission,
 } from "@/actions/credentials";
 import { supabase } from "@/lib/supabase";
-import { PermissionRecord } from "@/types/types";
+import { PermissionRecord, PermissionWithUser, UsePermissionsResult } from "@/types/types";
 
-export type Profile = {
-  id: string;
-  email: string;
-  full_name: string;
-};
-
-export type PermissionWithUser = PermissionRecord & {
-  profiles?: Profile;
-};
-
-type UsePermissionsResult = {
-  permissions: PermissionWithUser[];
-  isLoading: boolean;
-  createPermission: (data: {
-    user_id: string;
-    credential_id: string;
-    can_view: boolean;
-    can_edit: boolean;
-    can_delete: boolean;
-    optimisticProfile?: {
-      email: string;
-      full_name: string;
-    };
-  }) => Promise<PermissionRecord>;
-  updatePermission: (data: {
-    id: string;
-    updates: {
-      can_view: boolean;
-      can_edit: boolean;
-      can_delete: boolean;
-    };
-  }) => Promise<PermissionRecord>;
-  deletePermission: (id: string) => Promise<void>;
-  isCreating: boolean;
-  isUpdating: boolean;
-  isDeleting: boolean;
-};
 
 export function usePermissions(
   credentialId: string,
@@ -91,6 +54,7 @@ export function usePermissions(
   const { data: permissions = [], isLoading } = useQuery({
     queryKey: ["permissions", credentialId],
     queryFn: async (): Promise<PermissionWithUser[]> => {
+
       const data = await getPermissions(credentialId, projectId);
 
       // Transform the data to match the PermissionWithUser type

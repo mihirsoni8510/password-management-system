@@ -22,7 +22,6 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { DeleteConfirmationModal } from "@/components/ui/DeleteConfirmationModal";
 import { ProjectDetailsLoader } from "@/components/ui/FullscreenLoader";
 
-
 // Constants
 const DELETE_CONFIRM_TEXT = "delete my credential";
 const PROJECT_DELETE_CONFIRM_TEXT = "delete my project";

@@ -1,18 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
-import { getAuthUsers } from '@/actions/tenants'
 import { useAuthUsers } from '@/hooks/useTenants'
+import { UserData, UserRole } from '@/types/types'
 
-// Types
-type UserRole = 'user' | 'admin'
-
-interface AuthUser {
-  id: string
-  email: string
-}
 
 // Constants
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
@@ -29,7 +22,7 @@ const ERROR_MESSAGES = {
 // Utility functions
 function validateAndNormalizeRole(roleInput: string): UserRole {
   const normalizedRole = roleInput.toLowerCase().trim()
-  return normalizedRole === 'admin' ? 'admin' : DEFAULT_ROLE
+  return (normalizedRole === 'admin' ? 'admin' : DEFAULT_ROLE) as UserRole
 }
 
 function validateEmail(email: string): string | null {
@@ -44,7 +37,7 @@ export default function AssignMemberPage() {
   const tenantId = params.id as string
 
   // Use the hook instead of manual fetching
-  const { data: authUsers = [], isLoading } = useAuthUsers() as { data: AuthUser[]; isLoading: boolean }
+  const { data: authUsers = [], isLoading } = useAuthUsers() as { data: UserData[]; isLoading: boolean }
   const [isSubmitting, setIsSubmitting] = useState(false)
   const errorMessage = searchParams.get('error')
 

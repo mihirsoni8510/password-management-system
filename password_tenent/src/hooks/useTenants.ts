@@ -103,14 +103,12 @@ export function useAuthUsers() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    // Set up realtime subscription for auth users
     const channel = supabase
       .channel('realtime-auth-users')
       .on(
         'postgres_changes',
         { event: '*', schema: 'auth', table: 'users' },
         (_payload) => {
-          // Invalidate the query when auth users change
           queryClient.invalidateQueries({ queryKey: ['authUsers'] });
         }
       )
@@ -129,9 +127,7 @@ export function useAuthUsers() {
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     refetchOnReconnect: false,
-    networkMode: 'offlineFirst', // Prevents duplicate requests in React Strict Mode
-    // TanStack Query automatically deduplicates requests with the same queryKey
-    // that are made within a short time window
+    networkMode: 'offlineFirst',
   })
 }
 

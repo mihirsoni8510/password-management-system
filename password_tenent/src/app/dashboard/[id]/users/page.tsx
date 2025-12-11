@@ -18,21 +18,10 @@ import { useSession } from '@/components/providers/session-provider';
 import { toast } from "sonner";
 import { useState } from "react";
 import { formatDate } from "@/lib/utils/date";
-
-interface UserData {
-  id: string;
-  email: string;
-  role: string;
-  email_confirmed_at: string | null;
-  created_at: string;
-  last_sign_in_at: string | null;
-  status: string;
-}
-
-type RoleType = 'super_admin' | 'admin' | 'user';
-
+import { RoleType, UserData } from "@/types/types";
 
 const ROLE_COLORS: Record<RoleType, string> = {
+
   super_admin: 'bg-purple-100 text-purple-800',
   admin: 'bg-blue-100 text-blue-800',
   user: 'bg-green-100 text-green-800'

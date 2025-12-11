@@ -1,9 +1,15 @@
 'use server';
 
 import { createServerClient } from '@/lib/supabase/server';
+import { Tenant, Project } from '@/types/types';
+
+export type DashboardData = {
+  tenant: Tenant;
+  projects: (Project & { credentials_count: number })[];
+} | { error: string };
 
 // Global cache for in-flight requests to prevent duplicate calls
-const dashboardDataCache = new Map<string, { promise: Promise<any>; timestamp: number }>();
+const dashboardDataCache = new Map<string, { promise: Promise<DashboardData>; timestamp: number }>();
 const CACHE_DURATION_MS = 100; // Keep cached promises for 100ms
 
 export async function getDashboardData(tenantId: string) {
@@ -123,7 +129,7 @@ export async function getProjectDetails(projectId: string) {
     }
     acc[perm.credential_id].push(perm);
     return acc;
-  }, {} as Record<string, any[]>);
+  }, {} as Record<string, typeof allPermissions>);
 
   const credentialsWithPermissions = credentials.map((credential) => ({
     ...credential,

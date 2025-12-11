@@ -70,10 +70,8 @@ function Breadcrumb({
   )
     return null;
 
-  // For project pages, show "Dashboard / [Project Name]" or nothing while loading
   if (isProjectPage) {
     if (!projectName) {
-      // Don't show anything while loading to prevent the "Projects" flash
       return null;
     }
 
@@ -148,7 +146,6 @@ export default function Navbar() {
   const loadedUserIdRef = useRef<string | null>(null);
   const tenantMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Helper: Get current tenant ID
   const getCurrentTenantId = useCallback(() => {
     return selectedTenantId || tenantId;
   }, [selectedTenantId, tenantId]);
@@ -226,7 +223,6 @@ export default function Navbar() {
       };
       rehydrateFromSession();
     } else if (!sessionUser && currentUser) {
-      // Session cleared, clear navbar state
       loadedUserIdRef.current = null;
 
       setTenantId(null);
@@ -262,8 +258,6 @@ export default function Navbar() {
     return base;
   })();
 
-  // If we have a current tenant id but tenants list hasn't loaded yet,
-  // fetch the current tenant's name so we can show a meaningful label.
   useEffect(() => {
     const currentId = getCurrentTenantId();
     if (!currentId) return;

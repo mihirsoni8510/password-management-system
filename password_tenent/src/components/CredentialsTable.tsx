@@ -10,19 +10,10 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Pencil, Trash2, Shield } from "lucide-react";
-import { Credential } from "@/types/types";
+import {  CredentialsTableProps } from "@/types/types";
 import { Loading } from "@/components/ui/loading";
 
 const COPY_TIMEOUT = 100;
-
-interface CredentialsTableProps {
-    credentials: Credential[];
-    isLoading: boolean;
-    isAdminOrSuperAdmin: boolean;
-    onEdit: (cred: Credential) => void;
-    onDelete: (cred: Credential) => void;
-    onManagePermissions: (cred: Credential) => void;
-}
 
 export function CredentialsTable({
     credentials,
