@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import InviteUserModal from "@/components/InviteUserModal";
 import { useAuthUsers, useDeleteAuthUser } from "@/hooks/useTenants";
-import { User, Trash2 } from "lucide-react";
+import { User, Trash2, Plus } from "lucide-react";
 import { useSession } from '@/components/providers/session-provider';
 import { toast } from "sonner";
 import { useState } from "react";
@@ -193,7 +193,7 @@ const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
 
   return (
     <TableRow key={user.id}>
-      <TableCell className="font-medium w-1/4">
+      <TableCell className="font-medium">
         {user.email}
       </TableCell>
       <TableCell className="text-center w-[15%] min-w-[100px]">
@@ -284,14 +284,18 @@ export default function UsersPage() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <User className="h-6 w-6" />
-          <h1 className="text-2xl font-bold">All Authenticated Users</h1>
+      <div className="flex items-center justify-between space-y-2">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Authenticated Users</h2>
+          <p className="text-muted-foreground">
+            Manage users, monitor status, and control system access.
+          </p>
         </div>
-        <Button onClick={() => setInviteModalOpen(true)}>
-          Invite New User
-        </Button>
+        <div className="flex items-center space-x-2">
+          <Button onClick={() => setInviteModalOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> Invite New User
+          </Button>
+        </div>
       </div>
 
       {/* Users Table */}
@@ -307,7 +311,7 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-center">Email</TableHead>
+                  <TableHead>Email</TableHead>
                   <TableHead className="text-center">Role</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead className="text-center">Created Date</TableHead>

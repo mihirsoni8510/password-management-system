@@ -1,11 +1,7 @@
-
-interface RoleOption {
-  value: string;
-  label: string;
-}
+import { CustomSelect, SelectOption } from "@/components/CustomSelect";
 
 interface RoleSelectProps {
-  options: ReadonlyArray<RoleOption> | RoleOption[];
+  options: ReadonlyArray<SelectOption> | SelectOption[];
   value?: string;
   onChange?: (value: string) => void;
   name?: string;
@@ -28,21 +24,16 @@ export function RoleSelect({
   defaultValue
 }: RoleSelectProps) {
   return (
-    <select
-      id={id}
-      name={name}
-      required={required}
-      className={`border rounded px-3 py-2 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white ${className}`}
-      value={value}
-      defaultValue={defaultValue}
-      onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+    <CustomSelect
+      options={options as SelectOption[]}
+      value={value ?? defaultValue}
+      onChange={onChange}
       disabled={disabled}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      placeholder="Select role"
+      className={className}
+      name={name}
+      id={id}
+      required={required}
+    />
   );
 }

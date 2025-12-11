@@ -3,6 +3,7 @@ import { User } from "@/types/types";
 import { UserSelect } from "@/components/UserSelect";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
+import { cn } from "@/lib/utils";
 
 export interface PermissionManagerProps<T> {
   // Selection
@@ -62,7 +63,7 @@ export function PermissionManager<T>({
   const visiblePermissions = showAll ? permissions : permissions.slice(0, INITIAL_VISIBLE_COUNT);
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={cn("space-y-6", className)}>
       {/* Grant Section */}
       <div className="space-y-4">
         <div className="flex gap-2 items-start">

@@ -1,4 +1,5 @@
-import { User } from "@/types/types";
+import { CustomSelect } from "@/components/CustomSelect";
+import { cn } from "@/lib/utils";
 
 export type SelectableUser = {
   id: string;
@@ -31,32 +32,36 @@ export function UserSelect({
   id,
   required
 }: UserSelectProps) {
-  const hasUsers = users.length > 0;
+  if (users.length === 0) {
+    return (
+      <div 
+        className={cn(
+          "flex items-center border rounded px-3 py-2 text-sm text-muted-foreground bg-muted/50 italic h-9",
+          className
+        )}
+      >
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  const options = users.map(user => ({
+    value: user.id ?? user.email, // Fallback to email if ID is missing (though ID should exist)
+    label: user.email
+  }));
 
   return (
-    <select
-      id={id}
-      name={name}
-      required={required}
-      className={`flex-1 p-2 border rounded ${!hasUsers ? "appearance-none" : ""} ${className}`}
+    <CustomSelect
+      options={options}
       value={value}
-      onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-      disabled={disabled || !hasUsers}
-    >
-      {hasUsers ? (
-        <>
-          <option value="">{placeholder}</option>
-          {users.map((user) => (
-            <option key={user.id} value={user.id ?? user.email}>
-              {user.email}
-            </option>
-          ))}
-        </>
-      ) : (
-        <option value="" disabled>
-          {emptyMessage}
-        </option>
-      )}
-    </select>
+      onChange={onChange}
+      disabled={disabled}
+      placeholder={placeholder}
+      emptyMessage={emptyMessage}
+      className={className}
+      name={name}
+      id={id}
+      required={required}
+    />
   );
 }

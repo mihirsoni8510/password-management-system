@@ -128,8 +128,6 @@ export async function getAuthUsers() {
     return authUsersCache.promise;
   }
 
-  console.log('[getAuthUsers] Making new database request');
-
   // Create new promise and cache it
   const promise = (async () => {
     const supabase = await createServerClient({ useServiceRole: true })
