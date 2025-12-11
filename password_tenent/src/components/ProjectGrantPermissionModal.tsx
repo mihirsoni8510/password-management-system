@@ -54,7 +54,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
         {!inline && <h3 className="text-lg font-medium mb-4">Grant Project Access</h3>}
         <div className="flex gap-2">
           <select
-            className="flex-1 p-2 border rounded"
+            className={`flex-1 p-2 border rounded ${availableUsers.length === 0 ? 'appearance-none' : ''}`}
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
             disabled={isSaving || availableUsers.length === 0}

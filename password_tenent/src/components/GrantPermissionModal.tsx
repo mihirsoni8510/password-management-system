@@ -178,7 +178,7 @@ export default function GrantPermissionModal({
       
       <div className="flex gap-2 mb-6">
         <select
-          className="flex-1 p-2 border rounded"
+          className={`flex-1 p-2 border rounded ${availableUsers.length === 0 ? "appearance-none" : ""}`}
           value={selectedUserId}
           onChange={handleUserChange}
           disabled={isCreating || availableUsers.length === 0}

@@ -400,7 +400,7 @@ export default function Navbar() {
                   </button>
                   {isTenantMenuOpen && (
                     <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
-                      <div className="py-1 max-h-72 overflow-auto">
+                      <div className="py-1 max-h-72 overflow-y-auto overflow-x-hidden">
                         {displayTenants.map((t) => (
                           <button
                             key={t.id}

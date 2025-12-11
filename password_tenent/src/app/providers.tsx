@@ -11,6 +11,9 @@ export function Providers({ children }: { children: ReactNode }) {
       queries: {
         staleTime: 5 * 60 * 1000, // 5 minutes
         gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+        refetchOnMount: false, // Don't refetch on component mount if data exists
+        refetchOnWindowFocus: false, // Don't refetch when window regains focus
+        refetchOnReconnect: false, // Don't refetch on network reconnect
         retry: (failureCount, error) => {
           if (error && typeof error === 'object' && 'status' in error) {
             const status = (error as { status: number }).status; 

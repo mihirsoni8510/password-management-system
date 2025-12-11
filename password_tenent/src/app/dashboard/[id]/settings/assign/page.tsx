@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
 import { getAuthUsers } from '@/actions/tenants'
+import { useAuthUsers } from '@/hooks/useTenants'
 
 // Types
 type UserRole = 'user' | 'admin'
@@ -42,24 +43,12 @@ export default function AssignMemberPage() {
   const searchParams = useSearchParams()
   const tenantId = params.id as string
 
-  const [authUsers, setAuthUsers] = useState<AuthUser[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  // Use the hook instead of manual fetching
+  const { data: authUsers = [], isLoading } = useAuthUsers() as { data: AuthUser[]; isLoading: boolean }
   const [isSubmitting, setIsSubmitting] = useState(false)
   const errorMessage = searchParams.get('error')
 
-  useEffect(() => {
-    async function loadUsers() {
-      try {
-        const users = await getAuthUsers()
-        setAuthUsers(users)
-      } catch (error) {
-        console.error('Failed to load users:', error)
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    loadUsers()
-  }, [])
+  // Effect removed as data is now handled by the hook
 
   async function handleAssignUser(formData: FormData) {
     setIsSubmitting(true)

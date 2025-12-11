@@ -18,9 +18,6 @@ interface TenantMembership {
   tenant_id: string;
 }
 
-// Constants
-const TENANT_POLL_INTERVAL = 15000; // 15 seconds
-
 export default function Dashboard() {
   const { user, loading: sessionLoading } = useSession();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -140,15 +137,14 @@ export default function Dashboard() {
       if (!user) return;
 
       const userId = user.id;
-
-      let isCheckingRoleChanges = false; // Prevent multiple simultaneous checks
+      const isCheckingRef = { current: false }; // Use ref-like object to prevent multiple simultaneous checks
 
       // Debounced check to prevent excessive calls
       const debouncedRoleCheck = () => {
-        if (isCheckingRoleChanges) return;
-        isCheckingRoleChanges = true;
+        if (isCheckingRef.current) return;
+        isCheckingRef.current = true;
         loadUserDataAndRedirect().finally(() => {
-          isCheckingRoleChanges = false;
+          isCheckingRef.current = false;
         });
       };
 
@@ -170,15 +166,9 @@ export default function Dashboard() {
         )
         .subscribe();
 
-      // Minimal polling as backup
-      const pollInterval = setInterval(() => {
-        debouncedRoleCheck();
-      }, TENANT_POLL_INTERVAL);
-
       cleanup = () => {
         try {
           supabase.removeChannel(channel);
-          clearInterval(pollInterval);
         } catch (error) {
           console.error('Error cleaning up user tenant subscriptions:', error);
         }

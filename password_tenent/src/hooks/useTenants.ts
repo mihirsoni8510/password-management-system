@@ -100,11 +100,38 @@ export function useMyTenants() {
 }
 
 export function useAuthUsers() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    // Set up realtime subscription for auth users
+    const channel = supabase
+      .channel('realtime-auth-users')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'auth', table: 'users' },
+        (_payload) => {
+          // Invalidate the query when auth users change
+          queryClient.invalidateQueries({ queryKey: ['authUsers'] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
   return useQuery({
     queryKey: ['authUsers'],
     queryFn: getAuthUsers,
-    refetchInterval: 500,
-    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    networkMode: 'offlineFirst', // Prevents duplicate requests in React Strict Mode
+    // TanStack Query automatically deduplicates requests with the same queryKey
+    // that are made within a short time window
   })
 }
 

@@ -273,6 +273,11 @@ export default function ProjectDetails() {
                     type="text"
                     value={deleteProjectName}
                     onChange={(e) => setDeleteProjectName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && isDeleteEnabled && !deleteLoading) {
+                        handleDeleteProject();
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
@@ -285,6 +290,11 @@ export default function ProjectDetails() {
                     type="text"
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && isDeleteEnabled && !deleteLoading) {
+                        handleDeleteProject();
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
@@ -337,6 +347,11 @@ export default function ProjectDetails() {
                   type="text"
                   value={deleteCredConfirmText}
                   onChange={(e) => setDeleteCredConfirmText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && isCredDeleteEnabled && !deleteCredLoading) {
+                      handleDeleteCredConfirm();
+                    }
+                  }}
                   className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                 />
               </div>

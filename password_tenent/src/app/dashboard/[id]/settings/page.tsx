@@ -217,6 +217,17 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!id || sessionLoading || !user) return;
 
+    const isLoadingRef = { current: false }; // Use ref-like object to prevent multiple simultaneous calls
+
+    // Debounced load function to prevent excessive calls
+    const debouncedLoad = () => {
+      if (isLoadingRef.current) return;
+      isLoadingRef.current = true;
+      loadTenantAndUsers().finally(() => {
+        isLoadingRef.current = false;
+      });
+    };
+
     const channel = supabase
       .channel(`tenant-members-${id}`)
       .on(
@@ -228,7 +239,7 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}`
         } as const,
         (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
-          setTimeout(() => void loadTenantAndUsers(), 500);
+          setTimeout(() => debouncedLoad(), 500);
         }
       )
       .on(
@@ -240,8 +251,7 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}`
         },
         (payload) => {
-
-          setTimeout(() => void loadTenantAndUsers(), 500);
+          setTimeout(() => debouncedLoad(), 500);
         }
       )
       .on(
@@ -253,7 +263,7 @@ export default function SettingsPage() {
           filter: `tenant_id=eq.${id}`
         },
         (payload) => {
-          void loadTenantAndUsers();
+          debouncedLoad();
         }
       )
       .on(
@@ -264,7 +274,7 @@ export default function SettingsPage() {
           table: 'project_permissions'
         },
         (payload) => {
-          void loadTenantAndUsers();
+          debouncedLoad();
         }
       )
       .on(
@@ -275,7 +285,7 @@ export default function SettingsPage() {
           table: 'credential_permissions'
         },
         (payload) => {
-          void loadTenantAndUsers();
+          debouncedLoad();
         }
       )
       .subscribe((status, err) => {
@@ -284,24 +294,19 @@ export default function SettingsPage() {
         }
         if (status === 'CHANNEL_ERROR') {
           // Force a manual refresh if real-time fails
-          setTimeout(() => void loadTenantAndUsers(), 1000);
+          setTimeout(() => debouncedLoad(), 1000);
         }
       });
-
-    // Minimal polling interval for better performance
-    const pollInterval = setInterval(() => {
-      void loadTenantAndUsers();
-    }, 15000); // Changed from 5s to 1 minute
 
     return () => {
       try {
         supabase.removeChannel(channel);
-        clearInterval(pollInterval);
       } catch (error) {
         console.error('Error cleaning up real-time subscriptions:', error);
       }
     };
   }, [id, loadTenantAndUsers, sessionLoading, user]);
+
 
 
   async function handleDeleteUser(userId: string) {

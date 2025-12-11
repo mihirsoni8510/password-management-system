@@ -245,6 +245,7 @@ export default function UsersPage() {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
   const { data: users = [], isLoading, error, refetch } = useAuthUsers();
+  const typedUsers: UserData[] = users;
   const deleteAuthUserMutation = useDeleteAuthUser();
 
   const handleDeleteUser = useCallback(async (userId: string, userEmail: string) => {
@@ -308,10 +309,10 @@ export default function UsersPage() {
       <Card>
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold">All Users ({users.length})</h2>
+            <h2 className="text-lg font-semibold">All Users ({typedUsers.length})</h2>
           </div>
 
-          {users.length === 0 ? (
+          {typedUsers.length === 0 ? (
             <EmptyState />
           ) : (
             <Table>
@@ -326,7 +327,7 @@ export default function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.map((user) => (
+                {typedUsers.map((user: UserData) => (
                   <UserRow
                     key={user.id}
                     user={user}

@@ -6,7 +6,6 @@ import { supabase } from "../supabase";
 export const ROLE_SUPER_ADMIN = 'super_admin';
 export const ROLE_ADMIN = 'admin';
 export const ROLE_USER = 'user';
-export const TENANT_ACCESS_POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 // Helper function to check if user is a super admin
 export async function checkUserIsSuperAdmin(userId: string): Promise<boolean> {

@@ -122,108 +122,139 @@ export async function getTenantUsers(tenantId: string) {
   return data || []
 }
 
+// Global cache for getAuthUsers to prevent duplicate calls
+let authUsersCache: { promise: Promise<any>; timestamp: number } | null = null;
+const AUTH_USERS_CACHE_DURATION_MS = 200; // Keep cached promise for 200ms
+
 export async function getAuthUsers() {
-  const supabase = await createServerClient({ useServiceRole: true })
+  const now = Date.now();
 
-  try {
-    // Get current user to check their role
-    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
-    if (userError || !currentUser) {
-      throw new Error('Not authenticated')
-    }
-
-    // Check if current user is a super admin
-    const { data: superAdminCheck } = await supabase
-      .from('super_admins')
-      .select('user_id')
-      .eq('user_id', currentUser.id)
-      .maybeSingle()
-
-    const isCurrentUserSuperAdmin = !!superAdminCheck
-
-    // Get current user's roles from tenant_members
-    const { data: currentUserRoles } = await supabase
-      .from('tenant_members')
-      .select('role')
-      .eq('user_id', currentUser.id)
-
-    const roles = currentUserRoles?.map(r => r.role) || []
-    const isCurrentUserAdmin = roles.includes('admin')
-
-    // Regular users cannot access user list
-    if (!isCurrentUserSuperAdmin && !isCurrentUserAdmin) {
-      throw new Error('Access denied: Insufficient permissions')
-    }
-
-    // Get all auth users using admin API
-    const { data: { users }, error } = await supabase.auth.admin.listUsers()
-
-    if (error) {
-      throw new Error(error.message)
-    }
-
-    // Get all user roles to filter based on current user's permissions
-    const userIds = users.map(u => u.id)
-
-    // Get super admins first
-    const { data: superAdmins } = await supabase
-      .from('super_admins')
-      .select('user_id')
-      .in('user_id', userIds)
-
-    // Get tenant member roles
-    const { data: allUserRoles } = await supabase
-      .from('tenant_members')
-      .select('user_id, role')
-      .in('user_id', userIds)
-
-    // Create a map of user roles (highest role per user)
-    const userRoleMap = new Map<string, string>()
-
-    // First, set super admin roles
-    superAdmins?.forEach(sa => {
-      userRoleMap.set(sa.user_id, 'super_admin')
-    })
-
-    // Then set other roles, but don't override super_admin
-    allUserRoles?.forEach(ur => {
-      const currentRole = userRoleMap.get(ur.user_id)
-      if (!currentRole ||
-        (ur.role === 'admin' && currentRole !== 'super_admin') ||
-        (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
-        userRoleMap.set(ur.user_id, ur.role)
-      }
-    })
-
-    // Filter users based on current user's role
-    const filteredUsers = users.filter(user => {
-      const userRole = userRoleMap.get(user.id) || 'user'
-
-      if (isCurrentUserSuperAdmin) {
-        // Super admin can see all users
-        return true
-      } else if (isCurrentUserAdmin) {
-        // Admin can see all users except super admins
-        return userRole !== 'super_admin'
-      }
-
-      return false // This shouldn't happen due to earlier check
-    })
-
-    // Return formatted user data with roles
-    return filteredUsers.map(user => ({
-      id: user.id,
-      email: user.email || '',
-      created_at: user.created_at,
-      last_sign_in_at: user.last_sign_in_at ?? null,
-      email_confirmed_at: user.email_confirmed_at ?? null,
-      role: userRoleMap.get(user.id) || 'user',
-      status: user.user_metadata?.status || (user.email_confirmed_at ? 'active' : 'pending')
-    }))
-  } catch (error) {
-    console.error('Error fetching auth users:', error)
-    throw new Error('Failed to fetch users')
+  // Check if we have a cached promise
+  if (authUsersCache && (now - authUsersCache.timestamp) < AUTH_USERS_CACHE_DURATION_MS) {
+    console.log('[getAuthUsers] Reusing cached promise');
+    return authUsersCache.promise;
   }
+
+  console.log('[getAuthUsers] Making new database request');
+
+  // Create new promise and cache it
+  const promise = (async () => {
+    const supabase = await createServerClient({ useServiceRole: true })
+
+    try {
+      // Get current user to check their role
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
+      if (userError || !currentUser) {
+        throw new Error('Not authenticated')
+      }
+
+      // Check if current user is a super admin
+      const { data: superAdminCheck } = await supabase
+        .from('super_admins')
+        .select('user_id')
+        .eq('user_id', currentUser.id)
+        .maybeSingle()
+
+      const isCurrentUserSuperAdmin = !!superAdminCheck
+
+      // Get current user's roles from tenant_members
+      const { data: currentUserRoles } = await supabase
+        .from('tenant_members')
+        .select('role')
+        .eq('user_id', currentUser.id)
+
+      const roles = currentUserRoles?.map(r => r.role) || []
+      const isCurrentUserAdmin = roles.includes('admin')
+
+      // Regular users cannot access user list
+      if (!isCurrentUserSuperAdmin && !isCurrentUserAdmin) {
+        throw new Error('Access denied: Insufficient permissions')
+      }
+
+      // Get all auth users using admin API
+      const { data: { users }, error } = await supabase.auth.admin.listUsers()
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      // Get all user roles to filter based on current user's permissions
+      const userIds = users.map(u => u.id)
+
+      // Get super admins first
+      const { data: superAdmins } = await supabase
+        .from('super_admins')
+        .select('user_id')
+        .in('user_id', userIds)
+
+      // Get tenant member roles
+      const { data: allUserRoles } = await supabase
+        .from('tenant_members')
+        .select('user_id, role')
+        .in('user_id', userIds)
+
+      // Create a map of user roles (highest role per user)
+      const userRoleMap = new Map<string, string>()
+
+      // First, set super admin roles
+      superAdmins?.forEach(sa => {
+        userRoleMap.set(sa.user_id, 'super_admin')
+      })
+
+      // Then set other roles, but don't override super_admin
+      allUserRoles?.forEach(ur => {
+        const currentRole = userRoleMap.get(ur.user_id)
+        if (!currentRole ||
+          (ur.role === 'admin' && currentRole !== 'super_admin') ||
+          (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
+          userRoleMap.set(ur.user_id, ur.role)
+        }
+      })
+
+      // Filter users based on current user's role
+      const filteredUsers = users.filter(user => {
+        const userRole = userRoleMap.get(user.id) || 'user'
+
+        if (isCurrentUserSuperAdmin) {
+          // Super admin can see all users
+          return true
+        } else if (isCurrentUserAdmin) {
+          // Admin can see all users except super admins
+          return userRole !== 'super_admin'
+        }
+
+        return false // This shouldn't happen due to earlier check
+      })
+
+      // Return formatted user data with roles
+      return filteredUsers.map(user => ({
+        id: user.id,
+        email: user.email || '',
+        created_at: user.created_at,
+        last_sign_in_at: user.last_sign_in_at ?? null,
+        email_confirmed_at: user.email_confirmed_at ?? null,
+        role: userRoleMap.get(user.id) || 'user',
+        status: user.user_metadata?.status || (user.email_confirmed_at ? 'active' : 'pending')
+      }))
+    } catch (error) {
+      console.error('Error fetching auth users:', error)
+      throw new Error('Failed to fetch users')
+    }
+  })();
+
+  // Cache the promise
+  authUsersCache = { promise, timestamp: now };
+
+  // Clean up cache after completion
+  promise.finally(() => {
+    setTimeout(() => {
+      if (authUsersCache && authUsersCache.timestamp === now) {
+        authUsersCache = null;
+      }
+    }, AUTH_USERS_CACHE_DURATION_MS);
+  });
+
+  return promise;
 }
 
 export async function addUserToTenant(args: {

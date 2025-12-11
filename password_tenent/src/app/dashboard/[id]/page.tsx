@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Project, Credential, Tenant } from "@/types/types";
@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useTenantProjectsForUser } from "@/hooks/useProjectPermissions";
 import { useSession } from '@/components/providers/session-provider';
-import { checkTenantMembership, checkUserIsSuperAdmin, fetchUserRole, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER, TENANT_ACCESS_POLL_INTERVAL } from "@/lib/helper/CheckUserIsSuperAdmin";
+import { checkTenantMembership, checkUserIsSuperAdmin, fetchUserRole, ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
 
 export default function DashboardItemPage() {
   const { id } = useParams();
@@ -108,6 +108,9 @@ export default function DashboardItemPage() {
     return false;
   }
 
+  const loadedIdRef = useRef<string | null>(null);
+  const isLoadingRef = useRef<boolean>(false); // Track if a load is in progress
+
   // Load data based on the current route
   useEffect(() => {
     async function loadData() {
@@ -115,16 +118,31 @@ export default function DashboardItemPage() {
         return;
       }
 
+      // Prevent duplicate calls if already loading
+      if (isLoadingRef.current) {
+        console.log('[Dashboard] Load already in progress, skipping');
+        return;
+      }
+
       try {
+        isLoadingRef.current = true;
         setIsLoadingData(true);
+
+        console.log('[Dashboard] Loading data for tenant:', id);
 
         // First try to load as tenant
         const tenantLoaded = await loadTenantData(id as string, user.id, user.email ?? '');
-        if (tenantLoaded) return;
+        if (tenantLoaded) {
+          console.log('[Dashboard] Tenant data loaded successfully');
+          return;
+        }
 
         // If not a tenant, try to load as project
         const projectLoaded = await loadProjectData(id as string);
-        if (projectLoaded) return;
+        if (projectLoaded) {
+          console.log('[Dashboard] Project data loaded successfully');
+          return;
+        }
 
         // If we get here, neither tenant nor project was found
         toast.error('Item not found');
@@ -135,14 +153,16 @@ export default function DashboardItemPage() {
         toast.error('Failed to load data');
       } finally {
         setIsLoadingData(false);
+        isLoadingRef.current = false;
       }
     }
 
     // Only load when user is defined and not loading
-    if (!sessionLoading && user) {
+    if (!sessionLoading && user && loadedIdRef.current !== id) {
+      loadedIdRef.current = id as string;
       loadData();
     }
-  }, [id, router, user, sessionLoading]);
+  }, [id, router, user?.id, sessionLoading]);
 
   // Redirect to login if user logs out
   useEffect(() => {
@@ -164,12 +184,12 @@ export default function DashboardItemPage() {
     if (!user?.id || !tenantId) return;
     const authenticatedUserId = user.id;
 
-    let isCheckingAccess = false;
+    const isCheckingRef = { current: false }; // Use ref-like object to prevent multiple simultaneous calls
 
     // Check if user still has access to this tenant (with debouncing)
     const verifyTenantAccess = async () => {
-      if (isCheckingAccess) return; // Prevent multiple simultaneous calls
-      isCheckingAccess = true;
+      if (isCheckingRef.current) return; // Prevent multiple simultaneous calls
+      isCheckingRef.current = true;
 
       try {
         // First check if user is still authenticated
@@ -199,7 +219,7 @@ export default function DashboardItemPage() {
       } catch (error) {
         console.error('Error checking tenant access:', error);
       } finally {
-        isCheckingAccess = false;
+        isCheckingRef.current = false;
       }
     };
 
@@ -220,15 +240,8 @@ export default function DashboardItemPage() {
       )
       .subscribe();
 
-
-    // Minimal polling as backup
-    const pollInterval = setInterval(() => {
-      verifyTenantAccess();
-    }, TENANT_ACCESS_POLL_INTERVAL);
-
     return () => {
       supabase.removeChannel(channel);
-      clearInterval(pollInterval);
     };
   }, [user?.id, tenantId, router]);
 
