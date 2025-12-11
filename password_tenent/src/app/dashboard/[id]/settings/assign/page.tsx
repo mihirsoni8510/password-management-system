@@ -52,7 +52,7 @@ export default function AssignMemberPage() {
 
     // Find user to ensure we have the email (UserSelect returns ID by default)
     const selectedUser = authUsers.find(u => u.id === emailOrId || u.email === emailOrId)
-    const emailInput = selectedUser?.email || emailOrId 
+    const emailInput = selectedUser?.email || emailOrId
 
     const email = validateEmail(emailInput)
     const role = validateAndNormalizeRole(roleInput)

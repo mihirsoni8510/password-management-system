@@ -18,11 +18,8 @@ export async function getDashboardData(tenantId: string) {
   // Check if we have a cached promise for this tenant
   const cached = dashboardDataCache.get(tenantId);
   if (cached && (now - cached.timestamp) < CACHE_DURATION_MS) {
-    console.log(`[getDashboardData] Reusing cached promise for tenant: ${tenantId}`);
     return cached.promise;
   }
-
-  console.log(`[getDashboardData] Making new request for tenant: ${tenantId}`);
 
   // Create new promise and cache it
   const promise = (async () => {
@@ -114,7 +111,7 @@ export async function getProjectDetails(projectId: string) {
   // Optimization: Fetch all permissions in one query instead of N+1
   const credentialIds = credentials.map(c => c.id);
   const { data: allPermissions, error: permError } = await supabase
-    .from('permissions')
+    .from('credential_permissions')
     .select('*')
     .in('credential_id', credentialIds);
 

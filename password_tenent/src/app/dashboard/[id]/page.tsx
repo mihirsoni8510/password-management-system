@@ -26,7 +26,7 @@ export default function DashboardItemPage() {
   const [dashboardItem, setDashboardItem] = useState<Tenant | Project | null>(null);
   const [dashboardItemType, setDashboardItemType] = useState<"tenant" | "project" | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  
+
   // Use standardized role hook
   const { role: userRole, loading: isLoadingRole } = useUserRole(typeof id === 'string' ? id : undefined);
 
@@ -61,7 +61,7 @@ export default function DashboardItemPage() {
       if (tenantData.projects) {
         setTempAdminProjects(tenantData.projects);
       }
-      
+
       return true;
     }
 

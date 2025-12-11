@@ -19,7 +19,7 @@ import { ProjectMetadata } from "@/components/ProjectSection";
 import { CredentialsTable } from "@/components/CredentialsTable";
 import { PermissionModal } from "@/components/CredentialsSection";
 import { useUserRole } from "@/hooks/useUserRole";
-import { DeleteConfirmationModal } from "@/components/ui/DeleteConfirmationModal";
+import { DeleteConfirmationModal } from "@/components/DeleteConfirmationModal";
 import { ProjectDetailsLoader } from "@/components/ui/FullscreenLoader";
 
 // Constants
