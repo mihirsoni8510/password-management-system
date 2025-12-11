@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, memo } from "react";
+import { useCallback, memo } from "react";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

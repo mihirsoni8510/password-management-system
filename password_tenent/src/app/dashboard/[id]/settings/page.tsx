@@ -94,7 +94,7 @@ UserRow.displayName = 'UserRow';
 export default function SettingsPage() {
   const { id } = useParams(); // tenantId from URL
   const router = useRouter();
-  const { user, loading: sessionLoading, isLoggingOut } = useSession();
+  const { user, loading: sessionLoading } = useSession();
 
   const [users, setUsers] = useState<TenantUser[]>([]);
   const [loading, setLoading] = useState(true);

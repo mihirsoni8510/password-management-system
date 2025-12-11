@@ -220,6 +220,7 @@ export default function DashboardItemPage() {
       )
       .subscribe();
 
+
     // Minimal polling as backup
     const pollInterval = setInterval(() => {
       verifyTenantAccess();

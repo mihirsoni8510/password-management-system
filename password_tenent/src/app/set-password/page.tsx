@@ -239,6 +239,21 @@ export default function SetPasswordPage() {
       updateAuthState({ loading: true });
 
       const originalUrl = new URL(window.location.href);
+
+      // Check for custom expiration from URL
+      const expParam = originalUrl.searchParams.get('exp');
+      if (expParam) {
+        const expTime = parseInt(expParam, 10);
+        if (!isNaN(expTime) && Date.now() > expTime) {
+          updateAuthState({
+            tokenValid: false,
+            loading: false,
+            errorMessage: ERROR_MESSAGES.INVALID_LINK
+          });
+          return;
+        }
+      }
+
       const urlTokens = getTokensFromHash();
 
       if (!urlTokens.access_token) {
@@ -339,7 +354,7 @@ export default function SetPasswordPage() {
           throw new Error(ERROR_MESSAGES.NO_USER_DATA);
         }
       } else {
-        const { data, error } = await supabase.auth.updateUser({ 
+        const { data, error } = await supabase.auth.updateUser({
           password,
           data: { status: 'active' }
         });

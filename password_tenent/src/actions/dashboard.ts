@@ -1,7 +1,6 @@
 'use server';
 
 import { createServerClient } from '@/lib/supabase/server';
-import { revalidatePath } from 'next/cache';
 
 export async function getDashboardData(tenantId: string) {
   const supabase = await createServerClient();

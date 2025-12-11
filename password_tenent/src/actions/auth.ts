@@ -26,7 +26,11 @@ export async function signInWithPassword(email: string, password: string) {
     .select('role, tenant_id')
     .eq('user_id', userId)
     .limit(1);
-  
+
+  if (byUserErr) {
+    return { error: byUserErr.message };
+  }
+
   if (byUserId && byUserId.length > 0) {
     tenantMember = byUserId[0] as { role: string; tenant_id: string };
   } else {
@@ -35,7 +39,10 @@ export async function signInWithPassword(email: string, password: string) {
       .select('role, tenant_id')
       .eq('email', email.toLowerCase())
       .limit(1);
-   
+
+    if (byEmailErr) {
+      return { error: byEmailErr.message };
+    }
     if (byEmail && byEmail.length > 0) tenantMember = byEmail[0] as { role: string; tenant_id: string };
   }
 

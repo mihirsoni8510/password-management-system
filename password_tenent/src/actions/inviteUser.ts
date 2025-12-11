@@ -2,12 +2,10 @@
 
 import getAppUrl from "@/lib/helper/GetAppUrl";
 import { createAdminClient } from "@/lib/supabase/server";
-import { randomUUID } from "crypto";
 
 export async function inviteUserAction({
   email,
   role,
-  tenantId,
   invitedById,
 }: {
   email: string;
@@ -38,7 +36,7 @@ export async function inviteUserAction({
     // Check if inviter has admin or super_admin role
     const hasSuperAdmin = inviterMemberships.some((m) => m.role === "super_admin");
     const hasAdmin = inviterMemberships.some((m) => m.role === "admin");
-    
+
     if (!hasSuperAdmin && !hasAdmin) {
       throw new Error("Only admins and super admins can invite users");
     }
@@ -49,9 +47,8 @@ export async function inviteUserAction({
     // Invite user via Supabase Auth - this creates the user in auth.users but NOT in tenant_members
     const { data: invitedUser, error: inviteError } =
       await supabase.auth.admin.inviteUserByEmail(emailNormalized, {
-        redirectTo: `${appUrl}/set-password`,
-        data: { 
-          // Don't set tenant_id in metadata since we're not adding to tenant yet
+        redirectTo: `${appUrl}/set-password?exp=${Date.now() + 24 * 60 * 60 * 1000}`, // 24 hours expiration
+        data: {
           invited_by: invitedById,
           invited_role: role,
           status: 'pending'
