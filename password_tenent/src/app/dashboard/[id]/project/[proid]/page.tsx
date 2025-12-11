@@ -1,20 +1,18 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import CreateCredentialsModal from "@/components/CreateCredentialModal";
 import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
-import { deleteCredential } from "@/actions/credentials";
 import { useCredentials, useDeleteCredential } from "@/hooks/useCredentials";
 import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
-import { getCachedRole, setCachedRole } from '@/lib/roleCache';
 import { ProjectMetadata } from "@/components/ProjectSection";
 import { CredentialsTable } from "@/components/CredentialsTable";
 import { PermissionModal } from "@/components/CredentialsSection";
@@ -30,10 +28,11 @@ export default function ProjectDetails() {
   const { id: tenantId, proid } = useParams();
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
+  const queryClient = useQueryClient();
 
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
-  
+
   // Use cached role hook
   const { role } = useUserRole(tenantId as string);
 
@@ -43,16 +42,11 @@ export default function ProjectDetails() {
   const [credOpen, setCredOpen] = useState(false);
   const [editingCred, setEditingCred] = useState<Credential | null>(null);
   const [permissionCred, setPermissionCred] = useState<Credential | null>(null);
-
-  // Delete Project State
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-
-  // Delete Credential State 
   const [deleteCredModalOpen, setDeleteCredModalOpen] = useState(false);
   const [deleteCred, setDeleteCred] = useState<Credential | null>(null);
   const [deleteCredLoading, setDeleteCredLoading] = useState(false);
-
   const [assignUsers, setAssignUsers] = useState<User[]>([]);
   const [showAssignModal, setShowAssignModal] = useState(false);
 
@@ -138,6 +132,41 @@ export default function ProjectDetails() {
     setAssignUsers(users);
     setShowAssignModal(true);
   }, []);
+
+  // Real-time check for project deletion
+  useEffect(() => {
+    if (!proid) return;
+
+    const channel = supabase
+      .channel(`project-life-${proid}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'projects',
+          filter: `id=eq.${proid}`
+        },
+        () => {
+          if (user?.id && tenantId) {
+            queryClient.setQueryData(
+              ["tenants", tenantId, "projects", "for-user", user.id],
+              (oldData: Project[] | undefined) => {
+                return oldData ? oldData.filter(p => p.id !== proid) : [];
+              }
+            );
+          }
+
+          toast.error("This project has been deleted.");
+          router.replace(`/dashboard/${tenantId}`);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [proid, router, tenantId, user?.id, queryClient]);
 
   // Early returns
   if (loading || sessionLoading) return <ProjectDetailsLoader />;

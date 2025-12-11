@@ -175,6 +175,20 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
           });
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'projects',
+          filter: `tenant_id=eq.${tenantId}`
+        },
+        () => {
+          queryClient.invalidateQueries({
+            queryKey: ["tenants", tenantId, "projects", "for-user", userId],
+          });
+        }
+      )
       .subscribe();
 
     return () => {
@@ -192,6 +206,9 @@ export function useTenantProjectsForUser(tenantId: string, userId: string) {
     enabled: !!tenantId && !!userId,
 
     refetchIntervalInBackground: false,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
   });
 }
+
+// Helper useEffect extension for projects table
+// ... (I will inline it into the existing useEffect for simplicity)

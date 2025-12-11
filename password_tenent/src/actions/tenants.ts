@@ -124,11 +124,8 @@ export async function getAuthUsers() {
 
   // Check if we have a cached promise
   if (authUsersCache && (now - authUsersCache.timestamp) < AUTH_USERS_CACHE_DURATION_MS) {
-    console.log('[getAuthUsers] Reusing cached promise');
     return authUsersCache.promise;
   }
-
-  console.log('[getAuthUsers] Making new database request');
 
   // Create new promise and cache it
   const promise = (async () => {

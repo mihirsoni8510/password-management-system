@@ -20,10 +20,10 @@ interface DeleteConfirmationModalProps {
   title: string;
   description: React.ReactNode;
   confirmText: string;
-  validationString: string; // The specific string user must match (e.g. project name or "delete my credential")
+  validationString: string; 
   onConfirm: () => Promise<void> | void;
   loading?: boolean;
-  triggerLabel?: string; // Optional label if used as a trigger
+  triggerLabel?: string; 
 }
 
 export function DeleteConfirmationModal({

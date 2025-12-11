@@ -1,14 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { UserSelect } from "@/components/UserSelect";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
-import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types";
+import type { ProjectGrantPermissionModalProps, Role } from "@/types/types";
 import { formatDateTime } from "@/lib/utils/date";
 import { PermissionManager } from "@/components/PermissionManager";
-import { Loading } from "@/components/ui/loading";
 import { RoleSelect } from "@/components/RoleSelect";
 
 const PROJECT_ROLES = [

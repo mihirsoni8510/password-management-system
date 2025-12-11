@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { activateMembershipAfterPassword, updatePasswordWithToken } from "@/actions/auth";
 import { AuthState, TokenResponse } from "@/types/types";
 
-
-
 // Constants
 const ERROR_MESSAGES = {
   NO_TOKEN: 'No access token found. Please use a valid invite link.',
@@ -214,7 +212,7 @@ export default function SetPasswordPage() {
     errorMessage: null,
     tokens: null
   });
-  const { tokens, setTokens, getTokens, isInviteFlow } = useTokens();
+  const {  setTokens, getTokens, isInviteFlow } = useTokens();
   const router = useRouter();
 
   const updateAuthState = useCallback((updates: Partial<AuthState>) => {

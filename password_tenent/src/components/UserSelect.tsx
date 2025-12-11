@@ -1,4 +1,3 @@
-import { User } from "@/types/types";
 
 export type SelectableUser = {
   id: string;
