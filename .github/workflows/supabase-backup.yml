@@ -10,18 +10,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Postgres Dump Backup
-        uses: tj-actions/pg-dump@v3
-        with:
-          database_url: ${{ secrets.SUPABASE_DB_URL }}
-          postgresql_version: "17"
-          path: "backup/backup.dump"
-          options: "--format=custom --no-owner"
+      - name: Dump Supabase Database using PostgreSQL 17
+        run: |
+          docker run --rm \
+            -e PGPASSWORD="$(echo "$SUPABASE_DB_URL" | sed 's/.*://;s/@.*//')" \
+            -v ${{ github.workspace }}:/backup \
+            postgres:17 \
+            pg_dump "$SUPABASE_DB_URL" \
+              --format=custom \
+              --no-owner \
+              --file=/backup/backup.dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
       - name: Upload Backup File
         uses: actions/upload-artifact@v4
         with:
           name: supabase-backup
-          path: backup/backup.dump
+          path: backup.dump
