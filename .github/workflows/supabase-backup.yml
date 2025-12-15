@@ -1,0 +1,30 @@
+name: Supabase Daily Backup
+
+on:
+  schedule:
+    - cron: "0 0 * * *"  # runs daily at 00:00 UTC
+  workflow_dispatch:      # allow manual trigger
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install PostgreSQL Client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Dump Supabase Database
+        run: |
+          pg_dump "$SUPABASE_DB_URL" \
+            --format=custom \
+            --no-owner \
+            --file=backup-$(date +%F).dump
+
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+      - name: Upload Backup File
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup
+          path: backup-*.dump
