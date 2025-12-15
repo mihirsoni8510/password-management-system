@@ -10,24 +10,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Install PostgreSQL 17 Client
+      - name: Dump Supabase Database using PostgreSQL 17 container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y wget ca-certificates lsb-release
-          wget -qO - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/postgres.asc
-          echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-17
+          docker run --rm \
+            -e PGPASSWORD="$(echo "$SUPABASE_DB_URL" | sed 's/.*://;s/@.*//')" \
+            postgres:17 \
+            pg_dump "$SUPABASE_DB_URL" \
+              --format=custom \
+              --no-owner \
+              --file=/tmp/backup.dump
 
-      - name: Verify pg_dump 17
-        run: /usr/lib/postgresql/17/bin/pg_dump --version
-
-      - name: Dump Supabase Database
-        run: |
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
-            --format=custom \
-            --no-owner \
-            --file=backup-$(date +%F).dump
+          docker cp $(docker ps -alq):/tmp/backup.dump backup-$(date +%F).dump
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
