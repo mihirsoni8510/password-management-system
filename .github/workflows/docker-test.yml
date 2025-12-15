@@ -1,0 +1,16 @@
+name: Docker Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test Docker pg_dump
+        run: |
+          echo "Host:"
+          pg_dump --version || true
+
+          echo "Docker:"
+          docker run --rm postgres:17 pg_dump --version
