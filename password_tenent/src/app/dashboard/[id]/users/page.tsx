@@ -80,19 +80,19 @@ const SkeletonRow = memo(() => (
       <div className="h-4 bg-gray-200 rounded animate-pulse w-48"></div>
     </TableCell>
     <TableCell>
-      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16"></div>
+      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
     </TableCell>
     <TableCell>
-      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16"></div>
+      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
     </TableCell>
     <TableCell>
-      <div className="h-4 bg-gray-200 rounded animate-pulse w-24"></div>
+      <div className="h-4 bg-gray-200 rounded animate-pulse w-24 mx-auto"></div>
     </TableCell>
     <TableCell>
-      <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+      <div className="h-4 bg-gray-200 rounded animate-pulse w-20 mx-auto"></div>
     </TableCell>
-    <TableCell className="text-right">
-      <div className="h-8 bg-gray-200 rounded animate-pulse w-8 ml-auto"></div>
+    <TableCell className="text-center">
+      <div className="h-8 bg-gray-200 rounded animate-pulse w-8 mx-auto"></div>
     </TableCell>
   </TableRow>
 ));

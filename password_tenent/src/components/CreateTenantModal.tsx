@@ -147,7 +147,7 @@ export default function CreateTenantModal({
           <Button 
             onClick={handleSave} 
             disabled={isSaving}
-            className="w-20"
+            className="w-20 !text-white"
           >
             {isSaving ? "Saving..." : "Save"}
           </Button>

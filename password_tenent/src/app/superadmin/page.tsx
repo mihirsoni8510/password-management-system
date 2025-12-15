@@ -257,7 +257,7 @@ export default function AdminDashboard() {
 
       {canManageTenants && (
         <div className="flex gap-3">
-          <Button onClick={handleCreateTenant}>
+          <Button onClick={handleCreateTenant} className="!text-white">
             Create New Workspace
           </Button>
         </div>
@@ -331,7 +331,7 @@ export default function AdminDashboard() {
                   variant="destructive"
                   onClick={handleDeleteTenant}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Tenant"}
                 </Button>
@@ -385,7 +385,7 @@ export default function AdminDashboard() {
                             openDeleteModal(t);
                           }}
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={16} className="text-white"/>
                         </Button>
                       </>
                     )}
