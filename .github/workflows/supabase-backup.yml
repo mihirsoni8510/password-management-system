@@ -2,16 +2,22 @@ name: Supabase Daily Backup
 
 on:
   schedule:
-    - cron: "0 0 * * *"  # runs daily at 00:00 UTC
-  workflow_dispatch:      # allow manual trigger
+    - cron: "0 0 * * *"   # runs daily at 00:00 UTC
+  workflow_dispatch:
 
 jobs:
   backup:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Install PostgreSQL Client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install PostgreSQL 17 Client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget ca-certificates lsb-release
+          wget -qO - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/postgres.asc
+          echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
 
       - name: Dump Supabase Database
         run: |
@@ -19,7 +25,6 @@ jobs:
             --format=custom \
             --no-owner \
             --file=backup-$(date +%F).dump
-
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
