@@ -19,12 +19,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
 
-      - name: Verify pg_dump version
-        run: pg_dump-17 --version
+      - name: Verify pg_dump 17
+        run: /usr/lib/postgresql/17/bin/pg_dump --version
 
       - name: Dump Supabase Database
         run: |
-          pg_dump-17 "$SUPABASE_DB_URL" \
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
             --format=custom \
             --no-owner \
             --file=backup-$(date +%F).dump
