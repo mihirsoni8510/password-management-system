@@ -1,4 +1,4 @@
-import { CustomSelect } from "@/components/CustomSelect";
+import { CustomSelect } from "@/components/Settings/CustomSelect";
 import { cn } from "@/lib/utils";
 
 export type SelectableUser = {
@@ -18,6 +18,7 @@ interface UserSelectProps {
   name?: string;
   id?: string;
   required?: boolean;
+  isLoading?: boolean;
 }
 
 export function UserSelect({
@@ -30,11 +31,25 @@ export function UserSelect({
   className = "",
   name,
   id,
-  required
+  required,
+  isLoading = false
 }: UserSelectProps) {
-  if (users.length === 0) {
+  if (isLoading) {
     return (
       <div 
+        className={cn(
+          "flex items-center border rounded px-3 py-2 text-sm text-muted-foreground bg-muted/50 h-9",
+          className
+        )}
+      >
+        Loading users...
+      </div>
+    );
+  }
+
+  if (users.length === 0) {
+    return (
+      <div
         className={cn(
           "flex items-center border rounded px-3 py-2 text-sm text-muted-foreground bg-muted/50 italic h-9",
           className

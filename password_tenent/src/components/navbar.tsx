@@ -238,16 +238,14 @@ export default function Navbar() {
   type MyTenant = {
     id: string;
     name: string;
-
     role: string;
   };
-  // For super_admin, show all tenants; for others, show only their tenants
+
   const tenants = (userRole === ROLE_SUPER_ADMIN)
     ? (allTenants && allTenants.length > 0
       ? allTenants.map(t => ({ ...t, role: userRole || "" })) as MyTenant[]
       : cachedTenants) as MyTenant[]
     : ((myTenants && myTenants.length > 0) ? myTenants : cachedTenants) as MyTenant[];
-  // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
     const base = [...tenants];
     const currentId = getCurrentTenantId();
@@ -422,7 +420,7 @@ export default function Navbar() {
                 pathname === "/superadmin" ? (
                   <>
                     <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
                       onClick={handleLogout}
                     >
                       Logout
@@ -484,7 +482,7 @@ export default function Navbar() {
                       </>
                     )}
                     <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
                       onClick={handleLogout}
                     >
                       Logout

@@ -1,4 +1,4 @@
-import { CustomSelect, SelectOption } from "@/components/CustomSelect";
+import { CustomSelect, SelectOption } from "@/components/Settings/CustomSelect";
 
 interface RoleSelectProps {
   options: ReadonlyArray<SelectOption> | SelectOption[];

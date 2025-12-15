@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useCredentials } from "@/hooks/useCredentials";
 import { Loading } from "@/components/ui/loading";
-import CreateCredentialModal from "@/components/CreateCredentialModal";
+import CreateCredentialModal from "@/components/Credentials/CreateCredentialModal";
 import type { Credential } from "@/types/types";
 
 type Props = {

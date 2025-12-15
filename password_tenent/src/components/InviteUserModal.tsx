@@ -84,6 +84,7 @@ export default function InviteUserModal({
           <Button
             onClick={handleSubmit}
             disabled={loading}
+            className="!text-white"
           >
             {loading ? "Sending..." : "Send Invite"}
           </Button>

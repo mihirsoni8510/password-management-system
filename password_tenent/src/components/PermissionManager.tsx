@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { User } from "@/types/types";
-import { UserSelect } from "@/components/UserSelect";
+import { UserSelect } from "@/components/Settings/UserSelect";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
@@ -12,20 +12,21 @@ export interface PermissionManagerProps<T> {
   onGrant: () => void;
   isGranting: boolean;
   grantButtonLabel?: string;
-  
+  isLoadingUsers?: boolean;
+
   // Extra controls for granting (e.g. role selector)
   renderGrantControls?: () => ReactNode;
 
   // List
   permissions: T[];
   isLoadingPermissions: boolean;
-  
+
   // Revoke matches the permission item T
   onRevoke: (item: T) => void;
   isRevoking: boolean;
-  
+
   renderListItem: (item: T) => ReactNode;
-  
+
   // Keys
   getItemKey: (item: T) => string;
 
@@ -42,6 +43,7 @@ export function PermissionManager<T>({
   onGrant,
   isGranting,
   grantButtonLabel = "Grant",
+  isLoadingUsers,
   renderGrantControls,
   permissions,
   isLoadingPermissions,
@@ -71,14 +73,16 @@ export function PermissionManager<T>({
             disabled={isGranting}
             emptyMessage="No User Found"
             className="flex-1"
+            isLoading={isLoadingUsers}
           />
           {renderGrantControls && renderGrantControls()}
-          <Button 
-            onClick={onGrant} 
+          <Button
+            onClick={onGrant}
             disabled={!selectedUserId || isGranting}
+            className="!text-white"
           >
-             {isGranting ? <Loading className="w-4 h-4 mr-2" /> : null}
-             {grantButtonLabel}
+            {isGranting ? <Loading className="w-4 h-4 mr-2" /> : null}
+            {grantButtonLabel}
           </Button>
         </div>
       </div>
@@ -104,7 +108,7 @@ export function PermissionManager<T>({
             <Loading />
           </div>
         ) : permissions.length === 0 ? (
-           <div className="text-center py-8 border rounded-md bg-slate-50 border-dashed">
+          <div className="text-center py-8 border rounded-md bg-slate-50 border-dashed">
             <p className="text-sm text-muted-foreground">{emptyListMessage}</p>
           </div>
         ) : (
@@ -125,9 +129,9 @@ export function PermissionManager<T>({
                 </Button>
               </div>
             ))}
-            
+
             {!showAll && hasMore && (
-               <div className="p-2 text-center bg-slate-50">
+              <div className="p-2 text-center bg-slate-50">
                 <Button
                   variant="link"
                   size="sm"

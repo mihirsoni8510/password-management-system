@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getTenants, createTenant, updateTenant, deleteTenant, getTenant, getTenantUsers, getMyTenants, getAuthUsers, deleteAuthUser } from '@/actions/tenants'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 
 export function useTenants() {
@@ -100,34 +100,12 @@ export function useMyTenants() {
 }
 
 export function useAuthUsers() {
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('realtime-auth-users')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'auth', table: 'users' },
-        (_payload) => {
-          queryClient.invalidateQueries({ queryKey: ['authUsers'] });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
 
   return useQuery({
     queryKey: ['authUsers'],
     queryFn: getAuthUsers,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    networkMode: 'offlineFirst',
+    refetchInterval: 2500,
+    refetchOnWindowFocus: true,
   })
 }
 

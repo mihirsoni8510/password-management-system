@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-import CreateCredentialsModal from "@/components/CreateCredentialModal";
+import CreateCredentialsModal from "@/components/Credentials/CreateCredentialModal";
 import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
@@ -14,7 +14,7 @@ import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModa
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
 import { ProjectMetadata } from "@/components/ProjectSection";
-import { CredentialsTable } from "@/components/CredentialsTable";
+import { CredentialsTable } from "@/components/Credentials/CredentialsTable";
 import { PermissionModal } from "@/components/CredentialsSection";
 import { useUserRole } from "@/hooks/useUserRole";
 import { DeleteConfirmationModal } from "@/components/DeleteConfirmationModal";
@@ -168,6 +168,43 @@ export default function ProjectDetails() {
     };
   }, [proid, router, tenantId, user?.id, queryClient]);
 
+  // Real-time check for user removal from tenant
+  useEffect(() => {
+    if (!user?.id || !tenantId) return;
+
+    const channel = supabase
+      .channel(`tenant-membership-${user.id}-${tenantId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `tenant_id=eq.${tenantId}`
+        },
+        async () => {
+          try {
+            const { getMyTenants } = await import('@/actions/tenants');
+            const myTenants = await getMyTenants();
+            const stillMember = myTenants.some(t => t.id === tenantId);
+
+            if (!stillMember) {
+              toast.error("You have been removed from this tenant.");
+              queryClient.invalidateQueries({ queryKey: ['myTenants'] });
+              router.replace('/dashboard');
+            }
+          } catch (err) {
+            console.error("Error checking membership:", err);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [tenantId, user?.id, router, queryClient]);
+
   // Early returns
   if (loading || sessionLoading) return <ProjectDetailsLoader />;
   if (!project) return <p className="p-6">Project not found</p>;
@@ -178,7 +215,7 @@ export default function ProjectDetails() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
         {isAdminOrSuperAdmin && (
-          <Button variant="destructive" onClick={openDeleteModal}>
+          <Button variant="destructive" onClick={openDeleteModal} className="!text-white">
             Delete Project
           </Button>
         )}
@@ -239,6 +276,7 @@ export default function ProjectDetails() {
           <h2 className="text-xl font-semibold">Credentials</h2>
           {isAdminOrSuperAdmin && (
             <Button
+              className="!text-white"
               onClick={() => {
                 setEditingCred(null);
                 setCredOpen(true);
