@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-import CreateCredentialsModal from "@/components/CreateCredentialModal";
+import CreateCredentialsModal from "@/components/Credentials/CreateCredentialModal";
 import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
@@ -14,7 +14,7 @@ import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModa
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
 import { ProjectMetadata } from "@/components/ProjectSection";
-import { CredentialsTable } from "@/components/CredentialsTable";
+import { CredentialsTable } from "@/components/Credentials/CredentialsTable";
 import { PermissionModal } from "@/components/CredentialsSection";
 import { useUserRole } from "@/hooks/useUserRole";
 import { DeleteConfirmationModal } from "@/components/DeleteConfirmationModal";

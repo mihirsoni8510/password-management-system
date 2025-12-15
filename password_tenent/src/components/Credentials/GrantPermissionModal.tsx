@@ -6,7 +6,7 @@ import { GrantPermissionModalProps, PermissionWithUser, User } from "@/types/typ
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { X } from "lucide-react";
-import { PermissionManager } from "./PermissionManager";
+import { PermissionManager } from "../PermissionManager";
 
 export default function GrantPermissionModal({
   credentialId,
@@ -26,7 +26,6 @@ export default function GrantPermissionModal({
     isDeleting,
   } = usePermissions(credentialId, credential.project_id);
 
-
   // Filter out users who already have permissions
   const availableUsers = users.filter(
     (user) => !permissions.some((p) => p.user_id === user.id)
@@ -39,7 +38,7 @@ export default function GrantPermissionModal({
     return m?.email || perm.user_id;
   };
 
-  const handleGrant = async () => {
+  const handleGrant = () => {
     if (!selectedUserId) {
       toast.error("Please select a user");
       return;
@@ -48,25 +47,24 @@ export default function GrantPermissionModal({
     const selectedUser = users.find(u => u.id === selectedUserId);
     if (!selectedUser) return;
 
-    try {
-      await createPermission({
-        user_id: selectedUserId,
-        credential_id: credentialId,
-        can_view: true,
-        can_edit: false,
-        can_delete: false,
-        optimisticProfile: {
-          email: selectedUser.email,
-          full_name: selectedUser.name || selectedUser.email
-        }
-      });
-      
-      onGrant({ success: true, message: "Permission granted successfully" });
-      setSelectedUserId("");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to grant permission";
-      onGrant({ success: false, message });
-    }
+    // Fire and forget - Optimistic update handles the UI
+    createPermission({
+      user_id: selectedUserId,
+      credential_id: credentialId,
+      can_view: true,
+      can_edit: false,
+      can_delete: false,
+      optimisticProfile: {
+        email: selectedUser.email,
+        full_name: selectedUser.name || selectedUser.email
+      }
+    }).catch((error) => {
+      console.error("Grant permission failed:", error);
+    });
+
+    // Immediately update UI state
+    onGrant({ success: true, message: "Permission granted successfully" });
+    setSelectedUserId("");
   };
 
   const handleDelete = async (id: string) => {
@@ -93,7 +91,7 @@ export default function GrantPermissionModal({
           </Button>
         )}
       </div>
-      
+
       <PermissionManager
         availableUsers={availableUsers}
         selectedUserId={selectedUserId}
@@ -109,7 +107,7 @@ export default function GrantPermissionModal({
         listTitle="Current Permissions"
         getItemKey={(perm) => perm.id}
         renderListItem={(perm) => (
-           <p className="font-medium">{getPermissionEmail(perm)}</p>
+          <p className="font-medium">{getPermissionEmail(perm)}</p>
         )}
       />
     </div>

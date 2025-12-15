@@ -1,4 +1,4 @@
-import { CustomSelect } from "@/components/CustomSelect";
+import { CustomSelect } from "@/components/Settings/CustomSelect";
 import { cn } from "@/lib/utils";
 
 export type SelectableUser = {
@@ -49,7 +49,7 @@ export function UserSelect({
 
   if (users.length === 0) {
     return (
-      <div 
+      <div
         className={cn(
           "flex items-center border rounded px-3 py-2 text-sm text-muted-foreground bg-muted/50 italic h-9",
           className

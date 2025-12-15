@@ -238,7 +238,6 @@ export default function Navbar() {
   type MyTenant = {
     id: string;
     name: string;
-
     role: string;
   };
   // For super_admin, show all tenants; for others, show only their tenants

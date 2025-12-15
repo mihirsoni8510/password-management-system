@@ -2,7 +2,7 @@ import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { Credential, User } from "@/types/types";
 import { useState, useCallback } from "react";
 import { Card } from "@/components/ui/card";
-import GrantPermissionModal from "./GrantPermissionModal";
+import GrantPermissionModal from "./Credentials/GrantPermissionModal";
 
 export function PermissionModal({
   credential,
@@ -13,7 +13,6 @@ export function PermissionModal({
 }) {
 
   const { users } = useProjectUsers(credential.project_id);
-
   const [refreshKey, setRefreshKey] = useState(0);
 
   const handleGrant = useCallback(() => {

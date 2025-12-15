@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { assignUserToTenantByEmail } from '@/actions/assignMember'
 import { useAuthUsers } from '@/hooks/useTenants'
-import { UserSelect } from '@/components/UserSelect'
-import { RoleSelect } from '@/components/RoleSelect'
+import { UserSelect } from '@/components/Settings/UserSelect'
+import { RoleSelect } from '@/components/Settings/RoleSelect'
 import { UserData, UserRole } from '@/types/types'
 
 // Constants

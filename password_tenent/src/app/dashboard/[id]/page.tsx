@@ -5,7 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Project, Credential, Tenant } from "@/types/types";
-import CreateCredentialsModal from "@/components/CreateCredentialModal";
+import CreateCredentialsModal from "@/components/Credentials/CreateCredentialModal";
 import CreateProjectModal from "@/components/CreateProjectModal";
 import { getDashboardData, getProjectDetails } from "@/actions/dashboard";
 import { toast } from "sonner";
@@ -245,12 +245,6 @@ export default function DashboardItemPage() {
         },
         async () => {
           try {
-            // Import dynamically or assume it's imported at top. 
-            // Since we can't change top imports easily with this tool if they are far away, 
-            // I will assume getProjects is imported or use the one from actions.
-            // Actually, I need to make sure getProjects is imported.
-            // But wait, getDashboardData was used before.
-            // Let's use the explicit action import I will add.
             const { getProjects } = await import("@/actions/projects");
             const newProjects = await getProjects(tenantId);
             if (newProjects) {
