@@ -218,7 +218,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!id || sessionLoading || !user) return;
 
-    const isLoadingRef = { current: false }; 
+    const isLoadingRef = { current: false };
 
     // Debounced load function to prevent excessive calls
     const debouncedLoad = () => {
@@ -499,3 +499,9 @@ export default function SettingsPage() {
   );
 
 }
+
+
+
+
+
+
