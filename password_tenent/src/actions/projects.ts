@@ -1,16 +1,8 @@
 'use server'
 
 import { createServerClient } from '@/lib/supabase/server'
+import { Project } from '@/types/types'
 import { revalidatePath } from 'next/cache'
-
-type Project = {
-  id?: string
-  name: string
-  description?: string
-  tenant_id: string
-  created_at?: string
-  updated_at?: string
-}
 
 export async function createProject(project: Omit<Project, 'id' | 'created_at' | 'updated_at'>) {
   const supabase = await createServerClient()

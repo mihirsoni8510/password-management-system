@@ -4,7 +4,6 @@ import { createServerClient } from "@/lib/supabase/server";
 import getAppUrl from "@/lib/helper/GetAppUrl";
 import { revalidatePath } from "next/cache";
 
-
 export async function getProjectUsers(projectId: string) {
   try {
     const supabase = await createServerClient({ useServiceRole: true });

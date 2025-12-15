@@ -1,15 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
-import type { ProjectGrantPermissionModalProps, Role, User } from "@/types/types";
+import type { ProjectGrantPermissionModalProps, Role } from "@/types/types";
+import { formatDateTime } from "@/lib/utils/date";
+import { PermissionManager } from "@/components/PermissionManager";
+import { RoleSelect } from "@/components/RoleSelect";
+
+const PROJECT_ROLES = [
+  { value: "view", label: "View" },
+  { value: "manage", label: "Manage" },
+];
 
 export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<Role>(fixedRole ?? "view");
-  const [showAllUsers, setShowAllUsers] = useState(false);
+  
   const { data: permissions = [], isLoading } = useProjectPermissions(projectId);
   const { mutateAsync: upsert, isPending: isSaving } = useUpsertProjectPermission();
   const { mutateAsync: revoke, isPending: isRevoking } = useRevokeProjectPermission();
@@ -17,17 +24,6 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const availableUsers = users.filter((u) => !permissions.some((p) => p.user_id === u.id));
 
   const getUserEmail = (userId: string) => users.find((u) => u.id === userId)?.email || userId;
-
-  const formatDate = (value?: string) => {
-    if (!value) return "";
-    const d = new Date(value);
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
-  };
 
   async function handleGrant() {
     if (!selectedUserId) return;
@@ -48,101 +44,55 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
     }
   }
 
-  const Panel = (
-    <div className={`space-y-4 ${inline ? "border rounded-md p-4 bg-white" : ""} ${className || ""}`}>
-      <div>
-        {!inline && <h3 className="text-lg font-medium mb-4">Grant Project Access</h3>}
-        <div className="flex gap-2">
-          <select
-            className="flex-1 p-2 border rounded"
-            value={selectedUserId}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-            disabled={isSaving || availableUsers.length === 0}
-          >
-            <option value="">
-              {availableUsers.length === 0 ? 'No User Found' : 'Select a user'}
-            </option>
-            {availableUsers.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.email}
-              </option>
-            ))}
-          </select>
-
-          <Button onClick={handleGrant} disabled={!selectedUserId || isSaving}>
-            Grant
-          </Button>
-        </div>
-      </div>
-
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h4 className="font-medium">Current Access</h4>
-          {permissions.length > 2 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowAllUsers(!showAllUsers)}
-            >
-              {showAllUsers ? "Show Less" : `Show All (${permissions.length})`}
-            </Button>
-          )}
-        </div>
-        
-        {permissions.length === 0 ? (
-          <p className="text-sm text-gray-500">No users have access yet.</p>
-        ) : (
-          <div className="border rounded divide-y">
-            {(showAllUsers || permissions.length <= 2 ? permissions : permissions.slice(0, 2)).map((perm) => (
-              <div key={`${perm.project_id}:${perm.user_id}`} className="p-3 flex items-center justify-between">
-                <div>
-                  <p className="font-medium">{getUserEmail(perm.user_id)}</p>
-                  <p className="text-sm text-gray-500">
-                  {formatDate(perm.granted_at)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-              
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleRevoke(perm.user_id)}
-                    disabled={isRevoking}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </div>
-            ))}
-            
-            {!showAllUsers && permissions.length > 2 && (
-              <div className="p-3 text-center">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowAllUsers(true)}
-                  className="text-blue-600"
-                >
-                  + {permissions.length - 2} more users
-                </Button>
-              </div>
-            )}
+  const PermissionContent = (
+    <PermissionManager
+      availableUsers={availableUsers}
+      selectedUserId={selectedUserId}
+      onUserSelect={setSelectedUserId}
+      onGrant={handleGrant}
+      isGranting={isSaving}
+      permissions={permissions}
+      isLoadingPermissions={isLoading}
+      onRevoke={(perm) => handleRevoke(perm.user_id)}
+      isRevoking={isRevoking}
+      grantButtonLabel="Grant"
+      emptyListMessage="No users have access yet."
+      listTitle="Current Project Access"
+      className={className}
+      getItemKey={(perm) => `${perm.project_id}:${perm.user_id}`}
+      renderListItem={(perm) => (
+        <div>
+          <p className="font-medium text-sm">{getUserEmail(perm.user_id)}</p>
+          <div className="flex text-xs text-muted-foreground gap-2 mt-0.5">
+             <span className="capitalize px-1.5 py-0.5 bg-slate-100 rounded text-slate-600 border border-slate-200">
+              {perm.role}
+            </span>
+            <span className="flex items-center">
+               Granted {formatDateTime(perm.granted_at)}
+            </span>
           </div>
-        )}
-      </div>
-
-      {!inline && onClose && (
-        <div className="flex justify-end">
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
         </div>
       )}
-    </div>
+      renderGrantControls={!fixedRole ? () => (
+         <div className="w-32">
+            <RoleSelect
+                options={PROJECT_ROLES}
+                value={selectedRole}
+                onChange={(val) => setSelectedRole(val as Role)}
+                disabled={isSaving}
+                className="w-full h-10"
+            />
+         </div>
+      ) : undefined}
+    />
   );
 
   if (inline) {
-    return Panel;
+    return (
+      <div className={`p-4 border rounded-md bg-white ${className}`}>
+         {PermissionContent}
+      </div>
+    );
   }
 
   return (
@@ -151,7 +101,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
         <DialogHeader>
           <DialogTitle>Grant Project Access</DialogTitle>
         </DialogHeader>
-        {Panel}
+        {PermissionContent}
       </DialogContent>
     </Dialog>
   );

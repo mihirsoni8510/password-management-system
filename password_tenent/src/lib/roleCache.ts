@@ -1,4 +1,3 @@
-// Simple in-memory cache for user roles
 const roleCache = new Map<string, { role: string; timestamp: number }>();
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 

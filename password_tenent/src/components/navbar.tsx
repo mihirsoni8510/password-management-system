@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/components/providers/session-provider";
 
-const displayNames = {
+const AUTH_EXCLUDED_PATHS = ['/set-password', '/invite', '/login'];
+const ROLE_SUPER_ADMIN = 'super_admin';
+const ROLE_ADMIN = 'admin';
+
+const BREADCRUMB_LABELS = {
   dashboard: "Dashboard",
   settings: "Settings",
   projects: "Projects",
@@ -65,10 +69,8 @@ function Breadcrumb({
   )
     return null;
 
-  // For project pages, show "Dashboard / [Project Name]" or nothing while loading
   if (isProjectPage) {
     if (!projectName) {
-      // Don't show anything while loading to prevent the "Projects" flash
       return null;
     }
 
@@ -90,7 +92,7 @@ function Breadcrumb({
       (segments[0] === "project" && i === 1 && segments.length > 1)
     )
       return;
-    if (x in displayNames) filtered.push(x);
+    if (x in BREADCRUMB_LABELS) filtered.push(x);
   });
 
   if (filtered.length === 0) return null;
@@ -98,7 +100,7 @@ function Breadcrumb({
   return (
     <nav className="text-xl text-black-300 mb-2">
       {filtered.map((seg, idx) => {
-        const key = seg as keyof typeof displayNames;
+        const key = seg as keyof typeof BREADCRUMB_LABELS;
 
         // build default path
         let href = "/" + filtered.slice(0, idx + 1).join(">");
@@ -113,10 +115,10 @@ function Breadcrumb({
             {idx !== 0 && <span className="mx-1">/</span>}
             {idx < filtered.length - 1 ? (
               <Link href={href} className="hover:underline">
-                {displayNames[key]}
+                {BREADCRUMB_LABELS[key]}
               </Link>
             ) : (
-              displayNames[key]
+              BREADCRUMB_LABELS[key]
             )}
           </span>
         );
@@ -129,15 +131,34 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user: sessionUser, loading: sessionLoading, isLoggingOut, signOut } = useSession();
+  const queryClient = useQueryClient();
+
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [currentUser, setCurrentUser] = useState(sessionUser);
+  const [isTenantMenuOpen, setIsTenantMenuOpen] = useState(false);
+  const [currentTenantName, setCurrentTenantName] = useState<string>("");
+  const [cachedTenants, setCachedTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
+
   const loadedUserIdRef = useRef<string | null>(null);
-  const [user, setUser] = useState(sessionUser)
+  const tenantMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const getCurrentTenantId = useCallback(() => {
+    return selectedTenantId || tenantId;
+  }, [selectedTenantId, tenantId]);
+
+  // Helper: Handle logout
+  const handleLogout = useCallback(async () => {
+    setTenantId(null);
+    setUserRole(null);
+    queryClient.clear();
+    await signOut();
+  }, [signOut, queryClient]);
 
   useEffect(() => {
-    setUser(sessionUser);
+    setCurrentUser(sessionUser);
   }, [sessionUser])
 
   // Sync local user state with SessionProvider
@@ -155,13 +176,13 @@ export default function Navbar() {
 
         if (!error && data && data.length > 0) {
           setTenantId(data[0].tenant_id);
-          setRole(data[0].role);
+          setUserRole(data[0].role);
 
           const userRole = data[0].role;
 
           // Fetch tenants for switcher fallback
           try {
-            if (userRole === "super_admin") {
+            if (userRole === ROLE_SUPER_ADMIN) {
               const { data: allTenantsData } = await supabase
                 .from("tenants")
                 .select("id, name")
@@ -173,7 +194,7 @@ export default function Navbar() {
                   name: t.name || "",
                   role: userRole
                 }));
-                setFallbackTenants(mapped);
+                setCachedTenants(mapped);
               }
             } else {
               const { data: rows } = await supabase
@@ -190,33 +211,28 @@ export default function Navbar() {
                     return { id: t.id as string, name: String(t.name || ""), role: String(r.role || "") };
                   })
                   .filter(Boolean) as Array<{ id: string; name: string; role: string }>;
-                setFallbackTenants(mapped);
+                setCachedTenants(mapped);
               }
             }
-          } catch {
-
+          } catch (error) {
+            console.error('Error fetching tenant fallback:', error);
           }
         }
-        setLoading(false);
+        setIsLoadingData(false);
       };
       rehydrateFromSession();
-    } else if (!sessionUser && user) {
-      // Session cleared, clear navbar state
+    } else if (!sessionUser && currentUser) {
       loadedUserIdRef.current = null;
 
       setTenantId(null);
-      setRole(null);
+      setUserRole(null);
     } else if (sessionUser && !sessionLoading) {
-      setLoading(false);
+      setIsLoadingData(false);
     }
   }, [sessionUser, sessionLoading]);
-  const [openTenantMenu, setOpenTenantMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+
   const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
   const { data: allTenants = [], isLoading: allTenantsLoading, refetch: refetchAllTenants } = useTenants();
-  const queryClient = useQueryClient();
-  const [currentTenantName, setCurrentTenantName] = useState<string>("");
-  const [fallbackTenants, setFallbackTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
 
   // Strong type the tenants data returned from useMyTenants
   type MyTenant = {
@@ -226,25 +242,23 @@ export default function Navbar() {
     role: string;
   };
   // For super_admin, show all tenants; for others, show only their tenants
-  const tenants = (role === "super_admin")
+  const tenants = (userRole === ROLE_SUPER_ADMIN)
     ? (allTenants && allTenants.length > 0
-      ? allTenants.map(t => ({ ...t, role: role || "" })) as MyTenant[]
-      : fallbackTenants) as MyTenant[]
-    : ((myTenants && myTenants.length > 0) ? myTenants : fallbackTenants) as MyTenant[];
+      ? allTenants.map(t => ({ ...t, role: userRole || "" })) as MyTenant[]
+      : cachedTenants) as MyTenant[]
+    : ((myTenants && myTenants.length > 0) ? myTenants : cachedTenants) as MyTenant[];
   // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
     const base = [...tenants];
-    const currentId = selectedTenantId || tenantId;
+    const currentId = getCurrentTenantId();
     if (currentId && !base.some(t => t.id === currentId)) {
-      base.push({ id: currentId, name: currentTenantName || "", role: role || "" });
+      base.push({ id: currentId, name: currentTenantName || "", role: userRole || "" });
     }
     return base;
   })();
 
-  // If we have a current tenant id but tenants list hasn't loaded yet,
-  // fetch the current tenant's name so we can show a meaningful label.
   useEffect(() => {
-    const currentId = selectedTenantId || tenantId;
+    const currentId = getCurrentTenantId();
     if (!currentId) return;
 
     const existing = tenants.find((t) => t.id === currentId);
@@ -264,65 +278,60 @@ export default function Navbar() {
         if (!cancelled && !error && data) {
           setCurrentTenantName(data.name || "");
         }
-      } catch {
-        // ignore
+      } catch (error) {
+        console.error('Error fetching current tenant name:', error);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedTenantId, tenantId, tenants]);
+  }, [getCurrentTenantId, tenants]);
 
   // Immediately refetch all tenants when super admin is detected
   useEffect(() => {
-    if (role === "super_admin" && !allTenantsLoading && allTenants.length === 0) {
+    if (userRole === ROLE_SUPER_ADMIN && !allTenantsLoading && allTenants.length === 0) {
       refetchAllTenants();
     }
-  }, [role, allTenants.length, allTenantsLoading, refetchAllTenants]);
+  }, [userRole, allTenants.length, allTenantsLoading, refetchAllTenants]);
 
-  // Close tenant menu when route changes
+  // Consolidated: Close tenant menu on various events
   useEffect(() => {
-    setOpenTenantMenu(false);
+    // Close on route change
+    setIsTenantMenuOpen(false);
   }, [pathname]);
 
-  // Close on outside click
   useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (!menuRef.current) return;
-      const target = e.target as Node | null;
-      if (target && !menuRef.current.contains(target)) {
-        setOpenTenantMenu(false);
+    const handleCloseMenu = (e: Event) => {
+      if (e instanceof MouseEvent) {
+        const target = e.target as Node | null;
+        if (tenantMenuRef.current && target && !tenantMenuRef.current.contains(target)) {
+          setIsTenantMenuOpen(false);
+        }
+      } else if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") {
+          setIsTenantMenuOpen(false);
+        }
       }
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
+    };
 
-  // Close on Escape
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpenTenantMenu(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Close when switching browser tabs/windows or page visibility changes
-  useEffect(() => {
-    function onBlur() {
-      setOpenTenantMenu(false);
-    }
-    function onVisibility() {
+    const handleBlur = () => setIsTenantMenuOpen(false);
+    const handleVisibility = () => {
       if (document.hidden) {
-        setOpenTenantMenu(false);
+        setIsTenantMenuOpen(false);
       }
-    }
-    window.addEventListener("blur", onBlur);
-    document.addEventListener("visibilitychange", onVisibility);
+    };
+
+    document.addEventListener("mousedown", handleCloseMenu);
+    window.addEventListener("keydown", handleCloseMenu);
+    window.addEventListener("blur", handleBlur);
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("mousedown", handleCloseMenu);
+      window.removeEventListener("keydown", handleCloseMenu);
+      window.removeEventListener("blur", handleBlur);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 
@@ -340,7 +349,7 @@ export default function Navbar() {
     const { data: listener } = supabase.auth.onAuthStateChange(async (event) => {
       if (event === "SIGNED_OUT") {
         setTenantId(null);
-        setRole(null);
+        setUserRole(null);
         queryClient.clear();
         router.refresh();
       }
@@ -352,19 +361,14 @@ export default function Navbar() {
   }, [queryClient, router]);
 
 
-  if (
-    pathname?.startsWith("/set-password") ||
-    pathname?.startsWith("/invite") ||
-    pathname?.startsWith("/login")
-  ) {
+  if (AUTH_EXCLUDED_PATHS.some(path => pathname?.startsWith(path))) {
     return null;
   }
 
   return (
     <>
       <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
-        {/* Only show navbar content when loading is done and not logging out */}
-        {!sessionUser || !user || loading || isLoggingOut ? (
+        {!sessionUser || !currentUser || isLoadingData || isLoggingOut ? (
           <div style={{ height: 24, width: '100%' }} />
         ) : (
           <>
@@ -373,28 +377,28 @@ export default function Navbar() {
                 Password System
               </Link>
               {/* Tenant Switcher */}
-              {user && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
-                <div className="relative" ref={menuRef}>
+              {currentUser && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
+                <div className="relative" ref={tenantMenuRef}>
                   <button
-                    onClick={() => setOpenTenantMenu((v) => !v)}
+                    onClick={() => setIsTenantMenuOpen((v) => !v)}
                     className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
                   >
                     {(() => {
-                      const currentId = selectedTenantId || tenantId;
+                      const currentId = getCurrentTenantId();
                       const current = tenants.find((t) => t.id === currentId);
                       return current?.name + " Tenant" || "Switch Tenant";
                     })()}
                   </button>
-                  {openTenantMenu && (
+                  {isTenantMenuOpen && (
                     <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
-                      <div className="py-1 max-h-72 overflow-auto">
+                      <div className="py-1 max-h-72 overflow-y-auto overflow-x-hidden">
                         {displayTenants.map((t) => (
                           <button
                             key={t.id}
-                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${(selectedTenantId || tenantId) === t.id ? "font-semibold" : ""
+                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${getCurrentTenantId() === t.id ? "font-semibold" : ""
                               }`}
                             onClick={() => {
-                              setOpenTenantMenu(false);
+                              setIsTenantMenuOpen(false);
                               setSelectedTenantId(t.id);
                               router.push(`/dashboard/${t.id}`);
                             }}
@@ -414,39 +418,34 @@ export default function Navbar() {
               )}
             </div>
             <div className="flex items-center gap-6">
-              {user ? (
+              {currentUser ? (
                 pathname === "/superadmin" ? (
                   <>
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                      onClick={async () => {
-                        setTenantId(null);
-                        setRole(null);
-                        queryClient.clear();
-                        await signOut();
-                      }}
+                      onClick={handleLogout}
                     >
                       Logout
                     </button>
                   </>
                 ) : (
                   <>
-                    {role === "admin" && (
+                    {userRole === ROLE_ADMIN && (
                       <>
                         <Link
-                          href={`/dashboard/${selectedTenantId || tenantId}`}
+                          href={`/dashboard/${getCurrentTenantId()}`}
                         >
                           Dashboard
                         </Link>
-                        {(selectedTenantId || tenantId) && (
+                        {getCurrentTenantId() && (
                           <>
                             <Link
-                              href={`/dashboard/${selectedTenantId || tenantId}/settings`}
+                              href={`/dashboard/${getCurrentTenantId()}/settings`}
                             >
                               Settings
                             </Link>
                             <Link
-                              href={`/dashboard/${selectedTenantId || tenantId}/users`}
+                              href={`/dashboard/${getCurrentTenantId()}/users`}
                             >
                               Users
                             </Link>
@@ -455,7 +454,7 @@ export default function Navbar() {
                       </>
                     )}
 
-                    {role === "super_admin" && (
+                    {userRole === ROLE_SUPER_ADMIN && (
                       <>
                         <Link href="/superadmin">SuperAdmin</Link>
                         <Link
@@ -484,17 +483,9 @@ export default function Navbar() {
 
                       </>
                     )}
-
                     <button
                       className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
-                      onClick={async () => {
-
-                        setTenantId(null);
-                        setRole(null);
-                        queryClient.clear();
-
-                        await signOut();
-                      }}
+                      onClick={handleLogout}
                     >
                       Logout
                     </button>
@@ -507,7 +498,7 @@ export default function Navbar() {
           </>
         )}
       </nav>
-      {!loading && !isLoggingOut && (
+      {!isLoadingData && !isLoggingOut && (
         <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
       )}
     </>

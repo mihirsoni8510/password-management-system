@@ -100,15 +100,40 @@ export function useMyTenants() {
 }
 
 export function useAuthUsers() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('realtime-auth-users')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'auth', table: 'users' },
+        (_payload) => {
+          queryClient.invalidateQueries({ queryKey: ['authUsers'] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
   return useQuery({
     queryKey: ['authUsers'],
     queryFn: getAuthUsers,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    networkMode: 'offlineFirst',
   })
 }
 
 export function useCreateTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: createTenant,
     onSuccess: () => {
@@ -119,9 +144,9 @@ export function useCreateTenant() {
 
 export function useUpdateTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updateTenant>[1]) => 
+    mutationFn: ({ id, ...updates }: { id: string } & Parameters<typeof updateTenant>[1]) =>
       updateTenant(id, updates),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] })
@@ -132,7 +157,7 @@ export function useUpdateTenant() {
 
 export function useDeleteTenant() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: deleteTenant,
     onSuccess: () => {
@@ -143,10 +168,14 @@ export function useDeleteTenant() {
 
 export function useDeleteAuthUser() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: deleteAuthUser,
-    onSuccess: () => {
+    onSuccess: (_, userId) => {
+      queryClient.setQueryData(['authUsers'], (oldData: { id: string }[] | undefined) => {
+        if (!oldData) return []
+        return oldData.filter(user => user.id !== userId)
+      })
       queryClient.invalidateQueries({ queryKey: ['authUsers'] })
     },
   })

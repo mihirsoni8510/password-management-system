@@ -8,65 +8,42 @@ import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import CreateProjectModal from "@/components/CreateProjectModal";
-
-import { Project } from "@/types/types";
+import { Project, TenantMembership } from "@/types/types";
 import { useSession } from '@/components/providers/session-provider';
-
-// Types
-interface TenantMember {
-  role: string;
-  tenant_id: string;
-}
-
-// Constants
-const USER_ROLES = {
-  SUPER_ADMIN: 'super_admin',
-  ADMIN: 'admin',
-  USER: 'user'
-} as const;
-
-type UserRole = typeof USER_ROLES[keyof typeof USER_ROLES];
+import { ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_USER } from "@/lib/helper/CheckUserIsSuperAdmin";
+import { FullscreenLoader } from "@/components/ui/FullscreenLoader";
 
 export default function Dashboard() {
   const { user, loading: sessionLoading } = useSession();
   const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(true);
   const [tenantId, setTenantId] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const router = useRouter();
-  
-  const FullscreenLoader = useCallback(() => (
-    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
-      <div className="flex flex-col items-center space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        <div className="text-sm text-muted-foreground">Loading your dashboard...</div>
-      </div>
-    </div>
-  ), []);
 
   // Memoized helper functions
-  const determineUserRole = useCallback((tenantMembers: TenantMember[]): UserRole => {
-    if (!tenantMembers || tenantMembers.length === 0) {
-      return USER_ROLES.USER;
+  const determineHighestRole = useCallback((tenantMemberships: TenantMembership[]): string => {
+    if (!tenantMemberships || tenantMemberships.length === 0) {
+      return ROLE_USER;
     }
 
-    if (tenantMembers.some((m) => m.role === USER_ROLES.SUPER_ADMIN)) {
-      return USER_ROLES.SUPER_ADMIN;
-    } else if (tenantMembers.some((m) => m.role === USER_ROLES.ADMIN)) {
-      return USER_ROLES.ADMIN;
+    if (tenantMemberships.some((membership) => membership.role === ROLE_SUPER_ADMIN)) {
+      return ROLE_SUPER_ADMIN;
+    } else if (tenantMemberships.some((membership) => membership.role === ROLE_ADMIN)) {
+      return ROLE_ADMIN;
     } else {
-      return USER_ROLES.USER;
+      return ROLE_USER;
     }
   }, []);
 
-  const getUserDisplayName = useCallback((user: User): string => {
+  const extractUserDisplayName = useCallback((user: User): string => {
     return user.user_metadata?.full_name || user.email || "Unknown User";
   }, []);
 
-  const loadProjects = useCallback(async (tenantId: string) => {
+  const fetchTenantProjects = useCallback(async (tenantId: string) => {
     const { data: projectsData, error } = await supabase
       .from("projects")
       .select("*")
@@ -79,34 +56,34 @@ export default function Dashboard() {
     return projectsData || [];
   }, []);
 
-  const checkRoleAndLoad = useCallback(async () => {
+  const loadUserDataAndRedirect = useCallback(async () => {
     try {
       if (!user && !sessionLoading) {
         router.push("/login");
         return;
       }
-      
+
       if (!user) {
-        return; 
+        return;
       }
-      
-      setUserName(getUserDisplayName(user));
-      const { data: tenantMembers, error: tenantError } = await supabase
+
+      setUserName(extractUserDisplayName(user));
+      const { data: tenantMemberships, error: tenantError } = await supabase
         .from("tenant_members")
         .select("role, tenant_id")
         .eq("user_id", user.id);
 
       if (tenantError) {
         console.error("Error loading tenant info", tenantError);
-        setLoading(false);
+        setIsLoadingData(false);
         return;
       }
 
-      const userRole = determineUserRole(tenantMembers as TenantMember[]);
-      setRole(userRole);
+      const highestRole = determineHighestRole(tenantMemberships as TenantMembership[]);
+      setUserRole(highestRole);
 
-      const userTenantId = tenantMembers && tenantMembers.length > 0
-        ? tenantMembers[0].tenant_id
+      const userTenantId = tenantMemberships && tenantMemberships.length > 0
+        ? tenantMemberships[0].tenant_id
         : null;
       setTenantId(userTenantId);
 
@@ -117,7 +94,7 @@ export default function Dashboard() {
 
         // If already on correct tenant page, just stop loading
         if (currentPath === targetPath) {
-          setLoading(false);
+          setIsLoadingData(false);
           return;
         }
         // If on main dashboard, redirect immediately
@@ -125,27 +102,27 @@ export default function Dashboard() {
           window.location.href = targetPath;
           return;
         }
-        return; 
+        return;
       }
       if (!userTenantId) {
         setProjects([]);
-        setLoading(false);
+        setIsLoadingData(false);
         return;
       }
-      const projectsData = await loadProjects(userTenantId);
+      const projectsData = await fetchTenantProjects(userTenantId);
       setProjects(projectsData);
-      setLoading(false);
+      setIsLoadingData(false);
     } catch (error) {
-      console.error("Error in checkRoleAndLoad:", error);
-      setLoading(false);
+      console.error("Error in loadUserDataAndRedirect:", error);
+      setIsLoadingData(false);
     }
-  }, [router, determineUserRole, getUserDisplayName, loadProjects, user]);
+  }, [router, determineHighestRole, extractUserDisplayName, fetchTenantProjects, user, sessionLoading]);
 
   useEffect(() => {
     if (!sessionLoading) {
-      checkRoleAndLoad();
+      loadUserDataAndRedirect();
     }
-  }, [checkRoleAndLoad, sessionLoading]);
+  }, [loadUserDataAndRedirect, sessionLoading]);
 
   // Real-time subscription for tenant assignments - user side
   useEffect(() => {
@@ -155,15 +132,14 @@ export default function Dashboard() {
       if (!user) return;
 
       const userId = user.id;
-      
-      let isChecking = false; // Prevent multiple simultaneous checks
+      const isCheckingRef = { current: false }; // Use ref-like object to prevent multiple simultaneous checks
 
-      // Debounced checkRoleAndLoad to prevent excessive calls
-      const debouncedCheck = () => {
-        if (isChecking) return;
-        isChecking = true;
-        checkRoleAndLoad().finally(() => {
-          isChecking = false;
+      // Debounced check to prevent excessive calls
+      const debouncedRoleCheck = () => {
+        if (isCheckingRef.current) return;
+        isCheckingRef.current = true;
+        loadUserDataAndRedirect().finally(() => {
+          isCheckingRef.current = false;
         });
       };
 
@@ -178,22 +154,16 @@ export default function Dashboard() {
             table: 'tenant_members',
             filter: `user_id=eq.${userId}`
           },
-          (payload) => {
+          () => {
             // Single check when any change is detected
-            debouncedCheck();
+            debouncedRoleCheck();
           }
         )
         .subscribe();
 
-      // Minimal polling as backup (every 2 minutes)
-      const pollInterval = setInterval(() => {
-        debouncedCheck();
-      }, 15000); 
-
       cleanup = () => {
         try {
           supabase.removeChannel(channel);
-          clearInterval(pollInterval);
         } catch (error) {
           console.error('Error cleaning up user tenant subscriptions:', error);
         }
@@ -207,56 +177,48 @@ export default function Dashboard() {
     return () => {
       if (cleanup) cleanup();
     };
-  }, [checkRoleAndLoad, user, sessionLoading]);
+  }, [loadUserDataAndRedirect, user, sessionLoading]);
 
   // Memoized project handlers
-  const handleSaved = useCallback((project: Project) => {
-    setProjects((prev) => {
-      const exists = prev.find((p) => p.id === project.id);
-      if (exists) {
-        return prev.map((p) => (p.id === project.id ? project : p));
+  const handleProjectSaved = useCallback((project: Project) => {
+    setProjects((previousProjects) => {
+      const projectExists = previousProjects.find((p) => p.id === project.id);
+      if (projectExists) {
+        return previousProjects.map((p) => (p.id === project.id ? project : p));
       } else {
-        return [...prev, project];
+        return [...previousProjects, project];
       }
     });
-    setProjectModalOpen(false);
+    setIsProjectModalOpen(false);
     setEditingProject(null);
   }, []);
 
-  const handleAddProject = useCallback(() => {
+  const handleAddProjectClick = useCallback(() => {
     setEditingProject(null);
-    setProjectModalOpen(true);
+    setIsProjectModalOpen(true);
   }, []);
 
-  const handleCloseModal = useCallback(() => {
-    setProjectModalOpen(false);
+  const handleCloseProjectModal = useCallback(() => {
+    setIsProjectModalOpen(false);
     setEditingProject(null);
   }, []);
 
   // Memoized computed values
   const isAdminOrSuperAdmin = useMemo(() => {
-    return role === USER_ROLES.ADMIN || role === USER_ROLES.SUPER_ADMIN;
-  }, [role]);
+    return userRole === ROLE_ADMIN || userRole === ROLE_SUPER_ADMIN;
+  }, [userRole]);
 
   const hasProjects = useMemo(() => {
     return projects.length > 0;
   }, [projects.length]);
 
   // Memoized components
-  const LoadingState = useMemo(() => (
-    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
-      <div className="flex flex-col items-center space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-        <div className="text-sm text-muted-foreground">Loading your dashboard...</div>
-      </div>
-    </div>
-  ), []);
 
-  const EmptyProjectsState = useMemo(() => (
+  const EmptyProjectsMessage = useMemo(() => (
     <p className="text-muted-foreground">No projects found</p>
   ), []);
 
-  const UnassignedUserState = useMemo(() => (
+  const UnassignedUserMessage = useMemo(() => (
     <div className="text-center py-12">
       <div className="max-w-md mx-auto">
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
@@ -280,12 +242,12 @@ export default function Dashboard() {
   ), []);
 
   const ProjectsList = useMemo(() => (
-    projects.map((p) => (
-      <Card key={p.id} className="w-full">
+    projects.map((project) => (
+      <Card key={project.id} className="w-full">
         <CardHeader className="flex justify-between items-center">
           <CardTitle className="text-blue-600 underline">
-            <Link href={`/dashboard/${tenantId}/project/${p.id}`}>
-              {p.name}
+            <Link href={`/dashboard/${tenantId}/project/${project.id}`}>
+              {project.name}
             </Link>
           </CardTitle>
         </CardHeader>
@@ -294,11 +256,11 @@ export default function Dashboard() {
   ), [projects, tenantId]);
 
   // Early return for loading state
-  if (loading || sessionLoading) {
+  if (isLoadingData || sessionLoading) {
     if (!sessionLoading && !user) {
       return null;
     }
-    return <FullscreenLoader />;
+    return <FullscreenLoader message="Loading your dashboard..." />;
   }
   if (!user) {
     return null;
@@ -315,9 +277,9 @@ export default function Dashboard() {
             <span className="text-sm text-gray-600">Name: {userName}</span>
           </div>
         </div>
-        
+
         {/* Unassigned User State */}
-        {UnassignedUserState}
+        {UnassignedUserMessage}
       </div>
     );
   }
@@ -327,13 +289,12 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex justify-between items-center gap-4">
         <h1 className="text-2xl font-bold">My Dashboard</h1>
-
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">Name: {userName}</span>
 
           {/* Only show Add Project button for admin and super_admin */}
           {isAdminOrSuperAdmin && (
-            <Button onClick={handleAddProject}>
+            <Button onClick={handleAddProjectClick}>
               + Add Project
             </Button>
           )}
@@ -343,17 +304,17 @@ export default function Dashboard() {
       {/* Create/Edit Project Modal */}
       {isAdminOrSuperAdmin && (
         <CreateProjectModal
-          open={projectModalOpen}
-          onClose={handleCloseModal}
+          open={isProjectModalOpen}
+          onClose={handleCloseProjectModal}
           project={editingProject}
           tenantId={tenantId}
-          onSaved={handleSaved}
+          onSaved={handleProjectSaved}
         />
       )}
 
       {/* Projects List */}
       <div className="space-y-3">
-        {hasProjects ? ProjectsList : EmptyProjectsState}
+        {hasProjects ? ProjectsList : EmptyProjectsMessage}
       </div>
     </div>
   );

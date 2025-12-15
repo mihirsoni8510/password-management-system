@@ -2,14 +2,7 @@
 
 import { createServerClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-
-type Tenant = {
-  id?: string
-  name: string
-  description?: string
-  created_at?: string
-  updated_at?: string
-}
+import { Tenant, UserData } from '@/types/types'
 
 export async function createTenant(tenant: { name: string; description?: string }) {
   const supabase = await createServerClient()
@@ -38,7 +31,7 @@ export async function createTenant(tenant: { name: string; description?: string 
 }
 
 export async function updateTenant(id: string, updates: Partial<Tenant>) {
-  const supabase =await createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .update(updates)
@@ -57,7 +50,7 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
 }
 
 export async function deleteTenant(id: string) {
-  const supabase =await  createServerClient()
+  const supabase = await createServerClient()
   const { error } = await supabase
     .from('tenants')
     .delete()
@@ -72,7 +65,7 @@ export async function deleteTenant(id: string) {
 }
 
 export async function getTenant(id: string) {
-  const supabase =await  createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('tenants')
     .select('*')
@@ -102,7 +95,7 @@ export async function getTenants() {
 
 export async function getTenantUsers(tenantId: string) {
   const supabase = await createServerClient()
-  
+
   const { data, error } = await supabase
     .from('tenant_members')
     .select(`
@@ -122,107 +115,136 @@ export async function getTenantUsers(tenantId: string) {
   return data || []
 }
 
+// Global cache for getAuthUsers to prevent duplicate calls
+let authUsersCache: { promise: Promise<UserData[]>; timestamp: number } | null = null;
+const AUTH_USERS_CACHE_DURATION_MS = 200; // Keep cached promise for 200ms
+
 export async function getAuthUsers() {
-  const supabase = await createServerClient({ useServiceRole: true })
-  
-  try {
-    // Get current user to check their role
-    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
-    if (userError || !currentUser) {
-      throw new Error('Not authenticated')
-    }
+  const now = Date.now();
 
-    // Check if current user is a super admin
-    const { data: superAdminCheck } = await supabase
-      .from('super_admins')
-      .select('user_id')
-      .eq('user_id', currentUser.id)
-      .maybeSingle()
-    
-    const isCurrentUserSuperAdmin = !!superAdminCheck
-    
-    // Get current user's roles from tenant_members
-    const { data: currentUserRoles } = await supabase
-      .from('tenant_members')
-      .select('role')
-      .eq('user_id', currentUser.id)
+  // Check if we have a cached promise
+  if (authUsersCache && (now - authUsersCache.timestamp) < AUTH_USERS_CACHE_DURATION_MS) {
+    return authUsersCache.promise;
+  }
 
-    const roles = currentUserRoles?.map(r => r.role) || []
-    const isCurrentUserAdmin = roles.includes('admin')
+  // Create new promise and cache it
+  const promise = (async () => {
+    const supabase = await createServerClient({ useServiceRole: true })
 
-    // Regular users cannot access user list
-    if (!isCurrentUserSuperAdmin && !isCurrentUserAdmin) {
-      throw new Error('Access denied: Insufficient permissions')
-    }
+    try {
+      // Get current user to check their role
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
+      if (userError || !currentUser) {
+        throw new Error('Not authenticated')
+      }
 
-    // Get all auth users using admin API
-    const { data: { users }, error } = await supabase.auth.admin.listUsers()
-    
-    if (error) {
-      throw new Error(error.message)
-    }
+      // Check if current user is a super admin
+      const { data: superAdminCheck } = await supabase
+        .from('super_admins')
+        .select('user_id')
+        .eq('user_id', currentUser.id)
+        .maybeSingle()
 
-    // Get all user roles to filter based on current user's permissions
-    const userIds = users.map(u => u.id)
-    
-    // Get super admins first
-    const { data: superAdmins } = await supabase
-      .from('super_admins')
-      .select('user_id')
-      .in('user_id', userIds)
-    
-    // Get tenant member roles
-    const { data: allUserRoles } = await supabase
-      .from('tenant_members')
-      .select('user_id, role')
-      .in('user_id', userIds)
+      const isCurrentUserSuperAdmin = !!superAdminCheck
 
-    // Create a map of user roles (highest role per user)
-    const userRoleMap = new Map<string, string>()
-    
-    // First, set super admin roles
-    superAdmins?.forEach(sa => {
-      userRoleMap.set(sa.user_id, 'super_admin')
-    })
-    
-    // Then set other roles, but don't override super_admin
-    allUserRoles?.forEach(ur => {
-      const currentRole = userRoleMap.get(ur.user_id)
-      if (!currentRole || 
+      // Get current user's roles from tenant_members
+      const { data: currentUserRoles } = await supabase
+        .from('tenant_members')
+        .select('role')
+        .eq('user_id', currentUser.id)
+
+      const roles = currentUserRoles?.map(r => r.role) || []
+      const isCurrentUserAdmin = roles.includes('admin')
+
+      // Regular users cannot access user list
+      if (!isCurrentUserSuperAdmin && !isCurrentUserAdmin) {
+        throw new Error('Access denied: Insufficient permissions')
+      }
+
+      // Get all auth users using admin API
+      const { data: { users }, error } = await supabase.auth.admin.listUsers()
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      // Get all user roles to filter based on current user's permissions
+      const userIds = users.map(u => u.id)
+
+      // Get super admins first
+      const { data: superAdmins } = await supabase
+        .from('super_admins')
+        .select('user_id')
+        .in('user_id', userIds)
+
+      // Get tenant member roles
+      const { data: allUserRoles } = await supabase
+        .from('tenant_members')
+        .select('user_id, role')
+        .in('user_id', userIds)
+
+      // Create a map of user roles (highest role per user)
+      const userRoleMap = new Map<string, string>()
+
+      // First, set super admin roles
+      superAdmins?.forEach(sa => {
+        userRoleMap.set(sa.user_id, 'super_admin')
+      })
+
+      // Then set other roles, but don't override super_admin
+      allUserRoles?.forEach(ur => {
+        const currentRole = userRoleMap.get(ur.user_id)
+        if (!currentRole ||
           (ur.role === 'admin' && currentRole !== 'super_admin') ||
           (ur.role === 'user' && !['super_admin', 'admin'].includes(currentRole))) {
-        userRoleMap.set(ur.user_id, ur.role)
-      }
-    })
+          userRoleMap.set(ur.user_id, ur.role)
+        }
+      })
 
-    // Filter users based on current user's role
-    const filteredUsers = users.filter(user => {
-      const userRole = userRoleMap.get(user.id) || 'user'
-      
-      if (isCurrentUserSuperAdmin) {
-        // Super admin can see all users
-        return true
-      } else if (isCurrentUserAdmin) {
-        // Admin can see all users except super admins
-        return userRole !== 'super_admin'
-      }
-      
-      return false // This shouldn't happen due to earlier check
-    })
+      // Filter users based on current user's role
+      const filteredUsers = users.filter(user => {
+        const userRole = userRoleMap.get(user.id) || 'user'
 
-    // Return formatted user data with roles
-    return filteredUsers.map(user => ({
-      id: user.id,
-      email: user.email || '',
-      created_at: user.created_at,
-      last_sign_in_at: user.last_sign_in_at,
-      email_confirmed_at: user.email_confirmed_at,
-      role: userRoleMap.get(user.id) || 'user'
-    }))
-  } catch (error) {
-    console.error('Error fetching auth users:', error)
-    throw new Error('Failed to fetch users')
-  }
+        if (isCurrentUserSuperAdmin) {
+          // Super admin can see all users
+          return true
+        } else if (isCurrentUserAdmin) {
+          // Admin can see all users except super admins
+          return userRole !== 'super_admin'
+        }
+
+        return false // This shouldn't happen due to earlier check
+      })
+
+      // Return formatted user data with roles
+      return filteredUsers.map(user => ({
+        id: user.id,
+        email: user.email || '',
+        created_at: user.created_at,
+        last_sign_in_at: user.last_sign_in_at ?? null,
+        email_confirmed_at: user.email_confirmed_at ?? null,
+        role: userRoleMap.get(user.id) || 'user',
+        status: user.user_metadata?.status || (user.email_confirmed_at ? 'active' : 'pending')
+      }))
+    } catch (error) {
+      console.error('Error fetching auth users:', error)
+      throw new Error('Failed to fetch users')
+    }
+  })();
+
+  // Cache the promise
+  authUsersCache = { promise, timestamp: now };
+
+  // Clean up cache after completion
+  promise.finally(() => {
+    setTimeout(() => {
+      if (authUsersCache && authUsersCache.timestamp === now) {
+        authUsersCache = null;
+      }
+    }, AUTH_USERS_CACHE_DURATION_MS);
+  });
+
+  return promise;
 }
 
 export async function addUserToTenant(args: {
@@ -232,7 +254,7 @@ export async function addUserToTenant(args: {
   email: string
 }) {
   const supabase = await createServerClient()
-  
+
   // Check if user is already a member of this tenant
   const { data: existingMember } = await supabase
     .from('tenant_members')
@@ -240,11 +262,11 @@ export async function addUserToTenant(args: {
     .eq('tenant_id', args.tenantId)
     .eq('user_id', args.userId)
     .single()
-    
+
   if (existingMember) {
     throw new Error('User is already a member of this tenant')
   }
-  
+
   // Add user to tenant
   const { data, error } = await supabase
     .from('tenant_members')
@@ -257,24 +279,24 @@ export async function addUserToTenant(args: {
     })
     .select()
     .single()
-    
+
   if (error) {
     throw new Error(error.message)
   }
-  
+
   return data
 }
 
 export async function deleteAuthUser(userId: string) {
   const supabase = createAdminClient()
-  
+
   try {
     // First, delete all tenant memberships for this user
     const { error: memberError } = await supabase
       .from('tenant_members')
       .delete()
       .eq('user_id', userId)
-    
+
     if (memberError) {
       console.error('Error deleting tenant memberships:', memberError)
       // Continue with user deletion even if this fails
@@ -285,7 +307,7 @@ export async function deleteAuthUser(userId: string) {
       .from('project_permissions')
       .delete()
       .eq('user_id', userId)
-    
+
     if (projectPermError) {
       console.error('Error deleting project permissions:', projectPermError)
       // Continue with user deletion even if this fails
@@ -296,7 +318,7 @@ export async function deleteAuthUser(userId: string) {
       .from('credential_permissions')
       .delete()
       .eq('user_id', userId)
-    
+
     if (credPermError) {
       console.error('Error deleting credential permissions:', credPermError)
       // Continue with user deletion even if this fails
@@ -304,7 +326,7 @@ export async function deleteAuthUser(userId: string) {
 
     // Finally, delete user from auth.users using admin API
     const { error } = await supabase.auth.admin.deleteUser(userId)
-    
+
     if (error) {
       console.error('Supabase auth delete error:', error)
       throw new Error(`Failed to delete user: ${error.message}`)

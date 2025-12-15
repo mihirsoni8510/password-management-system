@@ -47,7 +47,6 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
     const handleVisibilityChange = async () => {
       if (document.visibilityState === 'visible') {
-        // When tab becomes active, validate session and trigger state update
         try {
           const { data: { session: currentSession }, error } = await supabase.auth.getSession();
           if (error) throw error;
@@ -60,7 +59,7 @@ export function SessionProvider({ children }: SessionProviderProps) {
             } else if (currentSession) {
               setSession(currentSession);
               setUser(currentSession.user);
-              setLoading(false); // Ensure loading is false
+              setLoading(false); 
             }
           }
         } catch (error) {
@@ -174,7 +173,6 @@ export function SessionProvider({ children }: SessionProviderProps) {
     isLoggingOut,
     signOut,
   };
-
 
   return (
     <SessionContext.Provider value={value}>

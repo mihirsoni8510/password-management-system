@@ -2,23 +2,12 @@
 
 import { createServerClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import type { Credential } from '@/types/types'
+import type { AggregatedPermission, Credential } from '@/types/types'
 
-type AggregatedPermission = {
-  id: string
-  user_id: string
-  credential_id: string
-  can_view: boolean
-  can_edit: boolean
-  can_delete: boolean
-  created_at?: string | null
-  updated_at?: string | null
-  profiles?: { id: string; email: string; full_name?: string }
-}
 
 export async function createCredential(credential: Omit<Credential, 'id' | 'created_at' | 'updated_at'>) {
   const supabase = await createServerClient()
-  
+
   const { data, error } = await supabase
     .from('credentials')
     .insert([
@@ -38,11 +27,11 @@ export async function createCredential(credential: Omit<Credential, 'id' | 'crea
 }
 
 export async function updateCredential(
-  id: string, 
+  id: string,
   updates: Partial<Omit<Credential, 'id' | 'created_at'>>
 ) {
   const supabase = await createServerClient()
-  
+
   const { data, error } = await supabase
     .from('credentials')
     .update({
@@ -64,7 +53,7 @@ export async function updateCredential(
 }
 
 export async function deleteCredential(id: string, projectId: string): Promise<void> {
-  const supabase =await  createServerClient()
+  const supabase = await createServerClient()
   const { error } = await supabase
     .from('credentials')
     .delete()
@@ -78,7 +67,7 @@ export async function deleteCredential(id: string, projectId: string): Promise<v
 }
 
 export async function getCredential(id: string): Promise<Credential> {
-  const supabase =await createServerClient()
+  const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('credentials')
     .select('*')
@@ -94,7 +83,7 @@ export async function getCredential(id: string): Promise<Credential> {
 
 export async function getCredentials(projectId: string): Promise<Credential[]> {
   const supabase = await createServerClient()
-  
+
   try {
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) {
@@ -140,7 +129,7 @@ export async function getCredentials(projectId: string): Promise<Credential[]> {
       }
 
       const credentialIds = permissions.map(p => p.credential_id)
-      
+
       const { data, error } = await supabase
         .from('credentials')
         .select('*')
@@ -162,8 +151,8 @@ export async function getCredentials(projectId: string): Promise<Credential[]> {
 }
 
 export async function getPermissions(credentialId: string, projectId: string) {
-  const supabase =await  createServerClient()
-  
+  const supabase = await createServerClient()
+
   // First verify the credential belongs to the project
   const { data: credential, error: credentialError } = await supabase
     .from('credentials')

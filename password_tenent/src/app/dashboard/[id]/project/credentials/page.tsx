@@ -4,21 +4,21 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useCredentials } from "@/hooks/useCredentials";
-import { Loader2 } from "lucide-react";
+import { Loading } from "@/components/ui/loading";
 import CreateCredentialModal from "@/components/CreateCredentialModal";
 import type { Credential } from "@/types/types";
 
 type Props = {
-  params: { id: string }; 
+  params: { id: string };
 };
 
 export default function CredentialsPage({ params }: Props) {
   const router = useRouter();
   const projectId = params.id;
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  
+
   const { data: credentials = [], isLoading, error } = useCredentials(projectId);
-  
+
   const handleCredentialCreated = (credential: Credential) => {
     setIsCreateModalOpen(false);
     router.refresh();
@@ -34,10 +34,7 @@ export default function CredentialsPage({ params }: Props) {
       </div>
 
       {isLoading && (
-        <div className="flex items-center justify-center p-8">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <span className="ml-2">Loading credentials...</span>
-        </div>
+        <Loading text="Loading credentials..." className="p-8" />
       )}
 
       {error && (
@@ -49,8 +46,8 @@ export default function CredentialsPage({ params }: Props) {
       {!isLoading && !error && credentials.length === 0 && (
         <div className="text-center p-8 border-2 border-dashed rounded-lg">
           <p className="text-gray-500">No credentials found.</p>
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             className="mt-4"
             onClick={() => setIsCreateModalOpen(true)}
           >

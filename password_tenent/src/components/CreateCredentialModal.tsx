@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/form";
 import { Loading } from "@/components/ui/loading";
 
-
 const formSchema = z.object({
   service_name: z.string().min(1, "Service name is required"),
   url: z.string().url("Please enter a valid URL").or(z.literal("")),
@@ -34,15 +33,14 @@ const formSchema = z.object({
   password: z.string().min(1, "Password is required").or(z.literal("")),
 });
 
-
-const MemoizedFormField = memo(({ 
-  control, 
-  name, 
-  label, 
-  placeholder, 
-  type = "text", 
+const MemoizedFormField = memo(({
+  control,
+  name,
+  label,
+  placeholder,
+  type = "text",
   disabled,
-  helperText 
+  helperText
 }: {
   control: Control<z.infer<typeof formSchema>>;
   name: keyof z.infer<typeof formSchema>;
@@ -109,7 +107,7 @@ const CreateCredentialsModal = memo(({
 
   const { mutate: createCred, isPending: isCreating } = useCreateCredential();
   const { mutate: updateCred, isPending: isUpdating } = useUpdateCredential();
-  
+
   // Memoized derived state
   const isSaving = useMemo(() => isCreating || isUpdating, [isCreating, isUpdating]);
   const isEditing = useMemo(() => Boolean(credential), [credential]);

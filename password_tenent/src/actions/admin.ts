@@ -90,7 +90,6 @@ export async function createTenantAndInvite(data: {
 
   if (error) return { error: error.message };
 
-
   revalidatePath("/superadmin");
   return { tenant };
 }

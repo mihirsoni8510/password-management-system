@@ -48,9 +48,7 @@ export default function InviteUserModal({
       });
 
       toast.success(res.message);
-
       onSuccess?.();
-
       setEmail("");
       onClose();
     } catch (err: unknown) {
