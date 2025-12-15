@@ -240,13 +240,12 @@ export default function Navbar() {
     name: string;
     role: string;
   };
-  // For super_admin, show all tenants; for others, show only their tenants
+
   const tenants = (userRole === ROLE_SUPER_ADMIN)
     ? (allTenants && allTenants.length > 0
       ? allTenants.map(t => ({ ...t, role: userRole || "" })) as MyTenant[]
       : cachedTenants) as MyTenant[]
     : ((myTenants && myTenants.length > 0) ? myTenants : cachedTenants) as MyTenant[];
-  // Merge currently selected tenant from URL if not part of memberships (e.g., super_admin viewing another tenant)
   const displayTenants: MyTenant[] = (() => {
     const base = [...tenants];
     const currentId = getCurrentTenantId();
