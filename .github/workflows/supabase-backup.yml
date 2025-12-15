@@ -1,25 +1,28 @@
 name: Supabase Daily Backup
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "0 0 * * *"
-  workflow_dispatch:
 
 jobs:
   backup:
     runs-on: ubuntu-latest
 
     steps:
-      # 🔍 DEBUG STEP (VERY IMPORTANT)
+      # 🔍 DEBUG: show versions
       - name: DEBUG – pg_dump versions
         run: |
-          echo "Host pg_dump:"
+          echo "Host:"
           pg_dump --version || true
 
-          echo "Docker pg_dump:"
+          echo "Pulling postgres:17 image..."
+          docker pull postgres:17
+
+          echo "Docker:"
           docker run --rm postgres:17 pg_dump --version
 
-      # ✅ ACTUAL BACKUP USING DOCKER
+      # ✅ BACKUP STEP (Docker pg_dump 17)
       - name: Dump Supabase Database (Postgres 17 via Docker)
         run: |
           docker run --rm \
