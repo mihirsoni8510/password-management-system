@@ -10,6 +10,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 🔍 DEBUG STEP (VERY IMPORTANT)
+      - name: DEBUG – pg_dump versions
+        run: |
+          echo "Host pg_dump:"
+          pg_dump --version || true
+
+          echo "Docker pg_dump:"
+          docker run --rm postgres:17 pg_dump --version
+
+      # ✅ ACTUAL BACKUP USING DOCKER
       - name: Dump Supabase Database (Postgres 17 via Docker)
         run: |
           docker run --rm \
