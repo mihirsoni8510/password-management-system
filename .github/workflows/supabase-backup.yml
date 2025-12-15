@@ -1,28 +1,26 @@
-name: Supabase Weekly Backup
+name: Supabase Weekly Backup (Keep Last 3 Weeks)
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 * * 0"   # Weekly (Sunday, 00:00 UTC)
+    - cron: "0 0 * * 0"   # Every Sunday 00:00 UTC
 
 jobs:
   backup:
     runs-on: ubuntu-latest
 
     steps:
-      # 🔍 DEBUG: show versions
+      # 🔍 Optional debug (safe to keep)
       - name: DEBUG – pg_dump versions
         run: |
-          echo "Host:"
+          echo "Host pg_dump (if exists):"
           pg_dump --version || true
 
-          echo "Pulling postgres:17 image..."
+          echo "Docker pg_dump:"
           docker pull postgres:17
-
-          echo "Docker:"
           docker run --rm postgres:17 pg_dump --version
 
-      # ✅ BACKUP STEP
+      # ✅ Weekly Backup
       - name: Dump Supabase Database (Postgres 17 via Docker)
         run: |
           docker run --rm \
@@ -32,12 +30,14 @@ jobs:
             pg_dump "$SUPABASE_DB_URL" \
               --format=custom \
               --no-owner \
-              --file=/backup/backup.dump
+              --file=/backup/backup-$(date +%Y-%m-%d).dump
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
-      - name: Upload Backup File
+      # 🧹 Keep only last 3 weeks
+      - name: Upload Backup Artifact
         uses: actions/upload-artifact@v4
         with:
           name: supabase-backup
-          path: backup.dump
+          path: backup-*.dump
+          retention-days: 21   # ✅ Auto-delete after 3 weeks
