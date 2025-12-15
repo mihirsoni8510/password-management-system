@@ -109,7 +109,7 @@ export default function AssignMemberPage() {
             users={authUsers}
             required
             disabled={isSubmitting}
-            placeholder="Choose a user..."
+            placeholder="Select a user"
             emptyMessage="No users found"
             className="w-full"
             isLoading={isLoading}

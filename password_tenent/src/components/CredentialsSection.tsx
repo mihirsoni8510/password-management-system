@@ -12,7 +12,7 @@ export function PermissionModal({
   onClose: () => void;
 }) {
 
-  const { users } = useProjectUsers(credential.project_id);
+  const { users, isLoading } = useProjectUsers(credential.project_id);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const handleGrant = useCallback(() => {
@@ -30,6 +30,7 @@ export function PermissionModal({
             credential={credential}
             users={users as User[]}
             onGrant={handleGrant}
+            isLoadingUsers={isLoading}
             onCancel={onClose}
           />
         </div>

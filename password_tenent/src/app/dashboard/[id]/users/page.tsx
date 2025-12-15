@@ -209,15 +209,17 @@ const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
         {user.last_sign_in_at ? formatDate(user.last_sign_in_at) : 'Never'}
       </TableCell>
       <TableCell className="text-center">
-        <Button
-          variant="default"
-          size="icon"
-          className="bg-red-600 hover:bg-red-700 text-white rounded-lg"
-          onClick={() => onDelete(user.id, user.email)}
-          disabled={isDeleting}
-        >
-          <Trash2 className="h-4 w-4 text-white" />
-        </Button>
+        {user.role !== 'super_admin' && (
+          <Button
+            variant="default"
+            size="icon"
+            className="bg-red-600 hover:bg-red-700 text-white rounded-lg"
+            onClick={() => onDelete(user.id, user.email)}
+            disabled={isDeleting}
+          >
+            <Trash2 className="h-4 w-4 text-white" />
+          </Button>
+        )}
       </TableCell>
     </TableRow>
   );

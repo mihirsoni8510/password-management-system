@@ -168,6 +168,43 @@ export default function ProjectDetails() {
     };
   }, [proid, router, tenantId, user?.id, queryClient]);
 
+  // Real-time check for user removal from tenant
+  useEffect(() => {
+    if (!user?.id || !tenantId) return;
+
+    const channel = supabase
+      .channel(`tenant-membership-${user.id}-${tenantId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `tenant_id=eq.${tenantId}`
+        },
+        async () => {
+          try {
+            const { getMyTenants } = await import('@/actions/tenants');
+            const myTenants = await getMyTenants();
+            const stillMember = myTenants.some(t => t.id === tenantId);
+
+            if (!stillMember) {
+              toast.error("You have been removed from this tenant.");
+              queryClient.invalidateQueries({ queryKey: ['myTenants'] });
+              router.replace('/dashboard');
+            }
+          } catch (err) {
+            console.error("Error checking membership:", err);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [tenantId, user?.id, router, queryClient]);
+
   // Early returns
   if (loading || sessionLoading) return <ProjectDetailsLoader />;
   if (!project) return <p className="p-6">Project not found</p>;

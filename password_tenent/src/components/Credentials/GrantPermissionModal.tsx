@@ -14,6 +14,7 @@ export default function GrantPermissionModal({
   users,
   onGrant,
   onCancel,
+  isLoadingUsers,
 }: GrantPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
 
@@ -100,6 +101,7 @@ export default function GrantPermissionModal({
         isGranting={isCreating}
         permissions={permissions}
         isLoadingPermissions={isLoading}
+        isLoadingUsers={isLoadingUsers}
         onRevoke={(perm) => handleDelete(perm.id)}
         isRevoking={isDeleting}
         grantButtonLabel="Grant Access"

@@ -12,6 +12,7 @@ export interface PermissionManagerProps<T> {
   onGrant: () => void;
   isGranting: boolean;
   grantButtonLabel?: string;
+  isLoadingUsers?: boolean;
 
   // Extra controls for granting (e.g. role selector)
   renderGrantControls?: () => ReactNode;
@@ -42,6 +43,7 @@ export function PermissionManager<T>({
   onGrant,
   isGranting,
   grantButtonLabel = "Grant",
+  isLoadingUsers,
   renderGrantControls,
   permissions,
   isLoadingPermissions,
@@ -71,6 +73,7 @@ export function PermissionManager<T>({
             disabled={isGranting}
             emptyMessage="No User Found"
             className="flex-1"
+            isLoading={isLoadingUsers}
           />
           {renderGrantControls && renderGrantControls()}
           <Button

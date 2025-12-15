@@ -98,6 +98,7 @@ export type GrantPermissionModalProps = {
   users: User[];
   onGrant: (result: GrantResult) => void;
   onCancel?: () => void;
+  isLoadingUsers?: boolean;
 };
 
 export type InviteUserModalProps = {
