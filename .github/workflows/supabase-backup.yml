@@ -1,9 +1,9 @@
-name: Supabase Daily Backup
+name: Supabase Weekly Backup
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "0 0 * * 0"   # Weekly (Sunday, 00:00 UTC)
 
 jobs:
   backup:
@@ -22,7 +22,7 @@ jobs:
           echo "Docker:"
           docker run --rm postgres:17 pg_dump --version
 
-      # ✅ BACKUP STEP (Docker pg_dump 17)
+      # ✅ BACKUP STEP
       - name: Dump Supabase Database (Postgres 17 via Docker)
         run: |
           docker run --rm \
