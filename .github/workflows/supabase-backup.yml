@@ -10,11 +10,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Dump Supabase Database using PostgreSQL 17
+      - name: Dump Supabase Database (Postgres 17 via Docker)
         run: |
           docker run --rm \
             -e PGPASSWORD="$(echo "$SUPABASE_DB_URL" | sed 's/.*://;s/@.*//')" \
-            -v ${{ github.workspace }}:/backup \
+            -v "$PWD:/backup" \
             postgres:17 \
             pg_dump "$SUPABASE_DB_URL" \
               --format=custom \
