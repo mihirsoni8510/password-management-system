@@ -10,17 +10,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Dump Supabase Database using PostgreSQL 17 container
+      - name: Dump Supabase Database (Postgres 17 Docker)
         run: |
           docker run --rm \
-            -e PGPASSWORD="$(echo "$SUPABASE_DB_URL" | sed 's/.*://;s/@.*//')" \
+            -v "$PWD:/backup" \
             postgres:17 \
             pg_dump "$SUPABASE_DB_URL" \
               --format=custom \
               --no-owner \
-              --file=/tmp/backup.dump
-
-          docker cp $(docker ps -alq):/tmp/backup.dump backup-$(date +%F).dump
+              --file=/backup/backup-$(date +%F).dump
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
