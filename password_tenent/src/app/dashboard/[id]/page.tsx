@@ -302,7 +302,7 @@ export default function DashboardItemPage() {
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">Projects</h2>
             {(userRole === ROLE_ADMIN || userRole === ROLE_SUPER_ADMIN) && (
-              <Button onClick={() => setShowProjectModal(true)}>+ Add Project</Button>
+              <Button onClick={() => setShowProjectModal(true)} className="!text-white">+ Add Project</Button>
             )}
           </div>
 

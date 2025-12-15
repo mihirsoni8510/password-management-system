@@ -112,6 +112,7 @@ export default function AssignMemberPage() {
             placeholder="Choose a user..."
             emptyMessage="No users found"
             className="w-full"
+            isLoading={isLoading}
           />
         </div>
 
@@ -135,7 +136,7 @@ export default function AssignMemberPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded bg-blue-600 text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded bg-blue-600 !text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Assigning...' : 'Assign to Tenant'}
           </button>

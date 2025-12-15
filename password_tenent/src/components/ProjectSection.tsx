@@ -28,7 +28,7 @@ export function ProjectMetadata({
                         <Button variant="outline" onClick={handleAssignUsers}>
                             Assign User
                         </Button>
-                        <Button onClick={onEdit}>Edit Project</Button>
+                        <Button className="!text-white" onClick={onEdit}>Edit Project</Button>
                     </div>
                 )}
             </div>

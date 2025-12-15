@@ -18,6 +18,7 @@ interface UserSelectProps {
   name?: string;
   id?: string;
   required?: boolean;
+  isLoading?: boolean;
 }
 
 export function UserSelect({
@@ -30,8 +31,22 @@ export function UserSelect({
   className = "",
   name,
   id,
-  required
+  required,
+  isLoading = false
 }: UserSelectProps) {
+  if (isLoading) {
+    return (
+      <div 
+        className={cn(
+          "flex items-center border rounded px-3 py-2 text-sm text-muted-foreground bg-muted/50 h-9",
+          className
+        )}
+      >
+        Loading users...
+      </div>
+    );
+  }
+
   if (users.length === 0) {
     return (
       <div 

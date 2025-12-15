@@ -76,6 +76,7 @@ export function PermissionManager<T>({
           <Button 
             onClick={onGrant} 
             disabled={!selectedUserId || isGranting}
+            className="!text-white"
           >
              {isGranting ? <Loading className="w-4 h-4 mr-2" /> : null}
              {grantButtonLabel}

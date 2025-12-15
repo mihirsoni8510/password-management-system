@@ -3,6 +3,15 @@ import { useState, useEffect, useCallback, useMemo, memo, JSX } from "react";
 import { supabase } from "@/lib/supabase";
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -17,21 +26,29 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
   const isPending = (user.status || '').toLowerCase() === 'pending';
 
   return (
-    <tr key={`${user.user_id ?? 'pending'}:${user.email}:${user.role || ''}`}>
-      <td className="p-2 border text-left">{user.email}</td>
-      <td className="p-2 border text-center capitalize">{user.role}</td>
-      <td className="p-2 border text-center">
-        <span className={`capitalize px-2 py-1 rounded text-xs font-medium inline-block ${(user.status || '').toLowerCase() === 'active'
-          ? 'bg-green-100 text-green-800'
-          : (user.status || '').toLowerCase() === 'pending'
-            ? 'bg-yellow-100 text-yellow-800'
-            : 'bg-gray-100 text-gray-800'
-          }`}>
-          {user.status || "Unknown"}
-        </span>
-      </td>
-      <td className="p-2 border text-center">{user.projects || "—"}</td>
-      <td className="p-2 border text-center">
+    <TableRow key={`${user.user_id ?? 'pending'}:${user.email}:${user.role || ''}`}>
+      <TableCell className="font-medium">{user.email}</TableCell>
+      <TableCell className="text-center">
+        <div className="flex justify-center">
+          <span className="px-2 py-1 rounded-full text-xs font-medium capitalize bg-blue-100 text-blue-800">
+            {user.role}
+          </span>
+        </div>
+      </TableCell>
+      <TableCell className="text-center">
+        <div className="flex justify-center">
+          <span className={`capitalize px-2 py-1 rounded-full text-xs font-medium ${(user.status || '').toLowerCase() === 'active'
+            ? 'bg-green-100 text-green-800'
+            : (user.status || '').toLowerCase() === 'pending'
+              ? 'bg-yellow-100 text-yellow-800'
+              : 'bg-gray-100 text-gray-800'
+            }`}>
+            {user.status || "Unknown"}
+          </span>
+        </div>
+      </TableCell>
+      <TableCell className="text-center">{user.projects || "—"}</TableCell>
+      <TableCell className="text-center">
         {(() => {
           const actions: JSX.Element[] = [];
           if (hasUserId && !isSelf && (targetRole === 'user' || (targetRole === 'admin' && (isSuperAdmin || (!isSuperAdmin && targetRole === 'admin'))))) {
@@ -43,7 +60,7 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
                 size="sm"
                 onClick={() => onDeleteUser(uid)}
                 disabled={deletingId === uid}
-                className="mx-1"
+                className="mx-1 !text-white"
               >
                 {deletingId === uid ? 'Removing...' : 'Remove'}
               </Button>
@@ -59,7 +76,7 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
                 size="sm"
                 onClick={() => onRemovePending(user.email)}
                 disabled={deletingId === deletingKey}
-                className="mx-1"
+                className="mx-1 !text-white"
               >
                 {deletingId === deletingKey ? 'Removing...' : 'Remove'}
               </Button>
@@ -68,8 +85,8 @@ const UserRow = memo(({ user, currentUserId, isSuperAdmin, deletingId, onDeleteU
           if (actions.length === 0) return null;
           return <div className="flex justify-center gap-2">{actions}</div>;
         })()}
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 });
 
@@ -396,77 +413,88 @@ export default function SettingsPage() {
     }
   }, [id, users]);
 
-  const LoadingState = useMemo(() => (
-    <div className="p-6">
-      <div className="border border-gray-200 rounded">
-        <div className="bg-gray-100 p-4 border-b">
-          <div className="flex gap-4">
-            {['Email', 'Role', 'Status', 'Projects', 'Actions'].map((header, i) => (
-              <div key={i} className="h-4 bg-gray-200 rounded flex-1"></div>
-            ))}
-          </div>
-        </div>
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="p-4 border-b">
-            <div className="flex gap-4">
-              {[...Array(5)].map((_, j) => (
-                <div key={j} className="h-4 bg-gray-200 rounded flex-1"></div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  ), []);
 
   return (
     <div className="p-6">
-      <div className="text-4xl font-bold mb-4">Settings</div>
-      <div className="flex gap-4 mb-6 font-semibold">
-        <Link
-          href={`/dashboard/${id}/settings/assign`}
-          prefetch={true}
-          className="text-black no-underline hover:opacity-90 transition-opacity inline-block"
-          passHref
-        >
-          <Button
-            asChild
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-4xl font-bold">Settings</h2>
+        </div>
+        <div className="flex items-center space-x-2 font-semibold">
+          <Link
+            href={`/dashboard/${id}/settings/assign`}
+            prefetch={true}
+            className="text-black no-underline hover:opacity-90 transition-opacity inline-block"
+            passHref
           >
-            <span className="text-black !text-black">Assign User to Tenant</span>
-          </Button>
-        </Link>
+            <Button
+              asChild
+            >
+              <span className="!text-white">Assign User to Tenant</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Users Table */}
-      <div className="text-3xl font-semibold mb-4">
-        User Table {tenantName && `- ${tenantName}`}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full border border-gray-200 rounded">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="p-2 border">Email</th>
-              <th className="p-2 border">Role</th>
-              <th className="p-2 border">Status</th>
-              <th className="p-2 border">Projects</th>
-              <th className="p-2 border">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <UserRow
-                key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}
-                user={u}
-                currentUserId={currentUserId}
-                isSuperAdmin={isSuperAdmin}
-                deletingId={deletingId}
-                onDeleteUser={handleDeleteUser}
-                onRemovePending={handleRemovePending}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Card>
+        <div className="p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-lg font-semibold">
+              User Table {tenantName && `- ${tenantName}`} {!loading && `(${users.length})`}
+            </h2>
+          </div>
+
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Email</TableHead>
+                <TableHead className="text-center">Role</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+                <TableHead className="text-center">Projects</TableHead>
+                <TableHead className="text-center">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                // Show skeleton rows when loading
+                Array.from({ length: 3 }).map((_, index) => (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <div className="h-8 bg-gray-200 rounded animate-pulse w-20 mx-auto"></div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                // Show actual user data when loaded
+                users.map((u) => (
+                  <UserRow
+                    key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}
+                    user={u}
+                    currentUserId={currentUserId}
+                    isSuperAdmin={isSuperAdmin}
+                    deletingId={deletingId}
+                    onDeleteUser={handleDeleteUser}
+                    onRemovePending={handleRemovePending}
+                  />
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
     </div>
   );
 

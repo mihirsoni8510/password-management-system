@@ -238,7 +238,7 @@ const CreateCredentialsModal = memo(({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving} className="!text-white">
                 {isSaving ? (
                   <Loading text={loadingText} className="px-4" />
                 ) : (

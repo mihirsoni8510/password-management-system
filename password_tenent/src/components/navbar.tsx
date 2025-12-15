@@ -422,7 +422,7 @@ export default function Navbar() {
                 pathname === "/superadmin" ? (
                   <>
                     <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
                       onClick={handleLogout}
                     >
                       Logout
@@ -484,7 +484,7 @@ export default function Navbar() {
                       </>
                     )}
                     <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm hover:bg-red-600"
+                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
                       onClick={handleLogout}
                     >
                       Logout

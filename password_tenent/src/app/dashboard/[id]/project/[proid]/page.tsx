@@ -178,7 +178,7 @@ export default function ProjectDetails() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
         {isAdminOrSuperAdmin && (
-          <Button variant="destructive" onClick={openDeleteModal}>
+          <Button variant="destructive" onClick={openDeleteModal} className="!text-white">
             Delete Project
           </Button>
         )}
@@ -239,6 +239,7 @@ export default function ProjectDetails() {
           <h2 className="text-xl font-semibold">Credentials</h2>
           {isAdminOrSuperAdmin && (
             <Button
+              className="!text-white"
               onClick={() => {
                 setEditingCred(null);
                 setCredOpen(true);

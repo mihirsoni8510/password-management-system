@@ -92,7 +92,7 @@ export function DeleteConfirmationModal({
             variant="destructive"
             onClick={handleConfirm}
             disabled={!isDeleteEnabled || loading}
-            className={!isDeleteEnabled ? "opacity-50 cursor-not-allowed" : ""}
+            className={!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}
           >
             {loading ? <Loading text="Deleting..." className="text-white" /> : "Delete"}
           </Button>

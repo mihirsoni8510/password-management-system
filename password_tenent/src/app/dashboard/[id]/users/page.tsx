@@ -210,13 +210,13 @@ const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
       </TableCell>
       <TableCell className="text-center">
         <Button
-          variant="outline"
+          variant="default"
           size="icon"
-          className="bg-red-600 hover:bg-red-700 text-black rounded-lg"
+          className="bg-red-600 hover:bg-red-700 text-white rounded-lg"
           onClick={() => onDelete(user.id, user.email)}
           disabled={isDeleting}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4 text-white" />
         </Button>
       </TableCell>
     </TableRow>
@@ -278,7 +278,6 @@ export default function UsersPage() {
   }, [refetch]);
 
   if (isLoggingOut) return <LoggingOutState />;
-  if (isLoading) return <LoadingState />;
   if (error) return <ErrorState />;
 
   return (
@@ -292,7 +291,7 @@ export default function UsersPage() {
           </p>
         </div>
         <div className="flex items-center space-x-2">
-          <Button onClick={() => setInviteModalOpen(true)}>
+          <Button onClick={() => setInviteModalOpen(true)} className="!text-white">
             <Plus className="mr-2 h-4 w-4" /> Invite New User
           </Button>
         </div>
@@ -302,10 +301,12 @@ export default function UsersPage() {
       <Card>
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold">All Users ({typedUsers.length})</h2>
+            <h2 className="text-lg font-semibold">
+              All Users {!isLoading && `(${typedUsers.length})`}
+            </h2>
           </div>
 
-          {typedUsers.length === 0 ? (
+          {!isLoading && typedUsers.length === 0 ? (
             <EmptyState />
           ) : (
             <Table>
@@ -320,14 +321,22 @@ export default function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {typedUsers.map((user: UserData) => (
-                  <UserRow
-                    key={user.id}
-                    user={user}
-                    onDelete={handleDeleteUser}
-                    isDeleting={deleteAuthUserMutation.isPending}
-                  />
-                ))}
+                {isLoading ? (
+                  // Show skeleton rows when loading
+                  Array.from({ length: 3 }).map((_, index) => (
+                    <SkeletonRow key={index} />
+                  ))
+                ) : (
+                  // Show actual user data when loaded
+                  typedUsers.map((user: UserData) => (
+                    <UserRow
+                      key={user.id}
+                      user={user}
+                      onDelete={handleDeleteUser}
+                      isDeleting={deleteAuthUserMutation.isPending}
+                    />
+                  ))
+                )}
               </TableBody>
             </Table>
           )}

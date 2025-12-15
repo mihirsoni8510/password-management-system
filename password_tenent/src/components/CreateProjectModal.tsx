@@ -177,7 +177,7 @@ export default function CreateProjectModal({
           <Button 
             onClick={handleSave} 
             disabled={isSaving}
-            className="px-8 bg-blue-600 hover:bg-blue-700"
+            className="px-8 bg-blue-600 hover:bg-blue-700 !text-white"
           >
             {isSaving ? "Saving..." : "Save"}
           </Button>
