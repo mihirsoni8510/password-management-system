@@ -16,7 +16,7 @@ jobs:
         uses: tj-actions/pg-dump@v3
         with:
           database_url: ${{ secrets.SUPABASE_DB_URL }}
-          postgresql_version: "17"        # must match server major version 17.4
+          postgresql_version: "17"
           path: "backup/backup.dump"
           options: "--format=custom --no-owner"
 
