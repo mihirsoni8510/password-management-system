@@ -2,20 +2,20 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GrantPermissionModalProps, PermissionWithUser, User } from "@/types/types";
+import { CredentialPermissionModalProps, PermissionWithUser, User } from "@/types/types";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { PermissionManager } from "../PermissionManager";
 
-export default function GrantPermissionModal({
+export default function CredentialPermissionModal({
   credentialId,
   credential,
   users,
   onGrant,
   onCancel,
   isLoadingUsers,
-}: GrantPermissionModalProps) {
+}: CredentialPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
 
   const {
@@ -67,7 +67,6 @@ export default function GrantPermissionModal({
       console.error("Grant permission failed:", error);
     });
 
-    // Immediately update UI state
     onGrant({ success: true, message: "Permission granted successfully" });
     setSelectedUserId("");
   };
@@ -83,7 +82,7 @@ export default function GrantPermissionModal({
   return (
     <div className="p-5">
       <div className="relative mb-4">
-        <h3 className="text-lg font-medium pt-4">Grant Permission</h3>
+        <h3 className="text-lg font-medium pt-4">Grant credential</h3>
         {onCancel && (
           <Button
             variant="ghost"
@@ -110,7 +109,7 @@ export default function GrantPermissionModal({
         isRevoking={isDeleting}
         grantButtonLabel="Grant Access"
         emptyListMessage="No permissions granted yet"
-        listTitle="Current Permissions"
+        listTitle="Current Credential Permissions"
         getItemKey={(perm) => perm.id}
         renderListItem={(perm) => (
           <p className="font-medium">{getPermissionEmail(perm)}</p>

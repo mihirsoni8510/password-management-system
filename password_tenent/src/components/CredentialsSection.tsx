@@ -2,7 +2,7 @@ import { useProjectUsers } from "@/hooks/useProjectUsers";
 import { Credential, User } from "@/types/types";
 import { useState, useCallback } from "react";
 import { Card } from "@/components/ui/card";
-import GrantPermissionModal from "./Credentials/GrantPermissionModal";
+import CredentialPermissionModal from "./Credentials/CredentialPermissionModal";
 
 export function PermissionModal({
   credential,
@@ -24,7 +24,7 @@ export function PermissionModal({
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
       <Card className="pt-2 px-6 pb-6 w-[500px] max-h-[60vh] overflow-y-auto">
         <div className="mt-0">
-          <GrantPermissionModal
+          <CredentialPermissionModal
             key={`${credential.id}-${refreshKey}`}
             credentialId={credential.id}
             credential={credential}

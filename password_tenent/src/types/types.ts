@@ -92,7 +92,7 @@ export interface CreateTenantModalProps {
   tenant?: Tenant | null;
 }
 
-export type GrantPermissionModalProps = {
+export type CredentialPermissionModalProps = {
   credentialId: string;
   credential: Credential;
   users: User[];
@@ -138,7 +138,7 @@ export type ProjectPermissionRecord = {
   granted_at: string;
 };
 
-export interface ProjectGrantPermissionModalProps {
+export interface ProjectPermissionModalProps {
   projectId: string;
   users: User[];
   onClose?: () => void;
