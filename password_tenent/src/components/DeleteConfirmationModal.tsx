@@ -20,10 +20,10 @@ interface DeleteConfirmationModalProps {
   title: string;
   description: React.ReactNode;
   confirmText: string;
-  validationString: string; 
+  validationString: string;
   onConfirm: () => Promise<void> | void;
   loading?: boolean;
-  triggerLabel?: string; 
+  triggerLabel?: string;
 }
 
 export function DeleteConfirmationModal({
@@ -60,7 +60,7 @@ export function DeleteConfirmationModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <div className="space-y-4 py-2 ">
           <div className="space-y-2">
             <Label>
               To confirm, type <span className="font-bold">&quot;{validationString}&quot;</span>
