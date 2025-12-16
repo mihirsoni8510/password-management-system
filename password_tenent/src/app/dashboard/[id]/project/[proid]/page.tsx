@@ -162,6 +162,21 @@ export default function ProjectDetails() {
           router.replace(`/dashboard/${tenantId}`);
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'projects',
+          filter: `id=eq.${proid}`
+        },
+        (payload) => {
+          setProject((prev) => {
+            if (!prev) return payload.new as Project;
+            return { ...prev, ...(payload.new as Project) };
+          });
+        }
+      )
       .subscribe();
 
     return () => {
