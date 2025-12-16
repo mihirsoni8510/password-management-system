@@ -21,7 +21,9 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const { mutateAsync: upsert, isPending: isSaving } = useUpsertProjectPermission();
   const { mutateAsync: revoke, isPending: isRevoking } = useRevokeProjectPermission();
 
-  const availableUsers = users.filter((u) => !permissions.some((p) => p.user_id === u.id));
+  const validPermissions = permissions.filter((p) => users.some((u) => u.id === p.user_id));
+  const availableUsers = users
+    .filter((u) => !permissions.some((p) => p.user_id === u.id));
   const getUserEmail = (userId: string) => users.find((u) => u.id === userId)?.email || userId;
 
   async function handleGrant() {
@@ -50,7 +52,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       onUserSelect={setSelectedUserId}
       onGrant={handleGrant}
       isGranting={isSaving}
-      permissions={permissions}
+      permissions={validPermissions}
       isLoadingPermissions={isLoading}
       onRevoke={(perm) => handleRevoke(perm.user_id)}
       isRevoking={isRevoking}

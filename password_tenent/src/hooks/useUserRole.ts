@@ -8,7 +8,6 @@ export function useUserRole(tenantId?: string) {
     const [loading, setLoading] = useState(true);
 
     const getRole = useCallback(async () => {
-        // If we're still loading session, don't do anything yet
         if (sessionLoading) return;
 
         if (!user || !tenantId) {

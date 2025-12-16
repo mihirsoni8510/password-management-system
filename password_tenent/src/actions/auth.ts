@@ -126,8 +126,6 @@ export async function updatePasswordWithToken(accessToken: string, newPassword: 
   }
 }
 
-// Activate a pending tenant membership when user finishes setting password.
-// Uses service role so it works even if the client session isn't established yet.
 export async function activateMembershipAfterPassword(accessToken: string) {
   if (!accessToken) return { error: 'Missing access token' };
 

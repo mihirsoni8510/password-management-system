@@ -2,9 +2,10 @@
 
 import { createServerClient } from "@/lib/supabase/server";
 import getAppUrl from "@/lib/helper/GetAppUrl";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 
-export async function getProjectUsers(projectId: string) {
+export async function getProjectUsers(projectId: string, onlyWithAccess: boolean = false) {
+  noStore();
   try {
     const supabase = await createServerClient({ useServiceRole: true });
 
@@ -32,9 +33,21 @@ export async function getProjectUsers(projectId: string) {
     type MemberRow = { user_id: string | null; email: string | null; status?: string | null; role?: string | null };
     const memberRows: MemberRow[] = (members || []) as unknown as MemberRow[];
 
-    const filteredMembers = memberRows.filter(m => (m.role ?? '').toLowerCase() !== 'admin' && (m.role ?? '').toLowerCase() !== 'super_admin');
+    const filteredMembers = memberRows.filter(m => (m.role ?? '').toLowerCase() !== 'super_admin');
 
-    const userIds = filteredMembers
+    let candidateMembers = filteredMembers;
+
+    if (onlyWithAccess) {
+      const { data: perms } = await supabase
+        .from('project_permissions')
+        .select('user_id')
+        .eq('project_id', projectId);
+
+      const allowedIds = new Set((perms || []).map(p => p.user_id));
+      candidateMembers = candidateMembers.filter(m => m.user_id && allowedIds.has(m.user_id));
+    }
+
+    const userIds = candidateMembers
       .map(m => m.user_id)
       .filter((id): id is string => !!id);
 
@@ -113,8 +126,6 @@ export async function inviteUserByEmail(args: {
 
   const invitedUser = data?.user;
 
-  // 2. Store in tenant_members as pending, but avoid duplicates
-  //    Dedupe key: (tenant_id, email_lowercase, role)
   const { data: existingMember, error: checkErr } = await supabaseAdmin
     .from("tenant_members")
     .select("id")
@@ -132,10 +143,10 @@ export async function inviteUserByEmail(args: {
       .from("tenant_members")
       .insert({
         tenant_id: args.tenantId,
-        user_id: null, // always null until user sets password / logs in
+        user_id: null,
         email: emailLower,
         role: args.role,
-        status: "pending", // explicitly pending on invite
+        status: "pending",
       });
 
     if (memberError) {
@@ -151,7 +162,6 @@ export async function inviteUserByEmail(args: {
     .is("email", null);
 
   if (tenantUpdateError) {
-    // Non-fatal: keep going but log so it can be observed server-side
     console.error("Failed to backfill tenants.email:", tenantUpdateError.message);
   }
 
@@ -159,8 +169,6 @@ export async function inviteUserByEmail(args: {
   return { success: true, invitedUser };
 }
 
-// Convenience wrapper to match client hook expectations
-// Returns tenant_id so the client can invalidate `['tenants', tenant_id, 'invitations']`
 export async function inviteUser(args: {
   email: string;
   tenantId: string;
@@ -183,7 +191,6 @@ export async function getInvitations(tenantId: string) {
   if (error) {
     throw new Error(error.message);
   }
-
   return data || [];
 }
 
@@ -206,8 +213,6 @@ export async function deleteTenantMember(id: string, tenantId: string) {
   return { success: true };
 }
 
-// Fetch tenant members for Settings view using service role.
-// Intended for super_admin viewing any tenant where RLS would otherwise block reads.
 export async function getTenantMembersForSettings(tenantId: string) {
   const supabase = await createServerClient({ useServiceRole: true });
 
@@ -269,7 +274,6 @@ export async function updateUserProfile(
     throw new Error(error.message);
   }
 
-  // Revalidate generic pages that may show profile data
   revalidatePath("/");
   return data;
 }

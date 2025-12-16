@@ -39,6 +39,10 @@ export default function GrantPermissionModal({
     return m?.email || perm.user_id;
   };
 
+  const validPermissions = permissions.filter((p) => {
+    return users.some(u => u.id === p.user_id);
+  });
+
   const handleGrant = () => {
     if (!selectedUserId) {
       toast.error("Please select a user");
@@ -99,7 +103,7 @@ export default function GrantPermissionModal({
         onUserSelect={setSelectedUserId}
         onGrant={handleGrant}
         isGranting={isCreating}
-        permissions={permissions}
+        permissions={validPermissions}
         isLoadingPermissions={isLoading}
         isLoadingUsers={isLoadingUsers}
         onRevoke={(perm) => handleDelete(perm.id)}

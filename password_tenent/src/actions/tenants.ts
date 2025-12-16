@@ -346,7 +346,6 @@ export async function deleteAuthUser(userId: string) {
   }
 }
 
-// Returns tenants that the current authenticated user has membership to, along with their role
 export async function getMyTenants(): Promise<Array<{
   id: string
   name: string
@@ -382,7 +381,6 @@ export async function getMyTenants(): Promise<Array<{
   }
   type TenantMemberWithTenant = {
     role: string
-    // Supabase may return an embedded relation as an object or an array depending on the relationship
     tenant: TenantRecord | TenantRecord[] | null
   }
 

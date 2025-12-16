@@ -1,7 +1,6 @@
 import { getCachedRole, setCachedRole } from "../roleCache";
 import { supabase } from "../supabase";
 
-
 // Constants
 export const ROLE_SUPER_ADMIN = 'super_admin';
 export const ROLE_ADMIN = 'admin';
@@ -31,7 +30,6 @@ export async function checkTenantMembership(userId: string, tenantId: string) {
 
 // Helper function to fetch user role for a tenant
 export async function fetchUserRole(userId: string, tenantId: string): Promise<string | null> {
-    // Check cache first
     let role = getCachedRole(userId);
 
     if (!role) {

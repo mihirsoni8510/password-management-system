@@ -38,7 +38,9 @@ export default function AssignMemberPage() {
   const tenantId = params.id as string
 
   // Use the hook instead of manual fetching
-  const { data: authUsers = [], isLoading } = useAuthUsers() as { data: UserData[]; isLoading: boolean }
+  const { data: authUsersRaw = [], isLoading } = useAuthUsers() as { data: UserData[]; isLoading: boolean }
+  // Filter out super admins or specific users that shouldn't be assignable
+  const authUsers = authUsersRaw.filter(u => u.role !== 'super_admin');
   const [isSubmitting, setIsSubmitting] = useState(false)
   const errorMessage = searchParams.get('error')
 
