@@ -231,7 +231,7 @@ export default function Navbar() {
     }
   }, [sessionUser, sessionLoading]);
 
-  const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants();
+  const { data: myTenants = [], isLoading: tenantsLoading } = useMyTenants(sessionUser?.id);
   const { data: allTenants = [], isLoading: allTenantsLoading, refetch: refetchAllTenants } = useTenants();
 
   // Strong type the tenants data returned from useMyTenants

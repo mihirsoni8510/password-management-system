@@ -28,45 +28,77 @@ export function useCredentials(projectId: string) {
     // Subscribe to credentials changes
     const credentialsChannel = supabase
       .channel(`credentials_changes_${projectId}`)
-      .on('postgres_changes',
+      .on(
+        'postgres_changes',
         {
-          event: '*',
+          event: 'INSERT',
           schema: 'public',
           table: 'credentials',
-          filter: `project_id=eq.${projectId}`
         },
-        (payload) => {
+        (_payload) => {
           queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
         }
       )
-      .subscribe((status) => {
-
-      });
-
-    // Subscribe to permissions changes - use project-based filter instead of credential-based
-    const permissionsChannel = supabase
-      .channel(`permissions_changes_${projectId}`)
-      .on('postgres_changes',
+      .on(
+        'postgres_changes',
         {
-          event: '*',
+          event: 'UPDATE',
           schema: 'public',
-          table: 'credential_permissions'
+          table: 'credentials',
         },
         (payload) => {
-          queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+          const updatedId = payload.old?.id;
+          const cached = queryClient.getQueryData<Credential[]>(['projects', projectId, 'credentials']);
+
+          if (!cached || cached.some(c => c.id === updatedId)) {
+            queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+          }
         }
       )
-      .subscribe((status) => {
+    .on(
+      'postgres_changes',
+      {
+        event: 'DELETE',
+        schema: 'public',
+        table: 'credentials',
+      },
+      (payload) => {
+        const deletedId = payload.old?.id;
+        const cached = queryClient.getQueryData<Credential[]>(['projects', projectId, 'credentials']);
 
-      });
+        if (!cached || cached.some(c => c.id === deletedId)) {
+          queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+        }
+      }
+    )
+    .subscribe((status) => {
+      // console.log("Credentials subscription status:", status);
+    });
 
-    return () => {
-      supabase.removeChannel(credentialsChannel);
-      supabase.removeChannel(permissionsChannel);
-    };
-  }, [projectId, queryClient]);
+  // Subscribe to permissions changes - use project-based filter instead of credential-based
+  const permissionsChannel = supabase
+    .channel(`permissions_changes_${projectId}`)
+    .on('postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'credential_permissions'
+      },
+      (payload) => {
+        queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'credentials'] });
+      }
+    )
+    .subscribe((status) => {
 
-  return { data: credentials, isLoading, error, refetch };
+    });
+
+  return () => {
+    supabase.removeChannel(credentialsChannel);
+    supabase.removeChannel(permissionsChannel);
+  };
+}, [projectId, queryClient]);
+
+return { data: credentials, isLoading, error, refetch };
 }
 
 export function useCredential(credentialId: string) {
@@ -87,14 +119,10 @@ export function useCreateCredential() {
         ['projects', data.project_id, 'credentials'],
         (old: Credential[] | undefined) => {
           if (!old) return [data]
-          return [...old, data]
+          // Prepend the new credential since the list is likely sorted by created_at DESC
+          return [data, ...old]
         }
       )
-
-      // Also invalidate to ensure fresh data
-      queryClient.invalidateQueries({
-        queryKey: ['projects', data.project_id, 'credentials']
-      })
     },
   })
 }

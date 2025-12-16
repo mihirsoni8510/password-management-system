@@ -92,11 +92,39 @@ export function useTenantUsers(tenantId: string) {
   return query
 }
 
-export function useMyTenants() {
-  return useQuery({
+export function useMyTenants(userId?: string) {
+  const query = useQuery({
     queryKey: ['myTenants'],
     queryFn: getMyTenants,
   })
+
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    if (!userId) return
+
+    const channel = supabase
+      .channel(`realtime-my-tenants-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `user_id=eq.${userId}`
+        },
+        (_payload) => {
+          queryClient.invalidateQueries({ queryKey: ['myTenants'] })
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [userId, queryClient])
+
+  return query
 }
 
 export function useAuthUsers() {

@@ -57,7 +57,6 @@ export function usePermissions(
 
       const data = await getPermissions(credentialId, projectId);
 
-      // Transform the data to match the PermissionWithUser type
       return data.map((perm) => ({
         id: perm.id,
         user_id: perm.user_id,

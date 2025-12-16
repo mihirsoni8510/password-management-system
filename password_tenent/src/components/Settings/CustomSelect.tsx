@@ -13,9 +13,10 @@ export interface SelectOption {
   label: string
 }
 
-interface CustomSelectProps {
+export interface CustomSelectProps {
   options: SelectOption[]
   value?: string
+  defaultValue?: string
   onChange?: (value: string) => void
   placeholder?: string
   disabled?: boolean
@@ -29,6 +30,7 @@ interface CustomSelectProps {
 export function CustomSelect({
   options,
   value,
+  defaultValue,
   onChange,
   placeholder = "Select",
   disabled = false,
@@ -41,6 +43,7 @@ export function CustomSelect({
   return (
     <Select
       value={value === "" ? undefined : value}
+      defaultValue={defaultValue}
       onValueChange={onChange}
       disabled={disabled}
       name={name}

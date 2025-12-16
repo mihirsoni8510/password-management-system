@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Session, User } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
@@ -39,6 +39,32 @@ export function SessionProvider({ children }: SessionProviderProps) {
   const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
+
+  const signOut = useCallback(async () => {
+    try {
+      setIsLoggingOut(true);
+      setSession(null);
+      setUser(null);
+      setLoading(true);
+
+      await supabase.auth.signOut({ scope: 'local' });
+
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('Sign out error:', error);
+      }
+      router.push('/login');
+
+    } catch (error) {
+      console.error('Sign out error:', error);
+      router.push('/login');
+    } finally {
+      setTimeout(() => {
+        setIsLoggingOut(false);
+        setLoading(false);
+      }, 500);
+    }
+  }, [router]);
 
 
   useEffect(() => {
@@ -86,20 +112,16 @@ export function SessionProvider({ children }: SessionProviderProps) {
       }
     };
 
-    // Add visibility change listener
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Get initial session
     getInitialSession();
 
-    // Set up auth state change listener
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (event, currentSession) => {
         if (!isMounted) return;
 
 
 
-        // Handle SIGNED_OUT event immediately without debounce
         if (event === 'SIGNED_OUT') {
           if (isMounted) {
             setSession(null);
@@ -109,7 +131,6 @@ export function SessionProvider({ children }: SessionProviderProps) {
           return;
         }
 
-        // Handle other events immediately
         if (!isMounted) return;
 
         setSession(currentSession);
@@ -127,7 +148,6 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
     subscription = authListener.subscription;
 
-    // Cleanup function
     return () => {
       isMounted = false;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -135,36 +155,42 @@ export function SessionProvider({ children }: SessionProviderProps) {
     };
   }, [router]);
 
-  const signOut = async () => {
-    try {
-      // Set logout state immediately to hide all content
-      setIsLoggingOut(true);
+  useEffect(() => {
+    if (!user) return;
 
-      // Clear state immediately for instant UI update
-      setSession(null);
-      setUser(null);
-      setLoading(true);
+    const channel = supabase
+      .channel(`user_tracking_${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tenant_members',
+          filter: `user_id=eq.${user.id}`,
+        },
+        async () => {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          try {
+            const { data, error } = await supabase.auth.getUser();
+            
+            if (error || !data.user) {
+              await signOut();
+            }
+          } catch (e) {
+            console.error("Error checking user status:", e);
+            await signOut();
+          }
+        }
+      )
+      .subscribe();
 
-      // Clear any existing auth state
-      await supabase.auth.signOut({ scope: 'local' });
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, signOut]);
 
-      // Perform the full sign out in the background
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        console.error('Sign out error:', error);
-      }
-      router.push('/login');
 
-    } catch (error) {
-      console.error('Sign out error:', error);
-      router.push('/login');
-    } finally {
-      setTimeout(() => {
-        setIsLoggingOut(false);
-        setLoading(false);
-      }, 500);
-    }
-  };
 
   const value = {
     session,

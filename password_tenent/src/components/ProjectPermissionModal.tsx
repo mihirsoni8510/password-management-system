@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProjectPermissions, useRevokeProjectPermission, useUpsertProjectPermission } from "@/hooks/useProjectPermissions";
-import type { ProjectGrantPermissionModalProps, Role } from "@/types/types";
+import type { ProjectPermissionModalProps, Role } from "@/types/types";
 import { formatDateTime } from "@/lib/utils/date";
 import { PermissionManager } from "@/components/PermissionManager";
 import { RoleSelect } from "@/components/Settings/RoleSelect";
@@ -13,7 +13,7 @@ const PROJECT_ROLES = [
   { value: "manage", label: "Manage" },
 ];
 
-export default function ProjectGrantPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectGrantPermissionModalProps) {
+export default function ProjectPermissionModal({ projectId, users, onClose, inline = false, className, open = true, fixedRole }: ProjectPermissionModalProps) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<Role>(fixedRole ?? "view");
 
@@ -21,7 +21,9 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
   const { mutateAsync: upsert, isPending: isSaving } = useUpsertProjectPermission();
   const { mutateAsync: revoke, isPending: isRevoking } = useRevokeProjectPermission();
 
-  const availableUsers = users.filter((u) => !permissions.some((p) => p.user_id === u.id));
+  const validPermissions = permissions.filter((p) => users.some((u) => u.id === p.user_id));
+  const availableUsers = users
+    .filter((u) => !permissions.some((p) => p.user_id === u.id));
   const getUserEmail = (userId: string) => users.find((u) => u.id === userId)?.email || userId;
 
   async function handleGrant() {
@@ -50,13 +52,13 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
       onUserSelect={setSelectedUserId}
       onGrant={handleGrant}
       isGranting={isSaving}
-      permissions={permissions}
+      permissions={validPermissions}
       isLoadingPermissions={isLoading}
       onRevoke={(perm) => handleRevoke(perm.user_id)}
       isRevoking={isRevoking}
       grantButtonLabel="Grant"
       emptyListMessage="No users have access yet."
-      listTitle="Current Project Access"
+      listTitle="Current Project Permissions"
       className={className}
       getItemKey={(perm) => `${perm.project_id}:${perm.user_id}`}
       renderListItem={(perm) => (
@@ -95,7 +97,7 @@ export default function ProjectGrantPermissionModal({ projectId, users, onClose,
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Grant Project Access</DialogTitle>
+          <DialogTitle>Grant Project</DialogTitle>
         </DialogHeader>
         {PermissionContent}
       </DialogContent>

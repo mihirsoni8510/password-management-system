@@ -169,7 +169,7 @@ export async function getPermissions(credentialId: string, projectId: string) {
   const { data: rawPerms, error } = await supabase
     .from('credential_permissions')
     .select(
-      `id, credential_id, user_id, permission, granted_at`
+      `id, credential_id, user_id, permission,tenant_id, granted_at`
     )
     .eq('credential_id', credentialId)
 
@@ -205,10 +205,28 @@ export async function getPermissions(credentialId: string, projectId: string) {
 
 export async function createPermission(permission: { user_id: string; credential_id: string; can_view: boolean; can_edit: boolean; can_delete: boolean; }) {
   const supabase = await createServerClient()
-  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete' }>
-  if (permission.can_view) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'view' })
-  if (permission.can_edit) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'edit' })
-  if (permission.can_delete) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'delete' })
+
+  // Fetch tenant_id to satisfy not-null constraint
+  const { data: cred } = await supabase
+    .from('credentials')
+    .select('project_id')
+    .eq('id', permission.credential_id)
+    .single()
+  if (!cred) throw new Error('Credential not found')
+
+  const { data: proj } = await supabase
+    .from('projects')
+    .select('tenant_id')
+    .eq('id', cred.project_id)
+    .single()
+  if (!proj) throw new Error('Project not found')
+
+  const tenant_id = proj.tenant_id
+
+  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete'; tenant_id: string }>
+  if (permission.can_view) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'view', tenant_id })
+  if (permission.can_edit) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'edit', tenant_id })
+  if (permission.can_delete) rows.push({ credential_id: permission.credential_id, user_id: permission.user_id, permission: 'delete', tenant_id })
 
   if (rows.length > 0) {
     const { error: insertError } = await supabase
@@ -238,6 +256,23 @@ export async function updatePermission(id: string, updates: { can_view: boolean;
     throw new Error('Invalid permission identifier')
   }
 
+  // Fetch tenant_id to satisfy not-null constraint
+  const { data: cred } = await supabase
+    .from('credentials')
+    .select('project_id')
+    .eq('id', credential_id)
+    .single()
+  if (!cred) throw new Error('Credential not found')
+
+  const { data: proj } = await supabase
+    .from('projects')
+    .select('tenant_id')
+    .eq('id', cred.project_id)
+    .single()
+  if (!proj) throw new Error('Project not found')
+
+  const tenant_id = proj.tenant_id
+
   const { error: delError } = await supabase
     .from('credential_permissions')
     .delete()
@@ -247,10 +282,10 @@ export async function updatePermission(id: string, updates: { can_view: boolean;
     throw new Error(delError.message)
   }
 
-  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete' }>
-  if (updates.can_view) rows.push({ credential_id, user_id, permission: 'view' })
-  if (updates.can_edit) rows.push({ credential_id, user_id, permission: 'edit' })
-  if (updates.can_delete) rows.push({ credential_id, user_id, permission: 'delete' })
+  const rows = [] as Array<{ credential_id: string; user_id: string; permission: 'view' | 'edit' | 'delete'; tenant_id: string }>
+  if (updates.can_view) rows.push({ credential_id, user_id, permission: 'view', tenant_id })
+  if (updates.can_edit) rows.push({ credential_id, user_id, permission: 'edit', tenant_id })
+  if (updates.can_delete) rows.push({ credential_id, user_id, permission: 'delete', tenant_id })
 
   if (rows.length > 0) {
     const { error: insertError } = await supabase

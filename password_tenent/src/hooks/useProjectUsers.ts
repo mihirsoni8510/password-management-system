@@ -8,9 +8,12 @@ export function useProjectUsers(projectId: string) {
     queryKey: ["project-users", projectId],
     queryFn: async () => {
       if (!projectId) return [] as Array<{ id: string; name: string; email: string }>;
-      return await getProjectUsers(projectId);
+      return await getProjectUsers(projectId, true);
     },
     enabled: !!projectId,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: true,
   });
 
   return { users: data, isLoading, error };

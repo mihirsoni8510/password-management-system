@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { useCredentials, useDeleteCredential } from "@/hooks/useCredentials";
-import ProjectGrantPermissionModal from "@/components/ProjectGrantPermissionModal";
+
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
 import { ProjectMetadata } from "@/components/ProjectSection";
@@ -19,6 +19,7 @@ import { PermissionModal } from "@/components/CredentialsSection";
 import { useUserRole } from "@/hooks/useUserRole";
 import { DeleteConfirmationModal } from "@/components/DeleteConfirmationModal";
 import { ProjectDetailsLoader } from "@/components/ui/FullscreenLoader";
+import ProjectPermissionModal from "@/components/ProjectPermissionModal";
 
 // Constants
 const DELETE_CONFIRM_TEXT = "delete my credential";
@@ -159,6 +160,21 @@ export default function ProjectDetails() {
 
           toast.error("This project has been deleted.");
           router.replace(`/dashboard/${tenantId}`);
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'projects',
+          filter: `id=eq.${proid}`
+        },
+        (payload) => {
+          setProject((prev) => {
+            if (!prev) return payload.new as Project;
+            return { ...prev, ...(payload.new as Project) };
+          });
         }
       )
       .subscribe();
@@ -315,7 +331,7 @@ export default function ProjectDetails() {
         />
       )}
       {showAssignModal && proid && (
-        <ProjectGrantPermissionModal
+        <ProjectPermissionModal
           projectId={proid as string}
           users={assignUsers}
           open={showAssignModal}

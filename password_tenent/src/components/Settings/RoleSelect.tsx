@@ -26,7 +26,8 @@ export function RoleSelect({
   return (
     <CustomSelect
       options={options as SelectOption[]}
-      value={value ?? defaultValue}
+      value={value}
+      defaultValue={defaultValue}
       onChange={onChange}
       disabled={disabled}
       placeholder="Select role"
