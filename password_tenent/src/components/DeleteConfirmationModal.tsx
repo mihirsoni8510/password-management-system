@@ -75,7 +75,7 @@ export function DeleteConfirmationModal({
                 }
               }}
               disabled={loading}
-              className="col-span-3"
+              className="max-w-[95%]"
             />
           </div>
         </div>
