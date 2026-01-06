@@ -244,20 +244,22 @@ export default function AdminDashboard() {
   }, [router]);
 
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold">Super Admin Dashboard</h1>
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 overflow-hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h1 className="text-2xl font-bold">Super Admin Dashboard</h1>
 
-      {userRole && (
-        <div className="text-right">
-          <p className="font-medium text-gray-700">
-            {userRole.toUpperCase()} • {userName || "Admin"}
-          </p>
-        </div>
-      )}
+        {userRole && (
+          <div className="text-left sm:text-right">
+            <p className="font-medium text-gray-700 text-sm sm:text-base">
+              {userRole.toUpperCase()} • {userName || "Admin"}
+            </p>
+          </div>
+        )}
+      </div>
 
       {canManageTenants && (
-        <div className="flex gap-3">
-          <Button onClick={handleCreateTenant} className="!text-white">
+        <div className="flex w-full sm:w-auto">
+          <Button onClick={handleCreateTenant} className="w-full sm:w-auto !text-white">
             Create New Workspace
           </Button>
         </div>
@@ -302,7 +304,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteTenantName}
                     onChange={(e) => setDeleteTenantName(e.target.value)}
-                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
 
@@ -314,16 +316,17 @@ export default function AdminDashboard() {
                     type="text"
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    className="w-118 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 gap-3">
+              <div className="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3 pt-4 sm:gap-0 gap-1">
                 <Button
                   variant="outline"
                   onClick={closeDeleteModal}
                   disabled={deleteLoading}
+                  className="w-full sm:w-auto order-2 sm:order-1"
                 >
                   Cancel
                 </Button>
@@ -331,7 +334,7 @@ export default function AdminDashboard() {
                   variant="destructive"
                   onClick={handleDeleteTenant}
                   disabled={!isDeleteEnabled || deleteLoading}
-                  className={`${!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}`}
+                  className={`w-full sm:w-auto order-1 sm:order-2 ${!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}`}
                 >
                   {deleteLoading ? "Deleting..." : "Delete Tenant"}
                 </Button>
@@ -362,7 +365,7 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </CardTitle>
-                  <div className="flex gap-2.5">
+                  <div className="flex gap-2">
                     {canManageTenants && t.role !== "super_admin" && (
                       <>
                         <Button
@@ -385,7 +388,7 @@ export default function AdminDashboard() {
                             openDeleteModal(t);
                           }}
                         >
-                          <Trash2 size={16} className="text-white"/>
+                          <Trash2 size={16} className="text-white" />
                         </Button>
                       </>
                     )}

@@ -415,22 +415,24 @@ export default function SettingsPage() {
 
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-4xl font-bold">Settings</h2>
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 overflow-hidden">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-3xl sm:text-4xl font-bold">Settings</h2>
+          <p className="text-sm sm:text-base text-muted-foreground">Assign users to tenant.</p>
         </div>
-        <div className="flex items-center space-x-2 font-semibold">
+        <div className="w-full sm:w-auto">
           <Link
             href={`/dashboard/${id}/settings/assign`}
             prefetch={true}
-            className="text-black no-underline hover:opacity-90 transition-opacity inline-block"
+            className="text-black no-underline hover:opacity-90 transition-opacity block w-full sm:inline-block"
             passHref
           >
             <Button
               asChild
+              className="w-full sm:w-auto"
             >
-              <span className="!text-white">Assign User to Tenant</span>
+              <span className="!text-white">Assign User</span>
             </Button>
           </Link>
         </div>
@@ -445,54 +447,56 @@ export default function SettingsPage() {
             </h2>
           </div>
 
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead className="text-center">Role</TableHead>
-                <TableHead className="text-center">Status</TableHead>
-                <TableHead className="text-center">Projects</TableHead>
-                <TableHead className="text-center">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                // Show skeleton rows when loading
-                Array.from({ length: 3 }).map((_, index) => (
-                  <TableRow key={index}>
-                    <TableCell>
-                      <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <div className="h-8 bg-gray-200 rounded animate-pulse w-20 mx-auto"></div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                // Show actual user data when loaded
-                users.map((u) => (
-                  <UserRow
-                    key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}
-                    user={u}
-                    currentUserId={currentUserId}
-                    isSuperAdmin={isSuperAdmin}
-                    deletingId={deletingId}
-                    onDeleteUser={handleDeleteUser}
-                    onRemovePending={handleRemovePending}
-                  />
-                ))
-              )}
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="min-w-[200px]">Email</TableHead>
+                  <TableHead className="text-center min-w-[100px]">Role</TableHead>
+                  <TableHead className="text-center min-w-[100px]">Status</TableHead>
+                  <TableHead className="text-center min-w-[150px]">Projects</TableHead>
+                  <TableHead className="text-center min-w-[100px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  // Show skeleton rows when loading
+                  Array.from({ length: 3 }).map((_, index) => (
+                    <TableRow key={index}>
+                      <TableCell>
+                        <div className="h-4 bg-gray-200 rounded animate-pulse w-48"></div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="h-6 bg-gray-200 rounded-full animate-pulse w-16 mx-auto"></div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-4 bg-gray-200 rounded animate-pulse w-32"></div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="h-8 bg-gray-200 rounded animate-pulse w-20 mx-auto"></div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  // Show actual user data when loaded
+                  users.map((u) => (
+                    <UserRow
+                      key={`${u.user_id ?? 'pending'}:${u.email}:${u.role || ''}`}
+                      user={u}
+                      currentUserId={currentUserId}
+                      isSuperAdmin={isSuperAdmin}
+                      deletingId={deletingId}
+                      onDeleteUser={handleDeleteUser}
+                      onRemovePending={handleRemovePending}
+                    />
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       </Card>
     </div>

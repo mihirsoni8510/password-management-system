@@ -86,12 +86,12 @@ export default function AssignMemberPage() {
   }
 
   return (
-    <div className="max-w-lg p-6">
-      <h1 className="text-2xl font-semibold mb-4"></h1>
+    <div className="max-w-lg p-4 sm:p-6 w-full overflow-hidden">
+      <h1 className="text-2xl font-semibold mb-2">Assign User</h1>
 
       {/* Error Message Display */}
       {errorMessage && (
-        <div className="mb-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-700">
+        <div className="mb-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-700 text-sm">
           {errorMessage}
         </div>
       )}
@@ -99,9 +99,9 @@ export default function AssignMemberPage() {
         Select a user and assign them a role in this tenant.
       </p>
 
-      <form action={handleAssignUser} className="space-y-4">
+      <form action={handleAssignUser} className="space-y-6">
         {/* User Selection */}
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <label htmlFor="email" className="text-sm font-medium">
             Select User
           </label>
@@ -119,7 +119,7 @@ export default function AssignMemberPage() {
         </div>
 
         {/* Role Selection */}
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <label htmlFor="role" className="text-sm font-medium">
             Role
           </label>
@@ -134,11 +134,11 @@ export default function AssignMemberPage() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded bg-blue-600 !text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded bg-blue-600 !text-white px-4 py-2 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto order-1 sm:order-1"
           >
             {isSubmitting ? 'Assigning...' : 'Assign to Tenant'}
           </button>
@@ -146,7 +146,7 @@ export default function AssignMemberPage() {
             type="button"
             onClick={() => router.push(`/dashboard/${tenantId}/settings`)}
             disabled={isSubmitting}
-            className="text-sm text-gray-600 hover:text-gray-800 hover:underline transition-colors disabled:opacity-50"
+            className="text-sm text-gray-600 hover:text-gray-800 hover:underline transition-colors disabled:opacity-50 w-full sm:w-auto py-2 order-2 sm:order-2"
           >
             Cancel
           </button>

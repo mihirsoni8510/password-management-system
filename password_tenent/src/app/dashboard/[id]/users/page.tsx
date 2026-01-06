@@ -100,14 +100,14 @@ const SkeletonRow = memo(() => (
 SkeletonRow.displayName = 'SkeletonRow';
 
 const LoadingState = () => (
-  <div className="p-6 space-y-6">
+  <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
     {/* Header Skeleton */}
-    <div className="flex justify-between items-center">
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div className="flex items-center gap-2">
         <div className="h-6 w-6 bg-gray-200 rounded animate-pulse"></div>
-        <div className="h-8 bg-gray-200 rounded animate-pulse w-64"></div>
+        <div className="h-8 bg-gray-200 rounded animate-pulse w-48 sm:w-64"></div>
       </div>
-      <div className="h-10 bg-gray-200 rounded animate-pulse w-32"></div>
+      <div className="h-10 bg-gray-200 rounded animate-pulse w-full sm:w-32"></div>
     </div>
 
     {/* Users Table Skeleton */}
@@ -117,35 +117,37 @@ const LoadingState = () => (
           <div className="h-6 bg-gray-200 rounded animate-pulse w-32"></div>
         </div>
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
-              </TableHead>
-              <TableHead>
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-10"></div>
-              </TableHead>
-              <TableHead>
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-12"></div>
-              </TableHead>
-              <TableHead>
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-14"></div>
-              </TableHead>
-              <TableHead>
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
-              </TableHead>
-              <TableHead className="text-right">
-                <div className="h-4 bg-gray-200 rounded animate-pulse w-14 ml-auto"></div>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {Array.from({ length: 5 }).map((_, index) => (
-              <SkeletonRow key={index} />
-            ))}
-          </TableBody>
-        </Table>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-10"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-12"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14"></div>
+                </TableHead>
+                <TableHead>
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
+                </TableHead>
+                <TableHead className="text-right">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse w-14 ml-auto"></div>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <SkeletonRow key={index} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     </Card>
   </div>
@@ -202,10 +204,10 @@ const UserRow = memo(({ user, onDelete, isDeleting }: UserRowProps) => {
       <TableCell className="text-center">
         <StatusBadge status={user.status} />
       </TableCell>
-      <TableCell className="text-center">
+      <TableCell className="text-center min-w-[120px]">
         {user.created_at ? formatDate(user.created_at) : 'N/A'}
       </TableCell>
-      <TableCell className="text-center">
+      <TableCell className="text-center min-w-[120px]">
         {user.last_sign_in_at ? formatDate(user.last_sign_in_at) : 'Never'}
       </TableCell>
       <TableCell className="text-center">
@@ -283,17 +285,17 @@ export default function UsersPage() {
   if (error) return <ErrorState />;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between space-y-2">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Authenticated Users</h2>
-          <p className="text-muted-foreground">
-            Manage users, monitor status, and control system access.
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Authenticated Users</h2>
+          <p className="text-sm sm:text-base text-muted-foreground">
+            Manage and invite new users to your workspace.
           </p>
         </div>
-        <div className="flex items-center space-x-2">
-          <Button onClick={() => setInviteModalOpen(true)} className="!text-white">
+        <div className="w-full sm:w-auto">
+          <Button onClick={() => setInviteModalOpen(true)} className="w-full sm:w-auto !text-white">
             <Plus className="mr-2 h-4 w-4" /> Invite New User
           </Button>
         </div>
@@ -311,36 +313,38 @@ export default function UsersPage() {
           {!isLoading && typedUsers.length === 0 ? (
             <EmptyState />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Email</TableHead>
-                  <TableHead className="text-center">Role</TableHead>
-                  <TableHead className="text-center">Status</TableHead>
-                  <TableHead className="text-center">Created Date</TableHead>
-                  <TableHead className="text-center">Last Sign In</TableHead>
-                  <TableHead className="text-center">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  // Show skeleton rows when loading
-                  Array.from({ length: 3 }).map((_, index) => (
-                    <SkeletonRow key={index} />
-                  ))
-                ) : (
-                  // Show actual user data when loaded
-                  typedUsers.map((user: UserData) => (
-                    <UserRow
-                      key={user.id}
-                      user={user}
-                      onDelete={handleDeleteUser}
-                      isDeleting={deleteAuthUserMutation.isPending}
-                    />
-                  ))
-                )}
-              </TableBody>
-            </Table>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="min-w-[200px]">Email</TableHead>
+                    <TableHead className="text-center min-w-[100px]">Role</TableHead>
+                    <TableHead className="text-center min-w-[100px]">Status</TableHead>
+                    <TableHead className="text-center min-w-[140px]">Created Date</TableHead>
+                    <TableHead className="text-center min-w-[140px]">Last Sign In</TableHead>
+                    <TableHead className="text-center min-w-[80px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoading ? (
+                    // Show skeleton rows when loading
+                    Array.from({ length: 3 }).map((_, index) => (
+                      <SkeletonRow key={index} />
+                    ))
+                  ) : (
+                    // Show actual user data when loaded
+                    typedUsers.map((user: UserData) => (
+                      <UserRow
+                        key={user.id}
+                        user={user}
+                        onDelete={handleDeleteUser}
+                        isDeleting={deleteAuthUserMutation.isPending}
+                      />
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </div>
       </Card>

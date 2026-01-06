@@ -1,4 +1,10 @@
 import { Button } from "@/components/ui/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ProjectMetadataProps, User } from "@/types/types";
 import { getProjectUsers } from "@/actions/users";
 import { toast } from "sonner";
@@ -20,26 +26,37 @@ export function ProjectMetadata({
     };
 
     return (
-        <div className="mt-4 border p-3 rounded">
-            <div className="flex justify-between items-center mb-2">
-                <h2 className="font-semibold">Details</h2>
-                {isAdminOrSuperAdmin && (
-                    <div className="flex gap-2">
-                        <Button variant="outline" onClick={handleAssignUsers}>
-                            Assign User
-                        </Button>
-                        <Button className="!text-white" onClick={onEdit}>Edit Project</Button>
-                    </div>
-                )}
+        <TooltipProvider>
+            <div className="mt-4 border p-3 sm:p-4 rounded overflow-hidden">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                    <h2 className="font-semibold text-lg">Details</h2>
+                    {isAdminOrSuperAdmin && (
+                        <div className="flex gap-2 w-full sm:w-auto">
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button variant="outline" onClick={handleAssignUsers} className="flex-1 sm:flex-none">
+                                        Assign User
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Assign user to project</p>
+                                </TooltipContent>
+                            </Tooltip>
+                            <Button className="!text-white flex-1 sm:flex-none" onClick={onEdit}>Edit Project</Button>
+                        </div>
+                    )}
+                </div>
+                <div className="space-y-2 text-sm sm:text-base">
+                    <p className="break-words"><span className="font-medium text-muted-foreground">Project Name:</span> {project.name}</p>
+                    <p className="break-words"><span className="font-medium text-muted-foreground">Client Name:</span> {project.client_name}</p>
+                    <p>
+                        <span className="font-medium text-muted-foreground">Start Date:</span>{" "}
+                        {project.start_date
+                            ? new Date(project.start_date).toLocaleDateString()
+                            : "N/A"}
+                    </p>
+                </div>
             </div>
-            <p>Project Name: {project.name}</p>
-            <p>Client Name: {project.client_name}</p>
-            <p>
-                Start Date:{" "}
-                {project.start_date
-                    ? new Date(project.start_date).toLocaleDateString()
-                    : "N/A"}
-            </p>
-        </div>
+        </TooltipProvider>
     );
 }

@@ -97,10 +97,14 @@ function useTokens() {
 // UI Components
 function LoadingScreen() {
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
-      <p className="text-gray-600 text-lg">Verifying your invite link...</p>
-      <p className="text-sm text-gray-500 mt-2">Please wait while we set up your account.</p>
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-4">
+      <div className="flex flex-col items-center max-w-sm w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100 animate-in fade-in duration-500">
+        <div className="relative mb-6">
+          <div className="h-16 w-16 rounded-full border-4 border-blue-50 border-t-blue-600 animate-spin"></div>
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 tracking-tight">Verifying your invite</h2>
+        <p className="text-gray-500 text-center mt-2 leading-relaxed">Please wait while we set up your secure account.</p>
+      </div>
     </div>
   );
 }

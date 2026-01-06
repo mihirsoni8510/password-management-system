@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import { Project, Credential, User } from "@/types/types";
 import { getProjectDetails } from "@/actions/dashboard";
 import { useCredentials, useDeleteCredential } from "@/hooks/useCredentials";
-
 import { supabase } from "@/lib/supabase";
 import { useSession } from '@/components/providers/session-provider';
 import { ProjectMetadata } from "@/components/ProjectSection";
@@ -226,12 +225,12 @@ export default function ProjectDetails() {
   if (!project) return <p className="p-6">Project not found</p>;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
       {/* Project Info */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">{project.name} Dashboard</h1>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold break-words">{project.name} Dashboard</h1>
         {isAdminOrSuperAdmin && (
-          <Button variant="destructive" onClick={openDeleteModal} className="!text-white">
+          <Button variant="destructive" onClick={openDeleteModal} className="!text-white w-full sm:w-auto whitespace-nowrap">
             Delete Project
           </Button>
         )}
@@ -287,12 +286,12 @@ export default function ProjectDetails() {
       />
 
       {/* Credentials Section */}
-      <div className="mt-6">
-        <div className="flex justify-between items-center mb-3">
-          <h2 className="text-xl font-semibold">Credentials</h2>
+      <div className="mt-4 sm:mt-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3">
+          <h2 className="text-lg sm:text-xl font-semibold">Credentials</h2>
           {isAdminOrSuperAdmin && (
             <Button
-              className="!text-white"
+              className="!text-white w-full sm:w-auto whitespace-nowrap"
               onClick={() => {
                 setEditingCred(null);
                 setCredOpen(true);

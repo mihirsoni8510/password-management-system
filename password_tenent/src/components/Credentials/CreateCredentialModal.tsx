@@ -59,7 +59,7 @@ const MemoizedFormField = memo(({
         <FormControl>
           <Input
             placeholder={placeholder}
-            className="w-145"
+            className="w-full"
             type={type}
             {...field}
             disabled={disabled}
@@ -186,7 +186,7 @@ const CreateCredentialsModal = memo(({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[600px] px-9">
+      <DialogContent className="sm:max-w-[600px] max-w-[95vw] w-full px-4 sm:px-9">
         <DialogHeader>
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>
@@ -229,16 +229,21 @@ const CreateCredentialsModal = memo(({
               helperText={isEditing ? "Leave empty to keep existing password" : undefined}
             />
 
-            <DialogFooter className="pt-4">
+            <DialogFooter className="pt-4 flex flex-col sm:flex-row gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleClose}
                 disabled={isSaving}
+                className="w-full sm:w-auto order-2 sm:order-1"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving} className="!text-white">
+              <Button
+                type="submit"
+                disabled={isSaving}
+                className="w-full sm:w-auto !text-white order-1 sm:order-2"
+              >
                 {isSaving ? (
                   <Loading text={loadingText} className="px-4" />
                 ) : (

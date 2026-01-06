@@ -72,7 +72,7 @@ export default function ProjectPermissionModal({ projectId, users, onClose, inli
         </div>
       )}
       renderGrantControls={!fixedRole ? () => (
-        <div className="w-32">
+        <div className="w-full sm:w-32">
           <RoleSelect
             options={PROJECT_ROLES}
             value={selectedRole}
@@ -95,11 +95,13 @@ export default function ProjectPermissionModal({ projectId, users, onClose, inli
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] max-w-[95vw] w-full p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Grant Project</DialogTitle>
         </DialogHeader>
-        {PermissionContent}
+        <div className="mt-2">
+          {PermissionContent}
+        </div>
       </DialogContent>
     </Dialog>
   );

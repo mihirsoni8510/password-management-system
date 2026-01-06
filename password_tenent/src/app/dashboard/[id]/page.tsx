@@ -285,7 +285,7 @@ export default function DashboardItemPage() {
             <div className="text-2xl text-gray-700">Name : {dashboardItem.name}</div>
           </div>
           <div className=" text-lg text-gray-700">
-            {userRole.toUpperCase()} • {userEmail}
+            {userRole.toUpperCase()} : {userEmail}
           </div>
         </div>
       )}

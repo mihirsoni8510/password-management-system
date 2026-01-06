@@ -27,7 +27,7 @@ export default function CreateProjectModal({
   const router = useRouter();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
-  
+
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [clientName, setClientName] = useState("");
@@ -62,14 +62,14 @@ export default function CreateProjectModal({
     if (startDate) {
       const selectedDate = new Date(startDate);
       const today = new Date();
-      today.setHours(23, 59, 59, 999); 
-      
+      today.setHours(23, 59, 59, 999);
+
       if (selectedDate > today) {
         setError("Start date cannot be in the future");
         return;
       }
     }
-    
+
     setIsSaving(true);
     setError(null);
 
@@ -85,12 +85,12 @@ export default function CreateProjectModal({
           id: project.id,
           ...projectData
         });
-        
+
         toast({
           title: "Success",
           description: "Project updated successfully",
         });
-        
+
         onSaved(updatedProject);
       } else {
         // Create new project
@@ -102,7 +102,7 @@ export default function CreateProjectModal({
           title: "Success",
           description: "Project created successfully",
         });
-        
+
         onSaved(newProject);
       }
       onClose();
@@ -122,11 +122,11 @@ export default function CreateProjectModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[585px]">
-        <DialogHeader className="px-7">
-          <DialogTitle className="text-xl">{project ? "Edit Project" : "Add Project"}</DialogTitle>
+      <DialogContent className="sm:max-w-[585px] max-w-[95vw] w-full">
+        <DialogHeader className="px-4 sm:px-7">
+          <DialogTitle className="text-lg sm:text-xl">{project ? "Edit Project" : "Add Project"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-4 py-2 px-7">
+        <div className="space-y-4 py-2 px-4 sm:px-7">
           <div className="space-y-2">
             <Label htmlFor="project-name" className="text-sm font-medium">Project Name</Label>
             <Input
@@ -136,7 +136,7 @@ export default function CreateProjectModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter project name"
               disabled={isSaving}
-              className="w-130"
+              className="w-full"
             />
           </div>
           <div className="space-y-2">
@@ -148,7 +148,7 @@ export default function CreateProjectModal({
               onChange={(e) => setStartDate(e.target.value)}
               max={new Date().toISOString().split('T')[0]}
               disabled={isSaving}
-              className="w-130"
+              className="w-full"
             />
           </div>
           <div className="space-y-2">
@@ -160,24 +160,24 @@ export default function CreateProjectModal({
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Enter client name"
               disabled={isSaving}
-              className="w-130"
+              className="w-full"
             />
           </div>
           {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
         </div>
-        <DialogFooter className="px-7 pt-2">
-          <Button 
-            variant="outline" 
-            onClick={onClose} 
+        <DialogFooter className="px-4 sm:px-7 pt-2 flex-col sm:flex-row gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
             disabled={isSaving}
-            className="px-6"
+            className="w-full sm:w-auto px-6"
           >
             Cancel
           </Button>
-          <Button 
-            onClick={handleSave} 
+          <Button
+            onClick={handleSave}
             disabled={isSaving}
-            className="px-8 bg-blue-600 hover:bg-blue-700 !text-white"
+            className="w-full sm:w-auto px-8 bg-blue-600 hover:bg-blue-700 !text-white"
           >
             {isSaving ? "Saving..." : "Save"}
           </Button>

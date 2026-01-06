@@ -60,31 +60,39 @@ export default function InviteUserModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-[450px] max-w-[95vw] w-full p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle>Invite User to Tenant</DialogTitle>
+          <DialogTitle className="text-xl">Invite User to Tenant</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4 py-2">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="invite-email" className="text-sm font-medium">Email Address</label>
             <input
+              id="invite-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter email to invite"
-              className="border p-2 rounded w-125"
+              className="border p-2 rounded w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={loading}
             />
           </div>
         </div>
 
-        <DialogFooter className="flex justify-end gap-2 mt-4">
-          <Button variant="outline" onClick={onClose}>
+        <DialogFooter className="flex flex-col sm:flex-row justify-end gap-2 mt-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="w-full sm:w-auto"
+            disabled={loading}
+          >
             Cancel
           </Button>
           <Button
             onClick={handleSubmit}
             disabled={loading}
-            className="!text-white"
+            className="w-full sm:w-auto !text-white"
           >
             {loading ? "Sending..." : "Send Invite"}
           </Button>

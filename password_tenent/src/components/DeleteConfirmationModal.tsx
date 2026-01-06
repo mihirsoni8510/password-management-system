@@ -52,17 +52,17 @@ export function DeleteConfirmationModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] max-w-[95vw] w-full p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="pt-2">
+          <DialogDescription className="pt-2 text-sm">
             {description}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2 ">
+        <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label>
+            <Label className="text-sm">
               To confirm, type <span className="font-bold">&quot;{validationString}&quot;</span>
             </Label>
             <Input
@@ -75,16 +75,17 @@ export function DeleteConfirmationModal({
                 }
               }}
               disabled={loading}
-              className="max-w-[95%]"
+              className="w-full"
             />
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-2">
           <Button
             variant="outline"
             onClick={handleClose}
             disabled={loading}
+            className="w-full sm:w-auto order-2 sm:order-1"
           >
             Cancel
           </Button>
@@ -92,7 +93,7 @@ export function DeleteConfirmationModal({
             variant="destructive"
             onClick={handleConfirm}
             disabled={!isDeleteEnabled || loading}
-            className={!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}
+            className={`w-full sm:w-auto order-1 sm:order-2 ${!isDeleteEnabled ? "opacity-50 cursor-not-allowed !text-white" : "!text-white"}`}
           >
             {loading ? <Loading text="Deleting..." className="text-white" /> : "Delete"}
           </Button>

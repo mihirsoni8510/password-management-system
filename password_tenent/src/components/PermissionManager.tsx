@@ -65,7 +65,7 @@ export function PermissionManager<T>({
     <div className={cn("space-y-6", className)}>
       {/* Grant Section */}
       <div className="space-y-4">
-        <div className="flex gap-2 items-start">
+        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-start">
           <UserSelect
             users={availableUsers}
             value={selectedUserId}
@@ -75,11 +75,11 @@ export function PermissionManager<T>({
             className="flex-1"
             isLoading={isLoadingUsers}
           />
-          {renderGrantControls && renderGrantControls()}
+          {renderGrantControls && <div className="w-full sm:w-auto">{renderGrantControls()}</div>}
           <Button
             onClick={onGrant}
             disabled={!selectedUserId || isGranting}
-            className="!text-white"
+            className="!text-white w-full sm:w-auto"
           >
             {isGranting ? <Loading className="w-4 h-4 mr-2" /> : null}
             {grantButtonLabel}
@@ -114,8 +114,8 @@ export function PermissionManager<T>({
         ) : (
           <div className="border rounded-md divide-y bg-white overflow-hidden">
             {visiblePermissions.map((item) => (
-              <div key={getItemKey(item)} className="p-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                <div className="flex-1 min-w-0 pr-4">
+              <div key={getItemKey(item)} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors">
+                <div className="flex-1 min-w-0 pr-2 overflow-hidden">
                   {renderListItem(item)}
                 </div>
                 <Button
@@ -123,7 +123,7 @@ export function PermissionManager<T>({
                   size="sm"
                   onClick={() => onRevoke(item)}
                   disabled={isRevoking}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
                 >
                   Remove
                 </Button>

@@ -7,6 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useMyTenants, useTenants } from "@/hooks/useTenants";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/components/providers/session-provider";
+import { Menu, X, ChevronDown, ChevronUp } from "lucide-react";
 
 const AUTH_EXCLUDED_PATHS = ['/set-password', '/invite', '/login'];
 const ROLE_SUPER_ADMIN = 'super_admin';
@@ -98,7 +99,7 @@ function Breadcrumb({
   if (filtered.length === 0) return null;
 
   return (
-    <nav className="text-xl text-black-300 mb-2">
+    <nav className="text-lg sm:text-xl text-black-300 mb-2 px-4 sm:px-0">
       {filtered.map((seg, idx) => {
         const key = seg as keyof typeof BREADCRUMB_LABELS;
 
@@ -139,6 +140,8 @@ export default function Navbar() {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [currentUser, setCurrentUser] = useState(sessionUser);
   const [isTenantMenuOpen, setIsTenantMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobileTenantDropdownOpen, setIsMobileTenantDropdownOpen] = useState(false);
   const [currentTenantName, setCurrentTenantName] = useState<string>("");
   const [cachedTenants, setCachedTenants] = useState<Array<{ id: string; name: string; role: string }>>([]);
 
@@ -365,140 +368,298 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="flex items-center justify-between bg-gray-900 p-4 text-white relative">
+      <nav className="bg-gray-900 p-4 text-white relative z-50">
         {!sessionUser || !currentUser || isLoadingData || isLoggingOut ? (
           <div style={{ height: 24, width: '100%' }} />
         ) : (
-          <>
-            <div className="flex items-center gap-4">
-              <Link href="#" className="text-lg font-bold">
-                Password System
-              </Link>
-              {/* Tenant Switcher */}
-              {currentUser && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
-                <div className="relative" ref={tenantMenuRef}>
-                  <button
-                    onClick={() => setIsTenantMenuOpen((v) => !v)}
-                    className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
-                  >
-                    {(() => {
-                      const currentId = getCurrentTenantId();
-                      const current = tenants.find((t) => t.id === currentId);
-                      return current?.name + " Tenant" || "Switch Tenant";
-                    })()}
-                  </button>
-                  {isTenantMenuOpen && (
-                    <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
-                      <div className="py-1 max-h-72 overflow-y-auto overflow-x-hidden">
+          <div className="container mx-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Link href="#" className="text-lg font-bold whitespace-nowrap">
+                  Password System
+                </Link>
+                {/* Desktop Tenant Switcher */}
+                {currentUser && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
+                  <div className="relative hidden md:block" ref={tenantMenuRef}>
+                    <button
+                      onClick={() => setIsTenantMenuOpen((v) => !v)}
+                      className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+                    >
+                      {(() => {
+                        const currentId = getCurrentTenantId();
+                        const current = tenants.find((t) => t.id === currentId);
+                        return (current?.name || "Switch") + " Tenant";
+                      })()}
+                    </button>
+                    {isTenantMenuOpen && (
+                      <div className="absolute left-0 mt-2 w-56 rounded-md bg-white text-gray-900 shadow-lg ring-1 ring-black/5 z-50">
+                        <div className="py-1 max-h-72 overflow-y-auto overflow-x-hidden">
+                          {displayTenants.map((t) => (
+                            <button
+                              key={t.id}
+                              className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${getCurrentTenantId() === t.id ? "font-semibold" : ""
+                                }`}
+                              onClick={() => {
+                                setIsTenantMenuOpen(false);
+                                setSelectedTenantId(t.id);
+                                router.push(`/dashboard/${t.id}`);
+                              }}
+                            >
+                              <div className="flex flex-col">
+                                <span>{t.name}</span>
+                                {t.role && (
+                                  <span className="text-xs text-gray-500">Role: {t.role}</span>
+                                )}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Mobile Menu Button */}
+              <div className="md:hidden">
+                <button
+                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  className="p-2 text-gray-400 hover:text-white"
+                >
+                  {isMobileMenuOpen ? (
+                    <X className="h-6 w-6" />
+                  ) : (
+                    <Menu className="h-6 w-6" />
+                  )}
+                </button>
+              </div>
+
+              {/* Desktop Navigation */}
+              <div className="hidden md:flex items-center gap-6">
+                {currentUser && (
+                  pathname === "/superadmin" ? (
+                    <button
+                      className="rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
+                      onClick={handleLogout}
+                    >
+                      Logout
+                    </button>
+                  ) : (
+                    <>
+                      {userRole === ROLE_ADMIN && (
+                        <>
+                          <Link href={`/dashboard/${getCurrentTenantId()}`} className="hover:text-gray-300">
+                            Dashboard
+                          </Link>
+                          {getCurrentTenantId() && (
+                            <>
+                              <Link href={`/dashboard/${getCurrentTenantId()}/settings`} className="hover:text-gray-300">
+                                Settings
+                              </Link>
+                              <Link href={`/dashboard/${getCurrentTenantId()}/users`} className="hover:text-gray-300">
+                                Users
+                              </Link>
+                            </>
+                          )}
+                        </>
+                      )}
+
+                      {userRole === ROLE_SUPER_ADMIN && (
+                        <>
+                          <Link href="/superadmin" className="hover:text-gray-300">SuperAdmin</Link>
+                          <Link
+                            href={
+                              selectedTenantId
+                                ? `/dashboard/${selectedTenantId}`
+                                : "/dashboard"
+                            }
+                            className="hover:text-gray-300"
+                          >
+                            Dashboard
+                          </Link>
+                          {selectedTenantId && (
+                            <>
+                              <Link href={`/dashboard/${selectedTenantId}/settings`} className="hover:text-gray-300">
+                                Settings
+                              </Link>
+                              <Link href={`/dashboard/${selectedTenantId}/users`} className="hover:text-gray-300">
+                                Users
+                              </Link>
+                            </>
+                          )}
+                        </>
+                      )}
+                      <button
+                        className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
+                        onClick={handleLogout}
+                      >
+                        Logout
+                      </button>
+                    </>
+                  )
+                )}
+                {!currentUser && !isLoadingData && (
+                  <Link href="/login" className="hover:text-gray-300">Login</Link>
+                )}
+              </div>
+            </div>
+
+            {/* Mobile Navigation Menu */}
+            {isMobileMenuOpen && (
+              <div className="md:hidden pt-4 pb-2 border-t border-gray-700 mt-4 space-y-4">
+                {/* Mobile Tenant Switcher (Dropdown) */}
+                {currentUser && (!!tenantId || (!!myTenants && myTenants.length > 0)) && !pathname.includes('/superadmin') && (
+                  <div className="px-2">
+                    <button
+                      onClick={() => setIsMobileTenantDropdownOpen(!isMobileTenantDropdownOpen)}
+                      className="flex items-center justify-between w-full px-3 py-2 text-sm font-semibold text-gray-300 bg-gray-800 rounded-md"
+                    >
+                      <span>
+                        {(() => {
+                          const currentId = getCurrentTenantId();
+                          const current = tenants.find((t) => t.id === currentId);
+                          return (current?.name || "Switch") + " Tenant";
+                        })()}
+                      </span>
+                      {isMobileTenantDropdownOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+
+                    {isMobileTenantDropdownOpen && (
+                      <div className="mt-2 space-y-1 bg-gray-800 rounded-md overflow-hidden p-1 shadow-inner">
                         {displayTenants.map((t) => (
                           <button
                             key={t.id}
-                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 ${getCurrentTenantId() === t.id ? "font-semibold" : ""
+                            className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${getCurrentTenantId() === t.id
+                              ? "bg-gray-700 text-white font-semibold"
+                              : "text-gray-400 hover:bg-gray-700 hover:text-white"
                               }`}
                             onClick={() => {
-                              setIsTenantMenuOpen(false);
                               setSelectedTenantId(t.id);
+                              setIsMobileTenantDropdownOpen(false);
+                              setIsMobileMenuOpen(false);
                               router.push(`/dashboard/${t.id}`);
                             }}
                           >
                             <div className="flex flex-col">
                               <span>{t.name}</span>
                               {t.role && (
-                                <span className="text-xs text-gray-500">Role: {t.role}</span>
+                                <span className="text-xs opacity-60">Role: {t.role}</span>
                               )}
                             </div>
                           </button>
                         ))}
                       </div>
-                    </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Mobile Links */}
+                <div className="px-2 space-y-1">
+                  {currentUser && (
+                    pathname === "/superadmin" ? null : (
+                      <>
+                        {userRole === ROLE_ADMIN && (
+                          <>
+                            <Link
+                              href={`/dashboard/${getCurrentTenantId()}`}
+                              className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                              onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                              Dashboard
+                            </Link>
+                            {getCurrentTenantId() && (
+                              <>
+                                <Link
+                                  href={`/dashboard/${getCurrentTenantId()}/settings`}
+                                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                                  onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                  Settings
+                                </Link>
+                                <Link
+                                  href={`/dashboard/${getCurrentTenantId()}/users`}
+                                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                                  onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                  Users
+                                </Link>
+                              </>
+                            )}
+                          </>
+                        )}
+
+                        {userRole === ROLE_SUPER_ADMIN && (
+                          <>
+                            <Link
+                              href="/superadmin"
+                              className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                              onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                              SuperAdmin
+                            </Link>
+                            <Link
+                              href={selectedTenantId ? `/dashboard/${selectedTenantId}` : "/dashboard"}
+                              className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                              onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                              Dashboard
+                            </Link>
+                            {selectedTenantId && (
+                              <>
+                                <Link
+                                  href={`/dashboard/${selectedTenantId}/settings`}
+                                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                                  onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                  Settings
+                                </Link>
+                                <Link
+                                  href={`/dashboard/${selectedTenantId}/users`}
+                                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                                  onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                  Users
+                                </Link>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </>
+                    )
+                  )}
+
+                  {currentUser && (
+                    <button
+                      className="w-full text-left px-3 py-2 mt-4 rounded-md text-base font-medium bg-red-500 text-white hover:bg-red-600"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        handleLogout();
+                      }}
+                    >
+                      Logout
+                    </button>
+                  )}
+
+                  {!currentUser && !isLoadingData && (
+                    <Link
+                      href="/login"
+                      className="block px-3 py-2 rounded-md text-base font-medium text-gray-400 hover:text-white hover:bg-gray-800"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Login
+                    </Link>
                   )}
                 </div>
-              )}
-            </div>
-            <div className="flex items-center gap-6">
-              {currentUser ? (
-                pathname === "/superadmin" ? (
-                  <>
-                    <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
-                      onClick={handleLogout}
-                    >
-                      Logout
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {userRole === ROLE_ADMIN && (
-                      <>
-                        <Link
-                          href={`/dashboard/${getCurrentTenantId()}`}
-                        >
-                          Dashboard
-                        </Link>
-                        {getCurrentTenantId() && (
-                          <>
-                            <Link
-                              href={`/dashboard/${getCurrentTenantId()}/settings`}
-                            >
-                              Settings
-                            </Link>
-                            <Link
-                              href={`/dashboard/${getCurrentTenantId()}/users`}
-                            >
-                              Users
-                            </Link>
-                          </>
-                        )}
-                      </>
-                    )}
-
-                    {userRole === ROLE_SUPER_ADMIN && (
-                      <>
-                        <Link href="/superadmin">SuperAdmin</Link>
-                        <Link
-                          href={
-                            selectedTenantId
-                              ? `/dashboard/${selectedTenantId}`
-                              : "/dashboard"
-                          }
-                        >
-                          Dashboard
-                        </Link>
-                        {selectedTenantId && (
-                          <>
-                            <Link
-                              href={`/dashboard/${selectedTenantId}/settings`}
-                            >
-                              Settings
-                            </Link>
-                            <Link
-                              href={`/dashboard/${selectedTenantId}/users`}
-                            >
-                              Users
-                            </Link>
-                          </>
-                        )}
-
-                      </>
-                    )}
-                    <button
-                      className="ml-4 rounded bg-red-500 px-3 py-1 text-sm font-bold hover:bg-red-600"
-                      onClick={handleLogout}
-                    >
-                      Logout
-                    </button>
-                  </>
-                )
-              ) : (
-                <Link href="/login">Login</Link>
-              )}
-            </div>
-          </>
+              </div>
+            )}
+          </div>
         )}
       </nav>
-      {!isLoadingData && !isLoggingOut && (
-        <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
-      )}
+      <div className="px-4">
+        {!isLoadingData && !isLoggingOut && (
+          <Breadcrumb tenantId={tenantId} selectedTenantId={selectedTenantId} />
+        )}
+      </div>
     </>
   );
 }

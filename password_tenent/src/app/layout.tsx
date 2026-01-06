@@ -19,8 +19,8 @@ const systemMono = {
   }
 };
 export const metadata: Metadata = {
-  title: "My App",
-  description: "Admin Dashboard with Supabase + React Query",
+  title: "Credential Management System",
+  description: "Credential Management System",
 };
 export default function RootLayout({
   children,

@@ -7,8 +7,7 @@ import {
   deleteCredential,
   getCredential,
   createPermission,
-  updatePermission,
-  deletePermission
+  updatePermission
 } from '@/actions/credentials'
 import { supabase } from '@/lib/supabase'
 import type { Credential } from '@/types/types'
@@ -72,7 +71,6 @@ export function useCredentials(projectId: string) {
       }
     )
     .subscribe((status) => {
-      // console.log("Credentials subscription status:", status);
     });
 
   // Subscribe to permissions changes - use project-based filter instead of credential-based

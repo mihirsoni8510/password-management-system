@@ -80,18 +80,17 @@ export default function CredentialPermissionModal({
   };
 
   return (
-    <div className="p-5">
-      <div className="relative mb-4">
-        <h3 className="text-lg font-medium pt-4">Grant credential</h3>
+    <div className="p-4 sm:p-5">
+      <div className="flex items-center justify-between mb-4 relative">
+        <h3 className="text-lg font-medium pt-2">Grant credential</h3>
         {onCancel && (
           <Button
             variant="ghost"
             size="icon"
-            className="absolute top-0 left-115"
+            className="h-8 w-8"
             onClick={onCancel}
             aria-label="Close"
           >
-            <X className="h-4 w-4" />
           </Button>
         )}
       </div>
